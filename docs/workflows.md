@@ -63,7 +63,7 @@ This guide explains the primary operational workflows implemented in BondFoundry
 - Traceable job metadata for reproducibility.
 
 ## 5. Market Data Ingestion
-**Trigger:** Scheduler (cron, APScheduler) or manual API call `POST /curves/ingest`.
+**Trigger:** Scheduler (APScheduler or cron) or manual API call `POST /curves/ingest`.
 
 **Steps:**
 1. Resolve provider implementation based on request (e.g., `ecb`, `ust`, `static_csv`).
@@ -93,7 +93,7 @@ This guide explains the primary operational workflows implemented in BondFoundry
 
 **Steps:**
 1. Use `docker compose up` for infra deps (Postgres, Redis).
-2. Run `uv/poetry install` and `pre-commit install`.
+2. Run `uv sync` and `pre-commit install`.
 3. Implement feature, adding tests in `tests/unit`, `tests/integration`, or `tests/api`.
 4. Execute `pytest`, `mypy`, `ruff` locally.
 5. Update docs/CHANGELOG as needed, open PR.

@@ -17,7 +17,7 @@ class CurveProvider(Protocol):
 - **Mock Provider:** Deterministic curves for unit tests.
 
 ### Scheduling
-- Market data updater service calls providers daily (e.g., 17:00 local) via APScheduler or cron.
+- Market data updater service calls providers daily (e.g., 17:00 UTC) via APScheduler or cron.
 - Each run stores metadata (provider, timestamp, status) for observability.
 - Caching ensures the latest good curve remains available if upstream fetch fails.
 

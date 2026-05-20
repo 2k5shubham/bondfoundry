@@ -7,8 +7,8 @@ This roadmap outlines the path from initial scaffolding to a fully functional Bo
 - Establish tooling, CI, and baseline config.
 
 **Deliverables**
-- `pyproject.toml`, dependency management (uv/Poetry).
-- Pre-commit hooks (ruff, mypy, black/formatting).
+- `pyproject.toml`, dependency management (uv).
+- Pre-commit hooks (ruff, mypy).
 - GitHub Actions running lint, type check, tests.
 - `docker-compose.yml` wiring Postgres, Redis, API, worker placeholders.
 - `.env.example` with documented configuration variables.

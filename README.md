@@ -21,7 +21,7 @@ BondFoundry is a miniature but realistic buy-side fixed-income post-trade stack.
 
 ## Tech Stack
 - **Language:** Python 3.11+
-- **Frameworks:** FastAPI, SQLAlchemy, Dramatiq/RQ workers, Pydantic
+- **Frameworks:** FastAPI, SQLAlchemy, Dramatiq/RQ worker, Pydantic
 - **Storage:** Postgres for trades/instruments/curves, Redis for queues/cache
 - **Tooling:** pytest, coverage, mypy, ruff, pre-commit hooks
 - **Optional UI:** React or SvelteKit dashboard plus Jupyter notebooks
@@ -58,7 +58,7 @@ bondfoundry/
 - **Trades:** REST ingestion, CSV upload endpoint, and abstractions for queue-based ingestion (Kafka/RabbitMQ friendly).
 
 ## Local Development
-1. Install prerequisites: Docker, Docker Compose, Python 3.11+, Poetry or uv/pip.
+1. Install prerequisites: Docker, Docker Compose, Python 3.11+, uv.
 2. Clone the repo and copy `.env.example` to `.env`, updating database and Redis URLs as needed.
 3. Run `docker compose up --build` to start Postgres, Redis, the API, and workers.
 4. Load sample instruments and trades from `examples/data` via the API or CLI helpers.

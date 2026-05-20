@@ -1,0 +1,66 @@
+instruments:
+  - isin: "US912828XG55"
+    issuer: "US Treasury"
+    currency: "USD"
+    coupon: 2.5
+    frequency: "semiannual"
+    day_count: "ACT/ACT"
+    issue_date: "2022-01-15"
+    maturity_date: "2025-01-15"
+    face_value: 100
+    calendar: "US"
+
+  - isin: "US912828XH49"
+    issuer: "US Treasury"
+    currency: "USD"
+    coupon: 1.75
+    frequency: "semiannual"
+    day_count: "ACT/ACT"
+    issue_date: "2021-02-15"
+    maturity_date: "2026-02-15"
+    face_value: 100
+    calendar: "US"
+
+  - isin: "DE0001102309"
+    issuer: "Federal Republic of Germany"
+    currency: "EUR"
+    coupon: 0.0
+    frequency: "annual"
+    day_count: "ACT/ACT"
+    issue_date: "2019-03-08"
+    maturity_date: "2029-03-11"
+    face_value: 100
+    calendar: "TARGET"
+
+  - isin: "FR0010466938"
+    issuer: "Republic of France"
+    currency: "EUR"
+    coupon: 0.75
+    frequency: "annual"
+    day_count: "ACT/ACT"
+    issue_date: "2017-05-25"
+    maturity_date: "2027-05-25"
+    face_value: 100
+    calendar: "TARGET"
+
+  - isin: "GB00B15KXV33"
+    issuer: "UK Debt Management Office"
+    currency: "GBP"
+    coupon: 4.25
+    frequency: "semiannual"
+    day_count: "ACT/ACT"
+    issue_date: "2005-06-07"
+    maturity_date: "2025-06-07"
+    face_value: 100
+    calendar: "UK"
+
+  - isin: "XS1234567890"
+    issuer: "European Investment Bank"
+    currency: "USD"
+    coupon: 3.125
+    frequency: "semiannual"
+    day_count: "30E/360"
+    issue_date: "2020-09-15"
+    maturity_date: "2030-09-15"
+    face_value: 100
+    calendar: "TARGET"
