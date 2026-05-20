@@ -2,7 +2,7 @@
 
 import datetime
 from decimal import Decimal
-from typing import List, Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -27,6 +27,7 @@ class CurveResponse(BaseModel):
 
     model_config = ConfigDict(
         from_attributes=True,
+        populate_by_name=True,
         json_schema_extra={
             "example": {
                 "id": 1,
@@ -48,11 +49,11 @@ class CurveResponse(BaseModel):
     )
 
     id: int = Field(description="Internal curve ID")
-    curve_date: datetime.date = Field(alias="date", description="Curve date")
+    date: datetime.date = Field(description="Curve date")
     currency: str = Field(description="Currency code")
-    curve_type: str = Field(alias="type", description="Curve type (PAR, ZERO, SPOT, FORWARD)")
+    type: str = Field(description="Curve type (PAR, ZERO, SPOT, FORWARD)")
     source: str = Field(description="Data source (ecb, ust, static_csv, mock)")
-    points: List[CurvePointResponse] = Field(description="Curve points")
+    points: list[CurvePointResponse] = Field(description="Curve points")
     created_at: datetime.date = Field(description="Creation timestamp")
 
 
@@ -67,7 +68,7 @@ class CurveCreate(BaseModel):
     source: Literal["ecb", "ust", "static_csv", "mock"] = Field(
         description="Data source"
     )
-    points: List["CurvePointCreate"] = Field(
+    points: list["CurvePointCreate"] = Field(
         min_length=1, description="Curve points"
     )
 
@@ -83,12 +84,12 @@ class CurvePointCreate(BaseModel):
 class CurveFilter(BaseModel):
     """Schema for curve filtering."""
 
-    currency: Optional[str] = Field(
+    currency: str | None = Field(
         default=None, min_length=3, max_length=3, description="Filter by currency"
     )
-    date_from: Optional[datetime.date] = Field(default=None, description="Minimum curve date")
-    date_to: Optional[datetime.date] = Field(default=None, description="Maximum curve date")
-    source: Optional[str] = Field(default=None, description="Filter by source")
+    date_from: datetime.date | None = Field(default=None, description="Minimum curve date")
+    date_to: datetime.date | None = Field(default=None, description="Maximum curve date")
+    source: str | None = Field(default=None, description="Filter by source")
 
 
 class CurveIngestionRequest(BaseModel):
@@ -105,7 +106,7 @@ class CurveIngestionRequest(BaseModel):
     )
 
     currency: str = Field(min_length=3, max_length=3, description="Currency code")
-    request_date: Optional[datetime.date] = Field(
+    request_date: datetime.date | None = Field(
         default=None, alias="date", description="Specific date (defaults to latest)"
     )
     source: Literal["ecb", "mock"] = Field(
@@ -117,7 +118,7 @@ class CurveIngestionResponse(BaseModel):
     """Response from curve ingestion."""
 
     success: bool = Field(description="Whether ingestion succeeded")
-    curve_id: Optional[int] = Field(description="ID of created/updated curve")
+    curve_id: int | None = Field(description="ID of created/updated curve")
     message: str = Field(description="Status message")
     points_count: int = Field(default=0, description="Number of curve points")
 

@@ -6,12 +6,12 @@ from abc import ABC, abstractmethod
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import httpx
 
 from ..domain.entities import CurvePoint, YieldCurve
-from ..models.curve import CurveSource, CurveType
+from ..models.curve import CurveSource
 
 logger = logging.getLogger(__name__)
 
@@ -23,12 +23,12 @@ class BaseCurveProvider(ABC):
     default_currency: str = "EUR"
 
     @abstractmethod
-    async def get_curve(self, curve_date: date, currency: str) -> Optional[YieldCurve]:
+    async def get_curve(self, curve_date: date, currency: str) -> YieldCurve | None:
         """Fetch yield curve for a specific date and currency."""
         ...
 
     @abstractmethod
-    async def get_latest_curve(self, currency: str) -> Optional[YieldCurve]:
+    async def get_latest_curve(self, currency: str) -> YieldCurve | None:
         """Fetch the latest available curve for a currency."""
         ...
 
@@ -36,7 +36,7 @@ class BaseCurveProvider(ABC):
         self,
         curve_date: date,
         currency: str,
-        points: List[CurvePoint],
+        points: list[CurvePoint],
         curve_type: str = "PAR",
     ) -> YieldCurve:
         """Create a YieldCurve from points."""
@@ -81,13 +81,13 @@ class ECBCurveProvider(BaseCurveProvider):
 
     def __init__(
         self,
-        base_url: Optional[str] = None,
+        base_url: str | None = None,
         timeout: float = 30.0,
     ) -> None:
         self.base_url = base_url or self.BASE_URL
         self.timeout = timeout
 
-    async def get_curve(self, curve_date: date, currency: str) -> Optional[YieldCurve]:
+    async def get_curve(self, curve_date: date, currency: str) -> YieldCurve | None:
         """Fetch yield curve from ECB for a specific date."""
         if currency != "EUR":
             logger.warning(f"ECB provider only supports EUR, requested: {currency}")
@@ -104,7 +104,7 @@ class ECBCurveProvider(BaseCurveProvider):
             logger.error(f"Error fetching ECB curve for {curve_date}: {e}")
             return None
 
-    async def get_latest_curve(self, currency: str) -> Optional[YieldCurve]:
+    async def get_latest_curve(self, currency: str) -> YieldCurve | None:
         """Fetch the latest available ECB curve."""
         if currency != "EUR":
             logger.warning(f"ECB provider only supports EUR, requested: {currency}")
@@ -120,9 +120,9 @@ class ECBCurveProvider(BaseCurveProvider):
 
         return None
 
-    async def _fetch_ecb_curve(self, curve_date: date) -> List[CurvePoint]:
+    async def _fetch_ecb_curve(self, curve_date: date) -> list[CurvePoint]:
         """Fetch curve data from ECB API."""
-        points: List[CurvePoint] = []
+        points: list[CurvePoint] = []
 
         # ECB SDW key format: YC.B.U2.EUR.4F.G_N_A.SV_C_YM.{TENOR}
         # B = Business, U2 = Euro Area, EUR = Currency
@@ -168,7 +168,7 @@ class ECBCurveProvider(BaseCurveProvider):
 
         return points
 
-    def _parse_ecb_response(self, data: Dict[str, Any]) -> Optional[Decimal]:
+    def _parse_ecb_response(self, data: dict[str, Any]) -> Decimal | None:
         """Parse ECB JSON response to extract rate value."""
         try:
             # Navigate ECB JSON structure
@@ -181,12 +181,12 @@ class ECBCurveProvider(BaseCurveProvider):
                 return None
 
             # Get first series
-            first_series = next(iter(series.values()), {})
+            first_series: dict[str, Any] = next(iter(series.values()), {})
             observations = first_series.get("observations", {})
 
             if observations:
                 # Get the first observation value
-                first_obs = next(iter(observations.values()), [])
+                first_obs: list[Any] = next(iter(observations.values()), [])
                 if first_obs:
                     return Decimal(str(first_obs[0]))
 
@@ -210,10 +210,10 @@ class StaticCSVCurveProvider(BaseCurveProvider):
 
     def __init__(self, csv_path: Path) -> None:
         self.csv_path = csv_path
-        self._curves: Dict[str, Dict[str, YieldCurve]] = {}  # currency -> date_str -> curve
+        self._curves: dict[str, dict[str, YieldCurve]] = {}  # currency -> date_str -> curve
         self._loaded = False
 
-    async def get_curve(self, curve_date: date, currency: str) -> Optional[YieldCurve]:
+    async def get_curve(self, curve_date: date, currency: str) -> YieldCurve | None:
         """Get curve from loaded CSV data."""
         if not self._loaded:
             await self._load_csv()
@@ -221,7 +221,7 @@ class StaticCSVCurveProvider(BaseCurveProvider):
         date_str = curve_date.isoformat()
         return self._curves.get(currency, {}).get(date_str)
 
-    async def get_latest_curve(self, currency: str) -> Optional[YieldCurve]:
+    async def get_latest_curve(self, currency: str) -> YieldCurve | None:
         """Get the most recent curve for a currency."""
         if not self._loaded:
             await self._load_csv()
@@ -241,10 +241,10 @@ class StaticCSVCurveProvider(BaseCurveProvider):
             self._loaded = True
             return
 
-        points_by_curve: Dict[str, Dict[str, List[CurvePoint]]] = {}
+        points_by_curve: dict[str, dict[str, list[CurvePoint]]] = {}
 
         try:
-            with open(self.csv_path, "r") as f:
+            with open(self.csv_path) as f:
                 reader = csv.DictReader(f)
                 for row in reader:
                     currency = row["currency"]
@@ -310,26 +310,26 @@ class MockCurveProvider(BaseCurveProvider):
 
     def __init__(
         self,
-        base_rate: Optional[Decimal] = None,
-        slope: Optional[Decimal] = None,
-        tenors: Optional[List[Decimal]] = None,
+        base_rate: Decimal | None = None,
+        slope: Decimal | None = None,
+        tenors: list[Decimal] | None = None,
     ) -> None:
         self.base_rate = base_rate or self.DEFAULT_BASE_RATE
         self.slope = slope or self.DEFAULT_SLOPE
         self.tenors = tenors or self.DEFAULT_TENORS
 
-    async def get_curve(self, curve_date: date, currency: str) -> Optional[YieldCurve]:
+    async def get_curve(self, curve_date: date, currency: str) -> YieldCurve | None:
         """Generate a mock yield curve for any date/currency."""
         points = self._generate_curve_points(curve_date)
         return self._create_yield_curve(curve_date, currency, points, "PAR")
 
-    async def get_latest_curve(self, currency: str) -> Optional[YieldCurve]:
+    async def get_latest_curve(self, currency: str) -> YieldCurve | None:
         """Generate a mock curve for today."""
         return await self.get_curve(date.today(), currency)
 
-    def _generate_curve_points(self, curve_date: date) -> List[CurvePoint]:
+    def _generate_curve_points(self, curve_date: date) -> list[CurvePoint]:
         """Generate synthetic curve points with upward slope."""
-        points: List[CurvePoint] = []
+        points: list[CurvePoint] = []
 
         for tenor in self.tenors:
             # Simple linear slope: rate = base + slope * term

@@ -1,13 +1,17 @@
 """Cashflow generation engine for fixed-income instruments."""
 
-from datetime import date, timedelta
-from decimal import Decimal, ROUND_HALF_UP
-from typing import List, Tuple
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 
 from dateutil.relativedelta import relativedelta
 
 from ..domain.entities import Cashflow, CashflowType
-from ..models.instrument import CouponFrequency, DayCountConvention, Instrument
+from ..models.instrument import (
+    CouponFrequency,
+    DayCountConvention,
+    Instrument,
+    InstrumentType,
+)
 
 
 class CashflowEngine:
@@ -15,6 +19,11 @@ class CashflowEngine:
 
     Generates coupon and principal cashflows based on instrument
     characteristics including frequency, day count convention, and dates.
+
+    Supports:
+    - Fixed rate bonds: Coupon = face_value * coupon_rate / payments_per_year
+    - Floating rate notes: Coupon = face_value * (reference_rate + spread) / payments_per_year
+    - Zero coupon bonds: No coupons, only principal at maturity
     """
 
     # Coupon frequency to months mapping
@@ -29,21 +38,49 @@ class CashflowEngine:
         self,
         instrument: Instrument,
         as_of: date,
-    ) -> List[Cashflow]:
+        reference_rate: Decimal | None = None,
+        current_cpi: Decimal | None = None,
+    ) -> list[Cashflow]:
         """Generate all future cashflows for an instrument.
 
         Args:
             instrument: Bond instrument
             as_of: Valuation date (only cashflows after this date returned)
+            reference_rate: Current reference rate for FRNs (as decimal, e.g., 0.05 for 5%)
+                           If None, uses a default assumption based on instrument spread.
+            current_cpi: Current CPI value for inflation-linked bonds. If None, uses
+                        a default assumption (5% inflation since issuance).
 
         Returns:
             List of future cashflows (coupons + principal)
         """
-        cashflows: List[Cashflow] = []
+        cashflows: list[Cashflow] = []
+
+        # Handle zero coupon bonds - no coupons, only principal
+        instrument_type = getattr(instrument, 'instrument_type', None)
+        if instrument_type == InstrumentType.ZERO_COUPON:
+            if instrument.maturity_date > as_of:
+                cashflows.append(
+                    Cashflow(
+                        payment_date=instrument.maturity_date,
+                        amount=instrument.face_value,
+                        type=CashflowType.PRINCIPAL,
+                    )
+                )
+            return cashflows
+
+        # Calculate index ratio for inflation-linked bonds
+        index_ratio = self._calculate_index_ratio(instrument, current_cpi)
 
         # Generate coupon cashflows
         coupon_dates = self._generate_coupon_dates(instrument)
-        coupon_amount = self._calculate_coupon_amount(instrument)
+        coupon_amount = self._calculate_coupon_amount(instrument, reference_rate)
+
+        # Apply index ratio to coupons for inflation-linked bonds
+        if instrument_type == InstrumentType.INFLATION_LINKED:
+            coupon_amount = (coupon_amount * index_ratio).quantize(
+                Decimal("0.0001"), rounding=ROUND_HALF_UP
+            )
 
         for payment_date in coupon_dates:
             if payment_date > as_of:
@@ -55,12 +92,17 @@ class CashflowEngine:
                     )
                 )
 
-        # Add principal at maturity
+        # Add principal at maturity (inflation-adjusted for linkers)
         if instrument.maturity_date > as_of:
+            principal_amount = instrument.face_value
+            if instrument_type == InstrumentType.INFLATION_LINKED:
+                principal_amount = (instrument.face_value * index_ratio).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
             cashflows.append(
                 Cashflow(
                     payment_date=instrument.maturity_date,
-                    amount=instrument.face_value,
+                    amount=principal_amount,
                     type=CashflowType.PRINCIPAL,
                 )
             )
@@ -68,20 +110,74 @@ class CashflowEngine:
         # Sort by payment date
         return sorted(cashflows, key=lambda cf: cf.payment_date)
 
+    def _calculate_index_ratio(
+        self,
+        instrument: Instrument,
+        current_cpi: Decimal | None = None,
+    ) -> Decimal:
+        """Calculate the index ratio for inflation-linked bonds.
+
+        Index ratio = current_cpi / base_cpi
+
+        Args:
+            instrument: Bond instrument
+            current_cpi: Current CPI value
+
+        Returns:
+            Index ratio (1.0 for non-inflation-linked bonds)
+        """
+        instrument_type = getattr(instrument, 'instrument_type', None)
+        if instrument_type != InstrumentType.INFLATION_LINKED:
+            return Decimal("1")
+
+        base_cpi = getattr(instrument, 'base_cpi', None)
+        deflation_floor = getattr(instrument, 'deflation_floor', True)
+
+        if base_cpi is None or base_cpi == 0:
+            # Default to no adjustment if base CPI not set
+            return Decimal("1")
+
+        if current_cpi is None:
+            # Default assumption: 5% cumulative inflation since issuance
+            current_cpi = base_cpi * Decimal("1.05")
+
+        # Calculate index ratio with explicit Decimal type
+        index_ratio: Decimal = Decimal(str(current_cpi)) / Decimal(str(base_cpi))
+
+        # Apply deflation floor if enabled
+        if deflation_floor and index_ratio < Decimal("1"):
+            index_ratio = Decimal("1")
+
+        return index_ratio
+
     def calculate_accrued_interest(
         self,
         instrument: Instrument,
         settlement_date: date,
+        reference_rate: Decimal | None = None,
+        current_cpi: Decimal | None = None,
     ) -> Decimal:
         """Calculate accrued interest as of settlement date.
+
+        For fixed rate bonds, uses the instrument's coupon rate.
+        For floating rate notes, uses reference_rate + spread.
+        For zero coupon bonds, returns zero.
+        For inflation-linked bonds, adjusts by the index ratio.
 
         Args:
             instrument: Bond instrument
             settlement_date: Settlement date for accrual calculation
+            reference_rate: Current reference rate for FRNs (as decimal)
+            current_cpi: Current CPI for inflation-linked bonds
 
         Returns:
             Accrued interest amount per face value unit
         """
+        # Zero coupon bonds have no accrued interest
+        instrument_type = getattr(instrument, 'instrument_type', None)
+        if instrument_type == InstrumentType.ZERO_COUPON:
+            return Decimal("0")
+
         if settlement_date <= instrument.issue_date:
             return Decimal("0")
 
@@ -105,12 +201,17 @@ class CashflowEngine:
             return Decimal("0")
 
         # Accrued = coupon * (days accrued / days in period)
-        coupon_amount = self._calculate_coupon_amount(instrument)
+        coupon_amount = self._calculate_coupon_amount(instrument, reference_rate)
         accrued = coupon_amount * Decimal(accrual_days) / Decimal(period_days)
+
+        # Apply index ratio for inflation-linked bonds
+        if instrument_type == InstrumentType.INFLATION_LINKED:
+            index_ratio = self._calculate_index_ratio(instrument, current_cpi)
+            accrued = accrued * index_ratio
 
         return accrued.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
 
-    def _generate_coupon_dates(self, instrument: Instrument) -> List[date]:
+    def _generate_coupon_dates(self, instrument: Instrument) -> list[date]:
         """Generate all coupon payment dates from issue to maturity.
 
         Args:
@@ -119,7 +220,7 @@ class CashflowEngine:
         Returns:
             List of coupon payment dates
         """
-        dates: List[date] = []
+        dates: list[date] = []
         months = self.FREQUENCY_MONTHS.get(instrument.frequency, 12)
 
         # Start from maturity and work backwards
@@ -130,29 +231,78 @@ class CashflowEngine:
 
         return sorted(dates)
 
-    def _calculate_coupon_amount(self, instrument: Instrument) -> Decimal:
+    def _calculate_coupon_amount(
+        self,
+        instrument: Instrument,
+        reference_rate: Decimal | None = None,
+    ) -> Decimal:
         """Calculate periodic coupon payment amount.
+
+        For fixed rate bonds, uses the instrument's coupon rate.
+        For floating rate notes, uses reference_rate + spread.
 
         Args:
             instrument: Bond instrument
+            reference_rate: Current reference rate for FRNs (as decimal)
 
         Returns:
             Coupon amount per period
         """
-        # Annual coupon rate / number of payments per year
+        # Number of payments per year
         payments_per_year = Decimal(12 // self.FREQUENCY_MONTHS.get(
             instrument.frequency, 12
         ))
-        annual_coupon = instrument.face_value * instrument.coupon / Decimal("100")
+
+        # Determine annual coupon rate
+        instrument_type = getattr(instrument, 'instrument_type', None)
+        is_floating = instrument_type == InstrumentType.FLOATING
+
+        if is_floating:
+            # Floating rate note: coupon = reference_rate + spread
+            # spread_bps is in basis points, convert to percentage
+            spread_bps = getattr(instrument, 'spread_bps', None) or Decimal("0")
+            spread_pct = spread_bps / Decimal("100")  # Convert bps to percentage
+
+            if reference_rate is not None:
+                # Reference rate is in decimal (e.g., 0.05 for 5%)
+                ref_rate_pct = reference_rate * Decimal("100")
+            else:
+                # Default assumption: use a reasonable market rate (e.g., 4%)
+                ref_rate_pct = Decimal("4.0")
+
+            annual_rate = ref_rate_pct + spread_pct
+        else:
+            # Fixed rate bond: use the coupon rate directly
+            annual_rate = instrument.coupon
+
+        annual_coupon = instrument.face_value * annual_rate / Decimal("100")
         return (annual_coupon / payments_per_year).quantize(
             Decimal("0.0001"), rounding=ROUND_HALF_UP
         )
+
+    def calculate_frn_coupon(
+        self,
+        instrument: Instrument,
+        reference_rate: Decimal,
+    ) -> Decimal:
+        """Calculate FRN coupon for a given reference rate.
+
+        This is a convenience method for explicitly calculating floating rate coupons.
+
+        Args:
+            instrument: Floating rate note instrument
+            reference_rate: Current reference rate (as decimal, e.g., 0.05 for 5%)
+
+        Returns:
+            Coupon amount per period
+        """
+        return self._calculate_coupon_amount(instrument, reference_rate)
 
     def _find_surrounding_coupon_dates(
         self,
         instrument: Instrument,
         target_date: date,
-    ) -> Tuple[date, date]:
+    ) -> tuple[date, date]:
         """Find the coupon dates before and after target date.
 
         Args:
@@ -170,7 +320,7 @@ class CashflowEngine:
         prev_date = instrument.issue_date
         next_date = instrument.maturity_date
 
-        for i, d in enumerate(all_dates):
+        for d in all_dates:
             if d <= target_date:
                 prev_date = d
             if d > target_date:

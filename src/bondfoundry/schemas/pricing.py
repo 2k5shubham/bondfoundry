@@ -2,7 +2,6 @@
 
 import datetime
 from decimal import Decimal
-from typing import Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -23,10 +22,10 @@ class PricingRequest(BaseModel):
 
     isin: str = Field(min_length=12, max_length=12, description="Bond ISIN")
     as_of: datetime.date = Field(description="Valuation date")
-    settlement_date: Optional[datetime.date] = Field(
+    settlement_date: datetime.date | None = Field(
         default=None, description="Settlement date (defaults to T+2)"
     )
-    curve_id: Optional[int] = Field(
+    curve_id: int | None = Field(
         default=None, description="Curve ID to use (defaults to latest for currency)"
     )
 
@@ -57,7 +56,7 @@ class PricingResponse(BaseModel):
     clean_price: Decimal = Field(description="Clean price per 100 face value")
     dirty_price: Decimal = Field(description="Dirty price per 100 face value")
     accrued_interest: Decimal = Field(description="Accrued interest per 100 face value")
-    yield_to_maturity: Optional[Decimal] = Field(description="Yield to maturity")
+    yield_to_maturity: Decimal | None = Field(description="Yield to maturity")
     currency: str = Field(description="Bond currency")
     curve_date: datetime.date = Field(description="Date of curve used")
 
@@ -71,18 +70,31 @@ class RiskRequest(BaseModel):
                 "isin": "US912828XG55",
                 "as_of": "2024-01-15",
                 "position_size": 1000000,
+                "include_key_rate_durations": False,
             }
         }
     )
 
     isin: str = Field(min_length=12, max_length=12, description="Bond ISIN")
     as_of: datetime.date = Field(description="Valuation date")
-    curve_id: Optional[int] = Field(
+    curve_id: int | None = Field(
         default=None, description="Curve ID to use"
     )
     position_size: Decimal = Field(
         default=Decimal("1"), description="Position notional"
     )
+    include_key_rate_durations: bool = Field(
+        default=False,
+        description="Include key rate duration analysis (more expensive)",
+    )
+
+
+class KeyRateDurationResponse(BaseModel):
+    """Key rate duration for a specific tenor."""
+
+    tenor: Decimal = Field(description="Tenor in years")
+    duration: Decimal = Field(description="Key rate duration at this tenor")
+    dv01: Decimal = Field(description="Dollar value contribution from this tenor")
 
 
 class RiskResponse(BaseModel):
@@ -96,17 +108,26 @@ class RiskResponse(BaseModel):
                 "dv01": 45.23,
                 "duration": 4.52,
                 "convexity": 23.45,
-                "position_size": 1000000
+                "spread_dv01": 45.23,
+                "position_size": 1000000,
+                "key_rate_durations": [
+                    {"tenor": 5, "duration": 2.5, "dv01": 25.0},
+                    {"tenor": 10, "duration": 1.8, "dv01": 18.0},
+                ],
             }
         }
     )
 
     isin: str = Field(description="Bond ISIN")
     as_of: datetime.date = Field(description="Valuation date")
-    dv01: Decimal = Field(description="Dollar value of 1bp")
+    dv01: Decimal = Field(description="Dollar value of 1bp (rate sensitivity)")
     duration: Decimal = Field(description="Modified duration")
-    convexity: Optional[Decimal] = Field(description="Convexity")
+    convexity: Decimal | None = Field(description="Convexity")
+    spread_dv01: Decimal | None = Field(default=None, description="Spread DV01 (CS01)")
     position_size: Decimal = Field(description="Position size used")
+    key_rate_durations: list[KeyRateDurationResponse] | None = Field(
+        default=None, description="Key rate durations by tenor bucket"
+    )
 
 
 class ScenarioRequest(BaseModel):
@@ -126,7 +147,7 @@ class ScenarioRequest(BaseModel):
 
     isin: str = Field(min_length=12, max_length=12, description="Bond ISIN")
     as_of: datetime.date = Field(description="Valuation date")
-    curve_id: Optional[int] = Field(default=None, description="Curve ID to use")
+    curve_id: int | None = Field(default=None, description="Curve ID to use")
     shift_type: str = Field(
         default="parallel",
         description="Shift type: parallel, twist, butterfly, custom",
@@ -135,7 +156,7 @@ class ScenarioRequest(BaseModel):
     position_size: Decimal = Field(
         default=Decimal("1"), description="Position notional"
     )
-    custom_shifts: Optional[Dict[str, Decimal]] = Field(
+    custom_shifts: dict[str, Decimal] | None = Field(
         default=None,
         description="Custom term-specific shifts (term -> bp)",
     )
@@ -174,8 +195,8 @@ class ShiftLadderRequest(BaseModel):
 
     isin: str = Field(min_length=12, max_length=12, description="Bond ISIN")
     as_of: datetime.date = Field(description="Valuation date")
-    curve_id: Optional[int] = Field(default=None, description="Curve ID to use")
-    shifts_bp: List[int] = Field(
+    curve_id: int | None = Field(default=None, description="Curve ID to use")
+    shifts_bp: list[int] = Field(
         default=[-100, -50, -25, -10, 10, 25, 50, 100],
         description="List of shifts in basis points",
     )
@@ -190,7 +211,7 @@ class ShiftLadderResponse(BaseModel):
     isin: str = Field(description="Bond ISIN")
     as_of: datetime.date = Field(description="Valuation date")
     base_price: Decimal = Field(description="Base clean price")
-    results: Dict[int, Decimal] = Field(
+    results: dict[int, Decimal] = Field(
         description="Dictionary of shift (bp) to P&L"
     )
 
@@ -198,11 +219,11 @@ class ShiftLadderResponse(BaseModel):
 class BatchPricingRequest(BaseModel):
     """Request for batch pricing."""
 
-    isins: List[str] = Field(
+    isins: list[str] = Field(
         min_length=1, max_length=100, description="List of ISINs to price"
     )
     as_of: datetime.date = Field(description="Valuation date")
-    curve_id: Optional[int] = Field(default=None, description="Curve ID to use")
+    curve_id: int | None = Field(default=None, description="Curve ID to use")
 
 
 class BatchPricingResponse(BaseModel):
@@ -211,5 +232,5 @@ class BatchPricingResponse(BaseModel):
     as_of: datetime.date = Field(description="Valuation date")
     successful: int = Field(description="Number successfully priced")
     failed: int = Field(description="Number that failed")
-    results: List[PricingResponse] = Field(description="Pricing results")
-    errors: List[str] = Field(description="Error messages for failed pricings")
+    results: list[PricingResponse] = Field(description="Pricing results")
+    errors: list[str] = Field(description="Error messages for failed pricings")

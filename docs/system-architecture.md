@@ -39,23 +39,111 @@ BondFoundry is organized as a modular monorepo containing services, workers, and
 - Results are materialized back into Postgres tables for later retrieval.
 
 ## Deployment Topology
-- **Local:** Docker Compose orchestrates Postgres, Redis, the Core API, Risk Worker, and optional UI/market-data containers.
-- **CI/CD:** GitHub Actions (or similar) run linting, typing, tests, and build images. Deployments can push containers to a registry and trigger infra pipelines.
-- **Production Considerations:**
-  - Horizontal scaling of API and worker separately.
-  - Managed Postgres/Redis instances.
-  - Observability via Prometheus/Grafana or hosted alternatives.
-  - Secrets managed through environment variables or vault tooling.
+
+### Local Development
+Docker Compose orchestrates Postgres, Redis, the Core API, Risk Worker, and optional UI/market-data containers.
+
+```bash
+docker compose up -d postgres redis
+uv run uvicorn bondfoundry.main:app --reload
+```
+
+### Production - Docker Compose
+Use `docker-compose.prod.yml` for production deployments:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d
+```
+
+Features:
+- **Nginx reverse proxy** with TLS termination, rate limiting, security headers
+- **API replicas** (default: 2) with resource limits
+- **Worker replicas** (default: 2) for background job processing
+- **PostgreSQL** with production tuning (connection limits, WAL settings)
+- **Redis** with persistence (AOF + RDB snapshots)
+- **Migration service** profile for running Alembic upgrades
+
+### Production - Kubernetes
+Kubernetes manifests in `deploy/kubernetes/` with Kustomize overlays:
+
+```bash
+# Staging deployment
+kubectl apply -k deploy/kubernetes/overlays/staging
+
+# Production deployment
+kubectl apply -k deploy/kubernetes/overlays/production
+```
+
+Features:
+- **Kustomize overlays** for staging/production configuration
+- **Network policies** restricting pod-to-pod communication
+- **Pod disruption budgets** ensuring minimum availability
+- **Horizontal Pod Autoscaler** for API scaling
+- **Migration Job** for database schema updates
+- **ServiceMonitor** for Prometheus metrics scraping
+
+### CI/CD
+GitHub Actions (or similar) run linting, typing, tests, and build images. Deployments can push containers to a registry and trigger infra pipelines.
+
+### Production Considerations
+- Horizontal scaling of API and worker separately
+- Managed Postgres/Redis instances (RDS, ElastiCache, Cloud SQL)
+- Observability via Prometheus/Grafana or hosted alternatives
+- Secrets managed through:
+  - Environment variables
+  - Kubernetes Secrets
+  - External Secrets Operator (AWS Secrets Manager, HashiCorp Vault)
+  - Sealed Secrets for GitOps
 
 ## Configuration & Secrets
 - Centralized `config.py` reads environment variables (database URL, Redis URL, API keys for curve providers).
 - `.env.example` documents required variables for local development.
 - Providers requiring credentials (if ever added) should use dedicated secret names to allow per-provider configuration.
+- **Production validation**: Settings are validated on startup in production mode:
+  - `SECRET_KEY` must be changed from default (minimum 32 characters)
+  - `CORS_ORIGINS` cannot be wildcard (`*`)
+  - `AUTH_ENABLED` must be `true`
+  - `API_KEYS` must be configured
 
 ## Security & Compliance Hooks
-- Role-based auth can be layered onto FastAPI routers (e.g., API tokens, OAuth).
-- Audit tables and change logs allow downstream compliance teams to trace data lineage.
-- Background jobs log inputs/outputs for reproducibility.
+
+### Authentication & Authorization
+- **API Key Authentication**: Requests require `X-API-Key` header with valid key
+- Keys configured via `API_KEYS` environment variable (comma-separated)
+- Health and metrics endpoints excluded from authentication
+- Production mode enforces authentication on all other endpoints
+
+### Security Headers
+The `SecurityHeadersMiddleware` adds protection headers to all responses:
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `X-XSS-Protection: 1; mode=block`
+- `Content-Security-Policy: default-src 'self'` (relaxed for docs pages)
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy` restricting browser features
+
+### Rate Limiting
+- Per-IP rate limiting with configurable requests per minute
+- Rate limit headers returned: `X-RateLimit-Limit`, `X-RateLimit-Remaining`
+- Health endpoints excluded from rate limiting
+- Configurable via `RATE_LIMIT_ENABLED` and `RATE_LIMIT_RPM`
+
+### CORS Configuration
+- Origins configured via `CORS_ORIGINS` environment variable
+- Credentials only allowed with explicit origin list (not wildcard)
+- Restricted methods and headers in production
+
+### Input Validation
+- File upload size limits (`MAX_UPLOAD_SIZE_MB`, default 10MB)
+- CSV row limits (`MAX_CSV_ROWS`, default 10,000 rows)
+- Content-type validation for uploads
+- Generic error messages in production (no stack traces)
+
+### Audit & Compliance
+- Correlation ID tracking via `X-Correlation-ID` header
+- Structured JSON logging with request context
+- Audit tables and change logs for data lineage
+- Background jobs log inputs/outputs for reproducibility
 
 ## Failure Modes & Resilience
 - Failed jobs are retried with exponential backoff; poison queues are monitored.

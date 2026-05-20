@@ -1,16 +1,16 @@
 """Repository layer for data access."""
 
 from .base import BaseRepository
-from .instrument import InstrumentRepository
-from .trade import TradeRepository  
-from .position import PositionRepository
 from .curve import CurveRepository
-from .report import ReportRepository
+from .instrument import InstrumentRepository
 from .job import JobRepository
+from .position import PositionRepository
+from .report import ReportRepository
+from .trade import TradeRepository
 
 __all__ = [
     "BaseRepository",
-    "InstrumentRepository", 
+    "InstrumentRepository",
     "TradeRepository",
     "PositionRepository",
     "CurveRepository",

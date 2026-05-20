@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import List, Optional
+from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,7 +32,7 @@ class EODResult:
     position_count: int
     successful: int
     failed: int
-    errors: List[str]
+    errors: list[str]
 
 
 @dataclass
@@ -83,7 +83,7 @@ class EODWorkflowService:
         self,
         portfolio_id: str,
         as_of: date,
-        position_date: Optional[date] = None,
+        position_date: date | None = None,
         force_recalculate: bool = False,
     ) -> EODResult:
         """Run end-of-day valuation for a portfolio.
@@ -138,8 +138,8 @@ class EODWorkflowService:
             )
 
         # Value each position
-        items_data: List[dict] = []
-        errors: List[str] = []
+        items_data: list[dict] = []
+        errors: list[str] = []
         total_market_value = Decimal("0")
         total_dv01 = Decimal("0")
         successful = 0
@@ -189,10 +189,10 @@ class EODWorkflowService:
         self,
         portfolio_id: str,
         as_of: date,
-        shift_type: str = "parallel",
+        shift_type: Literal["parallel", "twist", "butterfly", "custom"] = "parallel",
         magnitude_bp: int = 100,
-        position_date: Optional[date] = None,
-        custom_shifts: Optional[dict] = None,
+        position_date: date | None = None,
+        custom_shifts: dict | None = None,
     ) -> ScenarioResult:
         """Run scenario analysis on a portfolio.
 
@@ -307,8 +307,8 @@ class EODWorkflowService:
         self,
         portfolio_id: str,
         as_of: date,
-        shifts_bp: Optional[List[int]] = None,
-        position_date: Optional[date] = None,
+        shifts_bp: list[int] | None = None,
+        position_date: date | None = None,
     ) -> dict:
         """Run shift ladder analysis on a portfolio.
 
@@ -374,13 +374,10 @@ class EODWorkflowService:
             / Decimal("100")
         )
 
-        # Calculate DV01
-        dv01 = self.risk_engine.calculate_dv01(
+        # Calculate risk measures (DV01, duration, convexity, spread_dv01)
+        risk_measures = self.risk_engine.calculate_risk_measures(
             instrument, curve, as_of, position.quantity
         )
-
-        # Calculate duration
-        duration = self.risk_engine.calculate_duration(instrument, curve, as_of)
 
         return {
             "isin": position.isin,
@@ -389,8 +386,10 @@ class EODWorkflowService:
             "dirty_price": pricing_result.dirty_price,
             "accrued_interest": pricing_result.accrued_interest,
             "market_value": market_value.quantize(Decimal("0.01")),
-            "dv01": dv01,
-            "duration": duration,
+            "dv01": risk_measures.dv01,
+            "duration": risk_measures.duration,
+            "convexity": risk_measures.convexity,
+            "spread_dv01": risk_measures.spread_dv01,
         }
 
     async def _calculate_position_scenario(

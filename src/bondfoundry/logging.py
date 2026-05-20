@@ -1,24 +1,23 @@
 """Structured logging configuration with correlation ID support."""
 
+import json
 import logging
 import sys
 import uuid
 from contextvars import ContextVar
-from datetime import datetime, timezone
-from typing import Any, Dict, Optional
-
-import json
+from datetime import UTC, datetime
+from typing import Any
 
 # Context variable for request correlation ID
-correlation_id_var: ContextVar[Optional[str]] = ContextVar("correlation_id", default=None)
+correlation_id_var: ContextVar[str | None] = ContextVar("correlation_id", default=None)
 
 
-def get_correlation_id() -> Optional[str]:
+def get_correlation_id() -> str | None:
     """Get the current correlation ID."""
     return correlation_id_var.get()
 
 
-def set_correlation_id(correlation_id: Optional[str] = None) -> str:
+def set_correlation_id(correlation_id: str | None = None) -> str:
     """Set correlation ID, generating one if not provided."""
     if correlation_id is None:
         correlation_id = str(uuid.uuid4())
@@ -36,7 +35,7 @@ class JSONFormatter(logging.Formatter):
         include_level: bool = True,
         include_logger: bool = True,
         include_correlation_id: bool = True,
-        extra_fields: Optional[Dict[str, Any]] = None,
+        extra_fields: dict[str, Any] | None = None,
     ):
         super().__init__()
         self.include_timestamp = include_timestamp
@@ -47,11 +46,11 @@ class JSONFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         """Format log record as JSON."""
-        log_data: Dict[str, Any] = {}
+        log_data: dict[str, Any] = {}
 
         # Add timestamp
         if self.include_timestamp:
-            log_data["timestamp"] = datetime.now(timezone.utc).isoformat()
+            log_data["timestamp"] = datetime.now(UTC).isoformat()
 
         # Add log level
         if self.include_level:
@@ -140,6 +139,7 @@ def setup_logging(
     handler = logging.StreamHandler(sys.stdout)
     handler.setLevel(getattr(logging, level.upper()))
 
+    formatter: logging.Formatter
     if json_format:
         formatter = JSONFormatter(extra_fields={"service": service_name})
     else:

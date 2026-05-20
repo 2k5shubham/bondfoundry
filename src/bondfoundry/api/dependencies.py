@@ -1,19 +1,19 @@
 """API dependencies for dependency injection."""
 
 from typing import Annotated
+
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db_session
 from ..repositories import (
-    InstrumentRepository,
-    TradeRepository,
-    PositionRepository,
     CurveRepository,
-    ReportRepository,
+    InstrumentRepository,
     JobRepository,
+    PositionRepository,
+    ReportRepository,
+    TradeRepository,
 )
-
 
 # Database session dependency
 AsyncSessionDep = Annotated[AsyncSession, Depends(get_db_session)]

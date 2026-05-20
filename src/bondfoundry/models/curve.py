@@ -4,7 +4,8 @@ from datetime import date
 from decimal import Decimal
 from enum import Enum
 
-from sqlalchemy import Date, ForeignKey, Numeric, String, Enum as SQLEnum, UniqueConstraint
+from sqlalchemy import Date, ForeignKey, Numeric, String, UniqueConstraint
+from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base
@@ -13,7 +14,7 @@ from .base import Base
 class CurveType(str, Enum):
     """Type of yield curve."""
     PAR = "PAR"
-    ZERO = "ZERO" 
+    ZERO = "ZERO"
     SPOT = "SPOT"
     FORWARD = "FORWARD"
 
@@ -28,7 +29,7 @@ class CurveSource(str, Enum):
 
 class Curve(Base):
     """Curve header model."""
-    
+
     __tablename__ = "curves"
     __table_args__ = (
         UniqueConstraint(
@@ -36,23 +37,23 @@ class Curve(Base):
             name="uq_curves_date_currency_type_source"
         ),
     )
-    
+
     # Curve identification
     date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, index=True)
     type: Mapped[CurveType] = mapped_column(SQLEnum(CurveType), nullable=False)
     source: Mapped[CurveSource] = mapped_column(SQLEnum(CurveSource), nullable=False)
-    
+
     # Relationships
     points = relationship("CurvePoint", back_populates="curve", cascade="all, delete-orphan")
-    
+
     def __repr__(self) -> str:
         return f"<Curve(date={self.date}, currency={self.currency}, type={self.type})>"
 
 
 class CurvePoint(Base):
     """Individual curve point."""
-    
+
     __tablename__ = "curve_points"
     __table_args__ = (
         UniqueConstraint(
@@ -60,21 +61,21 @@ class CurvePoint(Base):
             name="uq_curve_points_curve_term"
         ),
     )
-    
+
     # Foreign key reference
     curve_id: Mapped[int] = mapped_column(ForeignKey("curves.id"), nullable=False, index=True)
-    
+
     # Point details
     term: Mapped[Decimal] = mapped_column(Numeric(10, 4), nullable=False)  # Years
     maturity_date: Mapped[date] = mapped_column(Date, nullable=False)
     rate: Mapped[Decimal] = mapped_column(Numeric(10, 6), nullable=False)  # As decimal (e.g., 0.05 for 5%)
-    
+
     # Relationships
     curve = relationship("Curve", back_populates="points")
-    
+
     def __repr__(self) -> str:
         return f"<CurvePoint(term={self.term}, rate={self.rate})>"
-    
+
     @property
     def rate_percent(self) -> Decimal:
         """Get rate as percentage."""

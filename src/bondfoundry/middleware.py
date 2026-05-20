@@ -1,16 +1,19 @@
 """FastAPI middleware for production features."""
 
 import time
-from typing import Callable, List, Optional
+from collections.abc import Awaitable, Callable
 from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from .logging import get_correlation_id, get_logger, set_correlation_id
+from .logging import get_logger, set_correlation_id
 
 logger = get_logger(__name__)
+
+# Type alias for middleware call_next function
+RequestResponseEndpoint = Callable[[Request], Awaitable[Response]]
 
 
 class CorrelationIdMiddleware(BaseHTTPMiddleware):
@@ -18,7 +21,7 @@ class CorrelationIdMiddleware(BaseHTTPMiddleware):
 
     HEADER_NAME = "X-Correlation-ID"
 
-    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         """Extract or generate correlation ID and add to response."""
         # Get correlation ID from header or generate new one
         correlation_id = request.headers.get(self.HEADER_NAME)
@@ -29,7 +32,7 @@ class CorrelationIdMiddleware(BaseHTTPMiddleware):
         set_correlation_id(correlation_id)
 
         # Process request
-        response = await call_next(request)
+        response: Response = await call_next(request)
 
         # Add to response headers
         response.headers[self.HEADER_NAME] = correlation_id
@@ -43,16 +46,17 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
     def __init__(
         self,
         app: FastAPI,
-        exclude_paths: Optional[List[str]] = None,
+        exclude_paths: list[str] | None = None,
     ):
         super().__init__(app)
         self.exclude_paths = exclude_paths or ["/health", "/metrics"]
 
-    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         """Log request and response details."""
         # Skip logging for excluded paths
         if request.url.path in self.exclude_paths:
-            return await call_next(request)
+            response: Response = await call_next(request)
+            return response
 
         start_time = time.perf_counter()
 
@@ -103,17 +107,61 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         return response
 
 
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Middleware to add security headers to all responses."""
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        """Add security headers to response."""
+        response: Response = await call_next(request)
+
+        # Prevent MIME type sniffing
+        response.headers["X-Content-Type-Options"] = "nosniff"
+
+        # Prevent clickjacking
+        response.headers["X-Frame-Options"] = "DENY"
+
+        # XSS protection (legacy but still useful)
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+
+        # Referrer policy
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+
+        # Permissions policy (restrict browser features)
+        response.headers["Permissions-Policy"] = (
+            "accelerometer=(), camera=(), geolocation=(), gyroscope=(), "
+            "magnetometer=(), microphone=(), payment=(), usb=()"
+        )
+
+        # Content Security Policy (relaxed for API, stricter for docs pages)
+        if request.url.path in ["/docs", "/redoc"]:
+            # Allow inline scripts/styles for Swagger UI
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; "
+                "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "img-src 'self' data: https://cdn.jsdelivr.net"
+            )
+        else:
+            response.headers["Content-Security-Policy"] = "default-src 'self'"
+
+        return response
+
+
 class APIKeyAuthMiddleware(BaseHTTPMiddleware):
-    """Middleware for API key authentication."""
+    """Middleware for API key authentication.
+
+    Security: Only accepts API keys via X-API-Key header.
+    Query parameter authentication is disabled for security reasons
+    (keys visible in logs, browser history, referrer headers).
+    """
 
     HEADER_NAME = "X-API-Key"
-    QUERY_PARAM = "api_key"
 
     def __init__(
         self,
         app: FastAPI,
-        api_keys: Optional[List[str]] = None,
-        exclude_paths: Optional[List[str]] = None,
+        api_keys: list[str] | None = None,
+        exclude_paths: list[str] | None = None,
         enabled: bool = True,
     ):
         super().__init__(app)
@@ -127,54 +175,65 @@ class APIKeyAuthMiddleware(BaseHTTPMiddleware):
             "/",
         ]
         self.enabled = enabled
+        self._failed_auth_count: dict[str, int] = {}
 
-    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         """Validate API key."""
         # Skip if disabled
         if not self.enabled:
-            return await call_next(request)
+            response: Response = await call_next(request)
+            return response
 
         # Skip excluded paths
         if request.url.path in self.exclude_paths:
-            return await call_next(request)
+            response = await call_next(request)
+            return response
 
         # Skip if no API keys configured
         if not self.api_keys:
-            return await call_next(request)
+            response = await call_next(request)
+            return response
 
-        # Get API key from header or query param
+        client_ip = request.client.host if request.client else "unknown"
+
+        # Get API key from header only (query params disabled for security)
         api_key = request.headers.get(self.HEADER_NAME)
-        if not api_key:
-            api_key = request.query_params.get(self.QUERY_PARAM)
 
         # Validate
         if not api_key:
-            logger.warning(
-                "Request missing API key",
-                extra={
-                    "path": request.url.path,
-                    "client_ip": request.client.host if request.client else None,
-                },
-            )
+            self._log_auth_failure(client_ip, request.url.path, "missing")
             return JSONResponse(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                content={"detail": "API key required"},
+                content={"detail": "API key required. Use X-API-Key header."},
             )
 
         if api_key not in self.api_keys:
-            logger.warning(
-                "Invalid API key",
-                extra={
-                    "path": request.url.path,
-                    "client_ip": request.client.host if request.client else None,
-                },
-            )
+            self._log_auth_failure(client_ip, request.url.path, "invalid")
             return JSONResponse(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 content={"detail": "Invalid API key"},
             )
 
+        # Reset failed count on success
+        self._failed_auth_count.pop(client_ip, None)
+
         return await call_next(request)
+
+    def _log_auth_failure(self, client_ip: str, path: str, reason: str) -> None:
+        """Log authentication failure with rate limiting on logs."""
+        self._failed_auth_count[client_ip] = self._failed_auth_count.get(client_ip, 0) + 1
+        count = self._failed_auth_count[client_ip]
+
+        # Log first 3 failures, then every 10th to prevent log flooding
+        if count <= 3 or count % 10 == 0:
+            logger.warning(
+                f"Auth failure ({reason})",
+                extra={
+                    "path": path,
+                    "client_ip": client_ip,
+                    "failure_count": count,
+                },
+            )
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -184,7 +243,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self,
         app: FastAPI,
         requests_per_minute: int = 60,
-        exclude_paths: Optional[List[str]] = None,
+        exclude_paths: list[str] | None = None,
         enabled: bool = True,
     ):
         super().__init__(app)
@@ -216,15 +275,17 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             self._requests[client_ip] = []
         self._requests[client_ip].append((current_time, 1))
 
-    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         """Apply rate limiting."""
         # Skip if disabled
         if not self.enabled:
-            return await call_next(request)
+            response: Response = await call_next(request)
+            return response
 
         # Skip excluded paths
         if request.url.path in self.exclude_paths:
-            return await call_next(request)
+            response = await call_next(request)
+            return response
 
         client_ip = request.client.host if request.client else "unknown"
         current_time = time.time()
@@ -270,10 +331,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 def setup_middleware(
     app: FastAPI,
     *,
-    api_keys: Optional[List[str]] = None,
+    api_keys: list[str] | None = None,
     enable_auth: bool = False,
     enable_rate_limit: bool = False,
     rate_limit_rpm: int = 60,
+    enable_security_headers: bool = True,
 ) -> None:
     """Configure all production middleware.
 
@@ -283,21 +345,25 @@ def setup_middleware(
         enable_auth: Enable API key authentication
         enable_rate_limit: Enable rate limiting
         rate_limit_rpm: Requests per minute limit
+        enable_security_headers: Enable security headers (default True)
     """
-    # Order matters - correlation ID first
+    # Order matters - security headers first, then correlation ID
+    if enable_security_headers:
+        app.add_middleware(SecurityHeadersMiddleware)
+
     app.add_middleware(CorrelationIdMiddleware)
-    app.add_middleware(RequestLoggingMiddleware)
+    app.add_middleware(RequestLoggingMiddleware)  # type: ignore[arg-type]
 
     if enable_rate_limit:
         app.add_middleware(
-            RateLimitMiddleware,
+            RateLimitMiddleware,  # type: ignore[arg-type]
             requests_per_minute=rate_limit_rpm,
             enabled=True,
         )
 
     if enable_auth:
         app.add_middleware(
-            APIKeyAuthMiddleware,
+            APIKeyAuthMiddleware,  # type: ignore[arg-type]
             api_keys=api_keys,
             enabled=True,
         )

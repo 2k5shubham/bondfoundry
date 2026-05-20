@@ -2,11 +2,9 @@
 
 from datetime import date
 from decimal import Decimal
-from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from ..dependencies import CurveRepositoryDep
 from ...domain.entities import YieldCurve
 from ...integrations import ECBCurveProvider, MockCurveProvider
 from ...models.curve import CurveSource, CurveType
@@ -21,6 +19,7 @@ from ...schemas import (
     PaginatedResponse,
     PaginationParams,
 )
+from ..dependencies import CurveRepositoryDep
 
 router = APIRouter(
     prefix="/curves",
@@ -71,9 +70,9 @@ async def list_curves(
         response_curves.append(
             CurveResponse(
                 id=curve.id,
-                curve_date=curve.date,
+                date=curve.date,
                 currency=curve.currency,
-                curve_type=curve.type.value,
+                type=curve.type.value,
                 source=curve.source.value,
                 points=points,
                 created_at=curve.created_at.date(),
@@ -118,9 +117,9 @@ async def get_latest_curve(
 
     return CurveResponse(
         id=curve.id,
-        curve_date=curve.date,
+        date=curve.date,
         currency=curve.currency,
-        curve_type=curve.type.value,
+        type=curve.type.value,
         source=curve.source.value,
         points=points,
         created_at=curve.created_at.date(),
@@ -157,9 +156,9 @@ async def get_curve(
 
     return CurveResponse(
         id=curve.id,
-        curve_date=curve.date,
+        date=curve.date,
         currency=curve.currency,
-        curve_type=curve.type.value,
+        type=curve.type.value,
         source=curve.source.value,
         points=points,
         created_at=curve.created_at.date(),
@@ -202,7 +201,7 @@ async def get_interpolated_rate(
         date=curve.date,
         currency=curve.currency,
         points=domain_points,
-        type=curve.type.value,  # type: ignore[arg-type]
+        type=curve.type.value,
     )
 
     interpolated_rate = domain_curve.get_rate(term)
@@ -228,6 +227,7 @@ async def ingest_curve(
 ) -> CurveIngestionResponse:
     """Ingest curve from external provider."""
     # Select provider based on source
+    provider: ECBCurveProvider | MockCurveProvider
     if request.source == "ecb":
         provider = ECBCurveProvider()
     elif request.source == "mock":
@@ -308,8 +308,8 @@ async def ingest_curve(
 )
 async def generate_mock_curve(
     currency: str = Query(min_length=3, max_length=3, description="Currency code"),
-    curve_date: Optional[date] = Query(default=None, description="Curve date"),
-    base_rate: Optional[Decimal] = Query(
+    curve_date: date | None = Query(default=None, description="Curve date"),
+    base_rate: Decimal | None = Query(
         default=None, description="Base rate (e.g., 0.03 for 3%)"
     ),
     repository: CurveRepositoryDep = ...,  # type: ignore[assignment]

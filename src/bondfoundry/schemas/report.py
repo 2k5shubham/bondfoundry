@@ -2,7 +2,7 @@
 
 import datetime
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -15,12 +15,14 @@ class ReportItemResponse(BaseModel):
     id: int = Field(description="Report item ID")
     isin: str = Field(description="Instrument ISIN")
     quantity: Decimal = Field(description="Position quantity")
-    clean_price: Optional[Decimal] = Field(description="Clean price per 100")
-    dirty_price: Optional[Decimal] = Field(description="Dirty price per 100")
-    accrued_interest: Optional[Decimal] = Field(description="Accrued interest per 100")
-    market_value: Optional[Decimal] = Field(description="Total market value")
-    dv01: Optional[Decimal] = Field(description="Dollar value of 1bp")
-    duration: Optional[Decimal] = Field(description="Modified duration")
+    clean_price: Decimal | None = Field(description="Clean price per 100")
+    dirty_price: Decimal | None = Field(description="Dirty price per 100")
+    accrued_interest: Decimal | None = Field(description="Accrued interest per 100")
+    market_value: Decimal | None = Field(description="Total market value")
+    dv01: Decimal | None = Field(description="Dollar value of 1bp (rate sensitivity)")
+    duration: Decimal | None = Field(description="Modified duration")
+    convexity: Decimal | None = Field(default=None, description="Convexity measure")
+    spread_dv01: Decimal | None = Field(default=None, description="Spread DV01 (CS01)")
 
 
 class ReportResponse(BaseModel):
@@ -33,10 +35,10 @@ class ReportResponse(BaseModel):
     as_of: datetime.date = Field(description="Valuation date")
     type: str = Field(description="Report type (eod, scenario, intraday)")
     status: str = Field(description="Report status")
-    payload: Optional[Dict[str, Any]] = Field(description="Report payload/summary")
-    error_message: Optional[str] = Field(description="Error message if failed")
+    payload: dict[str, Any] | None = Field(description="Report payload/summary")
+    error_message: str | None = Field(description="Error message if failed")
     created_at: datetime.datetime = Field(description="Creation timestamp")
-    items: List[ReportItemResponse] = Field(default=[], description="Report items")
+    items: list[ReportItemResponse] = Field(default=[], description="Report items")
 
 
 class ReportSummaryResponse(BaseModel):
@@ -67,7 +69,7 @@ class EODRequest(BaseModel):
 
     portfolio_id: str = Field(min_length=1, max_length=50, description="Portfolio ID")
     as_of: datetime.date = Field(description="Valuation date")
-    position_date: Optional[datetime.date] = Field(
+    position_date: datetime.date | None = Field(
         default=None, description="Position snapshot date (defaults to as_of)"
     )
     force_recalculate: bool = Field(
@@ -104,7 +106,7 @@ class EODResponse(BaseModel):
     position_count: int = Field(description="Number of positions")
     successful: int = Field(description="Successfully valued positions")
     failed: int = Field(description="Failed positions")
-    errors: List[str] = Field(default=[], description="Error messages")
+    errors: list[str] = Field(default=[], description="Error messages")
 
 
 class ScenarioAnalysisRequest(BaseModel):
@@ -128,10 +130,10 @@ class ScenarioAnalysisRequest(BaseModel):
         description="Shift type: parallel, twist, butterfly, custom",
     )
     magnitude_bp: int = Field(description="Shift magnitude in basis points")
-    position_date: Optional[datetime.date] = Field(
+    position_date: datetime.date | None = Field(
         default=None, description="Position snapshot date"
     )
-    custom_shifts: Optional[Dict[str, Decimal]] = Field(
+    custom_shifts: dict[str, Decimal] | None = Field(
         default=None, description="Custom term-specific shifts (term -> bp)"
     )
 
@@ -185,11 +187,11 @@ class ShiftLadderRequest(BaseModel):
 
     portfolio_id: str = Field(min_length=1, max_length=50, description="Portfolio ID")
     as_of: datetime.date = Field(description="Valuation date")
-    shifts_bp: List[int] = Field(
+    shifts_bp: list[int] = Field(
         default=[-100, -50, -25, -10, 10, 25, 50, 100],
         description="List of shifts in basis points",
     )
-    position_date: Optional[datetime.date] = Field(
+    position_date: datetime.date | None = Field(
         default=None, description="Position snapshot date"
     )
 
@@ -206,7 +208,7 @@ class ShiftLadderResponse(BaseModel):
 
     portfolio_id: str = Field(description="Portfolio identifier")
     as_of: datetime.date = Field(description="Valuation date")
-    ladder: Dict[int, ShiftLadderResultItem] = Field(
+    ladder: dict[int, ShiftLadderResultItem] = Field(
         description="Shift (bp) to P&L mapping"
     )
 
@@ -214,7 +216,7 @@ class ShiftLadderResponse(BaseModel):
 class RunEODTaskRequest(BaseModel):
     """Request to trigger EOD task."""
 
-    portfolio_ids: List[str] = Field(
+    portfolio_ids: list[str] = Field(
         min_length=1, max_length=100, description="Portfolio IDs to run EOD for"
     )
     as_of: datetime.date = Field(description="Valuation date")

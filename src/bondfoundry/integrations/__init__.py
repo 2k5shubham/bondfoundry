@@ -3,8 +3,8 @@
 from .curve_providers import (
     BaseCurveProvider,
     ECBCurveProvider,
-    StaticCSVCurveProvider,
     MockCurveProvider,
+    StaticCSVCurveProvider,
 )
 
 __all__ = [

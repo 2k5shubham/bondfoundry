@@ -2,7 +2,7 @@
 
 from .entities import (
     Cashflow,
-    PricingResult, 
+    PricingResult,
     RiskMeasures,
     YieldCurve,
 )
@@ -15,7 +15,7 @@ from .protocols import (
 __all__ = [
     "Cashflow",
     "PricingResult",
-    "RiskMeasures", 
+    "RiskMeasures",
     "YieldCurve",
     "CurveProvider",
     "PricingEngine",

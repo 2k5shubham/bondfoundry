@@ -1,8 +1,7 @@
 """Bond pricing engine."""
 
 from datetime import date
-from decimal import Decimal, ROUND_HALF_UP
-from typing import List, Optional
+from decimal import ROUND_HALF_UP, Decimal
 
 from ..domain.entities import Cashflow, PricingResult, YieldCurve
 from ..models.instrument import Instrument
@@ -16,7 +15,7 @@ class BondPricingEngine:
     using discounted cashflow methodology.
     """
 
-    def __init__(self, cashflow_engine: Optional[CashflowEngine] = None) -> None:
+    def __init__(self, cashflow_engine: CashflowEngine | None = None) -> None:
         """Initialize pricing engine.
 
         Args:
@@ -29,7 +28,7 @@ class BondPricingEngine:
         instrument: Instrument,
         curve: YieldCurve,
         as_of: date,
-        settlement_date: Optional[date] = None,
+        settlement_date: date | None = None,
     ) -> PricingResult:
         """Price a bond using the given yield curve.
 
@@ -102,7 +101,7 @@ class BondPricingEngine:
         instrument: Instrument,
         yield_rate: Decimal,
         as_of: date,
-        settlement_date: Optional[date] = None,
+        settlement_date: date | None = None,
     ) -> PricingResult:
         """Price a bond using a specific yield rate.
 
@@ -165,7 +164,7 @@ class BondPricingEngine:
 
     def _calculate_present_value(
         self,
-        cashflows: List[Cashflow],
+        cashflows: list[Cashflow],
         curve: YieldCurve,
         settlement_date: date,
         instrument: Instrument,
@@ -206,7 +205,7 @@ class BondPricingEngine:
 
     def _calculate_pv_from_yield(
         self,
-        cashflows: List[Cashflow],
+        cashflows: list[Cashflow],
         yield_rate: Decimal,
         settlement_date: date,
         instrument: Instrument,
@@ -247,7 +246,7 @@ class BondPricingEngine:
         settlement_date: date,
         tolerance: Decimal = Decimal("0.00001"),
         max_iterations: int = 100,
-    ) -> Optional[Decimal]:
+    ) -> Decimal | None:
         """Calculate yield to maturity using Newton-Raphson method.
 
         Args:
@@ -304,7 +303,7 @@ class BondPricingEngine:
 
     def _calculate_pv_derivative(
         self,
-        cashflows: List[Cashflow],
+        cashflows: list[Cashflow],
         yield_rate: Decimal,
         settlement_date: date,
         instrument: Instrument,

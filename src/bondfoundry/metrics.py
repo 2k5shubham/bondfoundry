@@ -1,11 +1,11 @@
 """Prometheus metrics for observability."""
 
 import time
+import typing
 from collections import defaultdict
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import PlainTextResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -18,12 +18,12 @@ class Counter:
 
     name: str
     help: str
-    labels: List[str] = field(default_factory=list)
-    _values: Dict[tuple, float] = field(default_factory=lambda: defaultdict(float))
+    labels: list[str] = field(default_factory=list)
+    _values: dict[tuple, float] = field(default_factory=lambda: defaultdict(float))
 
     def inc(self, value: float = 1, **label_values: str) -> None:
         """Increment counter."""
-        key = tuple(label_values.get(l, "") for l in self.labels)
+        key = tuple(label_values.get(lbl, "") for lbl in self.labels)
         self._values[key] += value
 
     def to_prometheus(self) -> str:
@@ -32,7 +32,7 @@ class Counter:
         for label_key, value in self._values.items():
             if self.labels:
                 label_str = ",".join(
-                    f'{l}="{v}"' for l, v in zip(self.labels, label_key)
+                    f'{lbl}="{val}"' for lbl, val in zip(self.labels, label_key, strict=True)
                 )
                 lines.append(f"{self.name}{{{label_str}}} {value}")
             else:
@@ -46,19 +46,19 @@ class Histogram:
 
     name: str
     help: str
-    labels: List[str] = field(default_factory=list)
-    buckets: List[float] = field(
+    labels: list[str] = field(default_factory=list)
+    buckets: list[float] = field(
         default_factory=lambda: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]
     )
-    _counts: Dict[tuple, Dict[float, int]] = field(
+    _counts: dict[tuple, dict[float, int]] = field(
         default_factory=lambda: defaultdict(lambda: defaultdict(int))
     )
-    _sums: Dict[tuple, float] = field(default_factory=lambda: defaultdict(float))
-    _totals: Dict[tuple, int] = field(default_factory=lambda: defaultdict(int))
+    _sums: dict[tuple, float] = field(default_factory=lambda: defaultdict(float))
+    _totals: dict[tuple, int] = field(default_factory=lambda: defaultdict(int))
 
     def observe(self, value: float, **label_values: str) -> None:
         """Record an observation."""
-        key = tuple(label_values.get(l, "") for l in self.labels)
+        key = tuple(label_values.get(lbl, "") for lbl in self.labels)
         self._sums[key] += value
         self._totals[key] += 1
         # Only increment the smallest bucket that contains the value
@@ -75,7 +75,7 @@ class Histogram:
             label_str = ""
             if self.labels:
                 label_str = ",".join(
-                    f'{l}="{v}"' for l, v in zip(self.labels, label_key)
+                    f'{lbl}="{val}"' for lbl, val in zip(self.labels, label_key, strict=True)
                 )
 
             # Bucket counts (cumulative)
@@ -106,22 +106,22 @@ class Gauge:
 
     name: str
     help: str
-    labels: List[str] = field(default_factory=list)
-    _values: Dict[tuple, float] = field(default_factory=lambda: defaultdict(float))
+    labels: list[str] = field(default_factory=list)
+    _values: dict[tuple, float] = field(default_factory=lambda: defaultdict(float))
 
     def set(self, value: float, **label_values: str) -> None:
         """Set gauge value."""
-        key = tuple(label_values.get(l, "") for l in self.labels)
+        key = tuple(label_values.get(lbl, "") for lbl in self.labels)
         self._values[key] = value
 
     def inc(self, value: float = 1, **label_values: str) -> None:
         """Increment gauge."""
-        key = tuple(label_values.get(l, "") for l in self.labels)
+        key = tuple(label_values.get(lbl, "") for lbl in self.labels)
         self._values[key] += value
 
     def dec(self, value: float = 1, **label_values: str) -> None:
         """Decrement gauge."""
-        key = tuple(label_values.get(l, "") for l in self.labels)
+        key = tuple(label_values.get(lbl, "") for lbl in self.labels)
         self._values[key] -= value
 
     def to_prometheus(self) -> str:
@@ -130,7 +130,7 @@ class Gauge:
         for label_key, value in self._values.items():
             if self.labels:
                 label_str = ",".join(
-                    f'{l}="{v}"' for l, v in zip(self.labels, label_key)
+                    f'{lbl}="{val}"' for lbl, val in zip(self.labels, label_key, strict=True)
                 )
                 lines.append(f"{self.name}{{{label_str}}} {value}")
             else:
@@ -143,13 +143,13 @@ class MetricsRegistry:
     """Registry for all metrics."""
 
     def __init__(self) -> None:
-        self.metrics: Dict[str, Counter | Histogram | Gauge] = {}
+        self.metrics: dict[str, Counter | Histogram | Gauge] = {}
 
     def register(self, metric: Counter | Histogram | Gauge) -> None:
         """Register a metric."""
         self.metrics[metric.name] = metric
 
-    def get(self, name: str) -> Optional[Counter | Histogram | Gauge]:
+    def get(self, name: str) -> Counter | Histogram | Gauge | None:
         """Get metric by name."""
         return self.metrics.get(name)
 
@@ -205,14 +205,17 @@ curve_ingestions_total = Counter(
 registry.register(curve_ingestions_total)
 
 
+RequestResponseEndpoint = typing.Callable[[Request], typing.Awaitable[Response]]
+
+
 class MetricsMiddleware(BaseHTTPMiddleware):
     """Middleware to collect HTTP metrics."""
 
-    def __init__(self, app, exclude_paths: Optional[List[str]] = None):
+    def __init__(self, app: typing.Any, exclude_paths: list[str] | None = None) -> None:
         super().__init__(app)
         self.exclude_paths = exclude_paths or ["/metrics", "/health"]
 
-    async def dispatch(self, request: Request, call_next) -> Response:
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         """Collect request metrics."""
         if request.url.path in self.exclude_paths:
             return await call_next(request)
@@ -265,7 +268,7 @@ async def get_metrics() -> str:
     return registry.to_prometheus()
 
 
-def setup_metrics(app) -> None:
+def setup_metrics(app: FastAPI) -> None:
     """Set up metrics collection."""
     app.add_middleware(MetricsMiddleware)
     app.include_router(router)

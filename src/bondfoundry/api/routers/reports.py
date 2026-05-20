@@ -1,17 +1,17 @@
 """Reports API router."""
 
 from datetime import date
-from typing import List, Optional
+from typing import Any, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from ..dependencies import SessionDep
-from ...models.report import ReportStatus, ReportType
+from ...models.report import ReportStatus
 from ...repositories import ReportRepository
-from ...services import EODWorkflowService
+from ...schemas import ErrorResponse
 from ...schemas.report import (
     EODRequest,
     EODResponse,
+    ReportItemResponse,
     ReportResponse,
     ReportSummaryResponse,
     ScenarioAnalysisRequest,
@@ -20,7 +20,8 @@ from ...schemas.report import (
     ShiftLadderResponse,
     ShiftLadderResultItem,
 )
-from ...schemas import ErrorResponse
+from ...services import EODWorkflowService
+from ..dependencies import SessionDep
 
 router = APIRouter(
     prefix="/reports",
@@ -61,37 +62,44 @@ async def get_report(
         payload=report.payload,
         error_message=report.error_message,
         created_at=report.created_at,
-        items=[
-            {
-                "id": item.id,
-                "isin": item.isin,
-                "quantity": item.quantity,
-                "clean_price": item.clean_price,
-                "dirty_price": item.dirty_price,
-                "accrued_interest": item.accrued_interest,
-                "market_value": item.market_value,
-                "dv01": item.dv01,
-                "duration": item.duration,
-            }
-            for item in report.items
-        ],
+        items=_build_report_items(report.items),
     )
+
+
+def _build_report_items(items: Any) -> list[ReportItemResponse]:
+    """Build report items list from ORM items."""
+    return [
+        ReportItemResponse(
+            id=item.id,
+            isin=item.isin,
+            quantity=item.quantity,
+            clean_price=item.clean_price,
+            dirty_price=item.dirty_price,
+            accrued_interest=item.accrued_interest,
+            market_value=item.market_value,
+            dv01=item.dv01,
+            duration=item.duration,
+            convexity=item.convexity,
+            spread_dv01=item.spread_dv01,
+        )
+        for item in items
+    ]
 
 
 @router.get(
     "/",
-    response_model=List[ReportSummaryResponse],
+    response_model=list[ReportSummaryResponse],
     summary="List reports",
     description="List reports with optional filters",
 )
 async def list_reports(
     session: SessionDep,
-    portfolio_id: Optional[str] = Query(None, description="Filter by portfolio ID"),
-    as_of: Optional[date] = Query(None, description="Filter by valuation date"),
-    report_type: Optional[str] = Query(None, description="Filter by report type"),
-    report_status: Optional[str] = Query(None, description="Filter by status"),
+    portfolio_id: str | None = Query(None, description="Filter by portfolio ID"),
+    as_of: date | None = Query(None, description="Filter by valuation date"),
+    report_type: str | None = Query(None, description="Filter by report type"),
+    report_status: str | None = Query(None, description="Filter by status"),
     limit: int = Query(50, ge=1, le=200, description="Maximum results"),
-) -> List[ReportSummaryResponse]:
+) -> list[ReportSummaryResponse]:
     """List reports with optional filters."""
     repo = ReportRepository(session)
 
@@ -128,7 +136,7 @@ async def get_latest_report(
     portfolio_id: str,
     session: SessionDep,
     report_type: str = Query("eod", description="Report type"),
-    up_to_date: Optional[date] = Query(None, description="Latest date to consider"),
+    up_to_date: date | None = Query(None, description="Latest date to consider"),
 ) -> ReportResponse:
     """Get latest report for a portfolio."""
     repo = ReportRepository(session)
@@ -149,20 +157,7 @@ async def get_latest_report(
         payload=report.payload,
         error_message=report.error_message,
         created_at=report.created_at,
-        items=[
-            {
-                "id": item.id,
-                "isin": item.isin,
-                "quantity": item.quantity,
-                "clean_price": item.clean_price,
-                "dirty_price": item.dirty_price,
-                "accrued_interest": item.accrued_interest,
-                "market_value": item.market_value,
-                "dv01": item.dv01,
-                "duration": item.duration,
-            }
-            for item in report.items
-        ],
+        items=_build_report_items(report.items),
     )
 
 
@@ -218,7 +213,7 @@ async def run_scenario_analysis(
     result = await service.run_scenario_analysis(
         portfolio_id=request.portfolio_id,
         as_of=request.as_of,
-        shift_type=request.shift_type,
+        shift_type=cast(Literal["parallel", "twist", "butterfly", "custom"], request.shift_type),
         magnitude_bp=request.magnitude_bp,
         position_date=request.position_date,
         custom_shifts=request.custom_shifts,

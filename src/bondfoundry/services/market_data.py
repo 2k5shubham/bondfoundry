@@ -1,9 +1,9 @@
 """Market data service for curve ingestion and management."""
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Dict, List, Optional, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,7 +12,6 @@ from ..integrations import (
     BaseCurveProvider,
     ECBCurveProvider,
     MockCurveProvider,
-    StaticCSVCurveProvider,
 )
 from ..models.curve import Curve, CurveSource, CurveType
 from ..repositories.curve import CurveRepository
@@ -25,13 +24,13 @@ class IngestionResult:
     """Result of a curve ingestion operation."""
 
     success: bool
-    curve_id: Optional[int]
+    curve_id: int | None
     currency: str
-    curve_date: Optional[date]
+    curve_date: date | None
     source: str
     points_count: int
     message: str
-    error: Optional[str] = None
+    error: str | None = None
 
 
 @dataclass
@@ -41,7 +40,7 @@ class BatchIngestionResult:
     total_attempted: int
     successful: int
     failed: int
-    results: List[IngestionResult]
+    results: list[IngestionResult]
 
     @property
     def success_rate(self) -> float:
@@ -66,7 +65,7 @@ class MarketDataService:
     DEFAULT_CURRENCIES = ["EUR", "USD", "GBP"]
 
     # Provider registry
-    PROVIDERS: Dict[str, type] = {
+    PROVIDERS: dict[str, type] = {
         "ecb": ECBCurveProvider,
         "mock": MockCurveProvider,
     }
@@ -85,7 +84,7 @@ class MarketDataService:
         self.session = session
         self.repository = CurveRepository(session)
         self.default_source = default_source
-        self._providers: Dict[str, BaseCurveProvider] = {}
+        self._providers: dict[str, BaseCurveProvider] = {}
 
     def get_provider(self, source: str) -> BaseCurveProvider:
         """Get or create a provider instance.
@@ -110,8 +109,8 @@ class MarketDataService:
     async def ingest_curve(
         self,
         currency: str,
-        curve_date: Optional[date] = None,
-        source: Optional[str] = None,
+        curve_date: date | None = None,
+        source: str | None = None,
         force_update: bool = False,
     ) -> IngestionResult:
         """Ingest a single yield curve.
@@ -162,7 +161,7 @@ class MarketDataService:
                     curve_date=curve.date,
                     source=source,
                     points_count=len(existing.points),
-                    message=f"Curve already exists (use force_update to replace)",
+                    message="Curve already exists (use force_update to replace)",
                 )
 
             if existing:
@@ -196,9 +195,9 @@ class MarketDataService:
 
     async def ingest_batch(
         self,
-        currencies: Optional[Sequence[str]] = None,
-        curve_date: Optional[date] = None,
-        source: Optional[str] = None,
+        currencies: Sequence[str] | None = None,
+        curve_date: date | None = None,
+        source: str | None = None,
         force_update: bool = False,
     ) -> BatchIngestionResult:
         """Ingest curves for multiple currencies.
@@ -213,7 +212,7 @@ class MarketDataService:
             BatchIngestionResult with aggregated status
         """
         currencies = currencies or self.DEFAULT_CURRENCIES
-        results: List[IngestionResult] = []
+        results: list[IngestionResult] = []
 
         for currency in currencies:
             result = await self.ingest_curve(
@@ -239,7 +238,7 @@ class MarketDataService:
         currency: str,
         start_date: date,
         end_date: date,
-        source: Optional[str] = None,
+        source: str | None = None,
         skip_weekends: bool = True,
         force_update: bool = False,
     ) -> BatchIngestionResult:
@@ -256,7 +255,7 @@ class MarketDataService:
         Returns:
             BatchIngestionResult with aggregated status
         """
-        results: List[IngestionResult] = []
+        results: list[IngestionResult] = []
         current_date = start_date
 
         while current_date <= end_date:
@@ -286,8 +285,8 @@ class MarketDataService:
 
     async def get_latest_curves(
         self,
-        currencies: Optional[Sequence[str]] = None,
-    ) -> Dict[str, Optional[Curve]]:
+        currencies: Sequence[str] | None = None,
+    ) -> dict[str, Curve | None]:
         """Get the latest curves for multiple currencies.
 
         Args:
@@ -297,7 +296,7 @@ class MarketDataService:
             Dictionary mapping currency to latest curve (or None)
         """
         currencies = currencies or self.DEFAULT_CURRENCIES
-        result: Dict[str, Optional[Curve]] = {}
+        result: dict[str, Curve | None] = {}
 
         for currency in currencies:
             curve = await self.repository.get_latest_curve(currency)
@@ -308,8 +307,8 @@ class MarketDataService:
     async def check_stale_curves(
         self,
         max_age_days: int = 1,
-        currencies: Optional[Sequence[str]] = None,
-    ) -> List[str]:
+        currencies: Sequence[str] | None = None,
+    ) -> list[str]:
         """Check for currencies with stale (old) curves.
 
         Args:
@@ -320,7 +319,7 @@ class MarketDataService:
             List of currencies with stale or missing curves
         """
         currencies = currencies or self.DEFAULT_CURRENCIES
-        stale: List[str] = []
+        stale: list[str] = []
         cutoff_date = date.today() - timedelta(days=max_age_days)
 
         for currency in currencies:

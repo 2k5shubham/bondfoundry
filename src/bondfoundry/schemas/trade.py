@@ -2,15 +2,15 @@
 
 from datetime import date
 from decimal import Decimal
-from typing import List, Optional
-from pydantic import BaseModel, Field, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..models.trade import TradeSide, TradeSource
 
 
 class TradeBase(BaseModel):
     """Base trade fields."""
-    
+
     portfolio_id: str = Field(min_length=1, max_length=50, description="Portfolio identifier")
     isin: str = Field(min_length=12, max_length=12, description="Instrument ISIN")
     trade_date: date = Field(description="Trade execution date")
@@ -19,12 +19,12 @@ class TradeBase(BaseModel):
     quantity: Decimal = Field(gt=0, description="Trade quantity (always positive)")
     price: Decimal = Field(ge=0, description="Clean price")
     currency: str = Field(min_length=3, max_length=3, description="Trade currency")
-    counterparty: Optional[str] = Field(default=None, max_length=100, description="Counterparty code")
+    counterparty: str | None = Field(default=None, max_length=100, description="Counterparty code")
 
 
 class TradeCreate(TradeBase):
     """Schema for creating a new trade."""
-    
+
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -40,7 +40,7 @@ class TradeCreate(TradeBase):
             }
         }
     )
-    
+
     source: TradeSource = Field(default=TradeSource.API, description="Source of trade data")
 
 
@@ -76,31 +76,31 @@ class TradeResponse(TradeBase):
 
 class TradeFilter(BaseModel):
     """Schema for trade filtering."""
-    
-    portfolio_id: Optional[str] = Field(default=None, min_length=1, max_length=50)
-    isin: Optional[str] = Field(default=None, min_length=12, max_length=12)
-    trade_date_from: Optional[date] = Field(default=None, description="Minimum trade date")
-    trade_date_to: Optional[date] = Field(default=None, description="Maximum trade date")
-    side: Optional[TradeSide] = Field(default=None, description="Filter by trade side")
+
+    portfolio_id: str | None = Field(default=None, min_length=1, max_length=50)
+    isin: str | None = Field(default=None, min_length=12, max_length=12)
+    trade_date_from: date | None = Field(default=None, description="Minimum trade date")
+    trade_date_to: date | None = Field(default=None, description="Maximum trade date")
+    side: TradeSide | None = Field(default=None, description="Filter by trade side")
 
 
 class BulkTradeUpload(BaseModel):
     """Schema for bulk trade upload."""
-    
-    trades: List[TradeCreate] = Field(min_length=1, max_length=10000, description="List of trades to create")
+
+    trades: list[TradeCreate] = Field(min_length=1, max_length=10000, description="List of trades to create")
 
 
 class BulkTradeResponse(BaseModel):
     """Response for bulk trade upload."""
-    
+
     created: int = Field(description="Number of trades created")
-    errors: List[str] = Field(description="List of error messages for failed uploads")
+    errors: list[str] = Field(description="List of error messages for failed uploads")
     total: int = Field(description="Total number of trades processed")
 
 
 class CSVTradeRow(BaseModel):
     """Schema for CSV trade upload row."""
-    
+
     portfolio_id: str
     isin: str
     trade_date: str  # Will be parsed to date
@@ -109,8 +109,8 @@ class CSVTradeRow(BaseModel):
     quantity: str  # Will be parsed to Decimal
     price: str  # Will be parsed to Decimal
     currency: str
-    counterparty: Optional[str] = None
-    
+    counterparty: str | None = None
+
     def to_trade_create(self) -> TradeCreate:
         """Convert CSV row to TradeCreate."""
         return TradeCreate(

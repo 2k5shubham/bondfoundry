@@ -2,8 +2,8 @@
 
 from datetime import date
 from decimal import Decimal
-from typing import Optional
-from pydantic import BaseModel, Field, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class PositionResponse(BaseModel):
@@ -31,7 +31,7 @@ class PositionResponse(BaseModel):
     isin: str = Field(description="Instrument ISIN")
     as_of: date = Field(description="Position as-of date")
     quantity: Decimal = Field(description="Net position quantity")
-    cost_basis: Optional[Decimal] = Field(description="Average cost basis")
+    cost_basis: Decimal | None = Field(description="Average cost basis")
 
     # Computed properties from model
     is_long: bool = Field(description="Whether position is long")
@@ -41,19 +41,19 @@ class PositionResponse(BaseModel):
 
 class PositionFilter(BaseModel):
     """Schema for position filtering."""
-    
+
     portfolio_id: str = Field(min_length=1, max_length=50, description="Portfolio to filter by")
-    as_of: Optional[date] = Field(default=None, description="Position date (defaults to latest)")
-    isin: Optional[str] = Field(default=None, min_length=12, max_length=12, description="Filter by instrument")
-    min_quantity: Optional[Decimal] = Field(default=None, description="Minimum absolute quantity")
+    as_of: date | None = Field(default=None, description="Position date (defaults to latest)")
+    isin: str | None = Field(default=None, min_length=12, max_length=12, description="Filter by instrument")
+    min_quantity: Decimal | None = Field(default=None, description="Minimum absolute quantity")
     active_only: bool = Field(default=False, description="Only return non-zero positions")
 
 
 class PositionSummary(BaseModel):
     """Summary of positions for a portfolio."""
-    
+
     portfolio_id: str = Field(description="Portfolio identifier")
-    as_of: date = Field(description="Position as-of date") 
+    as_of: date = Field(description="Position as-of date")
     total_positions: int = Field(description="Total number of positions")
     active_positions: int = Field(description="Number of non-zero positions")
     long_positions: int = Field(description="Number of long positions")

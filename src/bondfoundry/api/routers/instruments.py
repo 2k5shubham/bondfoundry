@@ -1,23 +1,20 @@
 """Instrument API router."""
 
-from typing import List
-from fastapi import APIRouter, HTTPException, Query, status
-from fastapi.responses import JSONResponse
 
-from ..dependencies import InstrumentRepositoryDep
+from fastapi import APIRouter, HTTPException, Query, status
+
 from ...schemas import (
+    BulkInstrumentResponse,
+    BulkInstrumentUpload,
+    ErrorResponse,
     InstrumentCreate,
     InstrumentResponse,
-    InstrumentUpdate,
     InstrumentSearch,
-    BulkInstrumentUpload,
-    BulkInstrumentResponse,
-    PaginationParams,
+    InstrumentUpdate,
     PaginatedResponse,
-    ErrorResponse,
-    SuccessResponse,
+    PaginationParams,
 )
-from ...models import Instrument
+from ..dependencies import InstrumentRepositoryDep
 
 router = APIRouter(
     prefix="/instruments",
@@ -41,7 +38,7 @@ async def list_instruments(
     search: InstrumentSearch = Query(),
 ) -> PaginatedResponse[InstrumentResponse]:
     """List instruments with pagination and filtering."""
-    
+
     # Apply filters if provided
     if search.query:
         instruments = await repository.search(search.query, limit=pagination.limit)
@@ -55,7 +52,7 @@ async def list_instruments(
     else:
         instruments = await repository.get_all(limit=pagination.limit, offset=pagination.offset)
         total = await repository.count()
-    
+
     return PaginatedResponse(
         items=[InstrumentResponse.model_validate(instrument) for instrument in instruments],
         total=total,
@@ -75,14 +72,14 @@ async def get_instrument(
     repository: InstrumentRepositoryDep
 ) -> InstrumentResponse:
     """Get a single instrument by ISIN."""
-    
+
     instrument = await repository.get_by_isin(isin)
     if not instrument:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Instrument with ISIN {isin} not found"
         )
-    
+
     return InstrumentResponse.model_validate(instrument)
 
 
@@ -98,7 +95,7 @@ async def create_instrument(
     repository: InstrumentRepositoryDep
 ) -> InstrumentResponse:
     """Create a new instrument."""
-    
+
     # Check if instrument already exists
     existing = await repository.get_by_isin(instrument_data.isin)
     if existing:
@@ -106,7 +103,7 @@ async def create_instrument(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Instrument with ISIN {instrument_data.isin} already exists"
         )
-    
+
     try:
         instrument = await repository.create(**instrument_data.model_dump())
         return InstrumentResponse.model_validate(instrument)
@@ -114,7 +111,7 @@ async def create_instrument(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Failed to create instrument: {str(e)}"
-        )
+        ) from e
 
 
 @router.put(
@@ -129,7 +126,7 @@ async def update_instrument(
     repository: InstrumentRepositoryDep
 ) -> InstrumentResponse:
     """Update an existing instrument."""
-    
+
     # Check if instrument exists
     existing = await repository.get_by_isin(isin)
     if not existing:
@@ -137,10 +134,10 @@ async def update_instrument(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Instrument with ISIN {isin} not found"
         )
-    
+
     # Update only non-null fields
     update_data = instrument_data.model_dump(exclude_unset=True, exclude_none=True)
-    
+
     try:
         updated_instrument = await repository.update(existing.id, **update_data)
         return InstrumentResponse.model_validate(updated_instrument)
@@ -148,7 +145,7 @@ async def update_instrument(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Failed to update instrument: {str(e)}"
-        )
+        ) from e
 
 
 @router.delete(
@@ -162,7 +159,7 @@ async def delete_instrument(
     repository: InstrumentRepositoryDep
 ) -> None:
     """Delete an instrument."""
-    
+
     # Check if instrument exists
     existing = await repository.get_by_isin(isin)
     if not existing:
@@ -170,21 +167,21 @@ async def delete_instrument(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Instrument with ISIN {isin} not found"
         )
-    
+
     try:
         await repository.delete(existing.id)
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Failed to delete instrument: {str(e)}"
-        )
+        ) from e
 
 
 @router.post(
     "/bulk",
     response_model=BulkInstrumentResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Bulk upload instruments", 
+    summary="Bulk upload instruments",
     description="Upload multiple instruments at once"
 )
 async def bulk_upload_instruments(
@@ -192,15 +189,15 @@ async def bulk_upload_instruments(
     repository: InstrumentRepositoryDep
 ) -> BulkInstrumentResponse:
     """Bulk upload instruments."""
-    
+
     created_count = 0
     updated_count = 0
-    errors: List[str] = []
-    
+    errors: list[str] = []
+
     for i, instrument_data in enumerate(upload_data.instruments):
         try:
             existing = await repository.get_by_isin(instrument_data.isin)
-            
+
             if existing:
                 if upload_data.overwrite_existing:
                     # Update existing
@@ -212,10 +209,10 @@ async def bulk_upload_instruments(
                 # Create new
                 await repository.create(**instrument_data.model_dump())
                 created_count += 1
-                
+
         except Exception as e:
             errors.append(f"Row {i+1}: {str(e)}")
-    
+
     return BulkInstrumentResponse(
         created=created_count,
         updated=updated_count,
@@ -226,7 +223,7 @@ async def bulk_upload_instruments(
 
 @router.get(
     "/search/{query}",
-    response_model=List[InstrumentResponse],
+    response_model=list[InstrumentResponse],
     summary="Search instruments",
     description="Search instruments by ISIN or issuer name"
 )
@@ -234,8 +231,8 @@ async def search_instruments(
     query: str,
     repository: InstrumentRepositoryDep,
     limit: int = Query(default=50, ge=1, le=100)
-) -> List[InstrumentResponse]:
+) -> list[InstrumentResponse]:
     """Search instruments by query string."""
-    
+
     instruments = await repository.search(query, limit=limit)
     return [InstrumentResponse.model_validate(instrument) for instrument in instruments]

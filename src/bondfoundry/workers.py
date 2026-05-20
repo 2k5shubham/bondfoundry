@@ -2,8 +2,9 @@
 
 import asyncio
 import logging
+from collections.abc import Coroutine
 from datetime import date
-from typing import List, Optional
+from typing import Any, Literal, TypeVar, cast
 
 import dramatiq
 from dramatiq.brokers.redis import RedisBroker
@@ -17,8 +18,10 @@ settings = get_settings()
 redis_broker = RedisBroker(url=settings.redis_url)
 dramatiq.set_broker(redis_broker)
 
+T = TypeVar("T")
 
-def run_async(coro):
+
+def run_async(coro: Coroutine[Any, Any, T]) -> T:
     """Run an async coroutine in synchronous context."""
     loop = asyncio.new_event_loop()
     try:
@@ -35,10 +38,10 @@ def health_check_task() -> str:
 
 @dramatiq.actor(max_retries=3, min_backoff=10000, max_backoff=60000)
 def ingest_curves_task(
-    currencies: Optional[List[str]] = None,
+    currencies: list[str] | None = None,
     source: str = "mock",
     force_update: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Background task to ingest yield curves.
 
     Args:
@@ -51,7 +54,7 @@ def ingest_curves_task(
     """
     logger.info(f"Starting curve ingestion: currencies={currencies}, source={source}")
 
-    async def _ingest():
+    async def _ingest() -> dict[str, Any]:
         from .database import get_db_session
         from .services import MarketDataService
 
@@ -68,6 +71,7 @@ def ingest_curves_task(
                 "failed": result.failed,
                 "success_rate": result.success_rate,
             }
+        raise RuntimeError("Database session not available")
 
     result = run_async(_ingest())
     logger.info(f"Curve ingestion completed: {result}")
@@ -77,10 +81,10 @@ def ingest_curves_task(
 @dramatiq.actor(max_retries=3, min_backoff=10000, max_backoff=60000)
 def ingest_curve_task(
     currency: str,
-    curve_date: Optional[str] = None,
+    curve_date: str | None = None,
     source: str = "mock",
     force_update: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Background task to ingest a single yield curve.
 
     Args:
@@ -95,7 +99,7 @@ def ingest_curve_task(
     parsed_date = date.fromisoformat(curve_date) if curve_date else None
     logger.info(f"Starting single curve ingestion: {currency} {parsed_date} from {source}")
 
-    async def _ingest():
+    async def _ingest() -> dict[str, Any]:
         from .database import get_db_session
         from .services import MarketDataService
 
@@ -115,6 +119,7 @@ def ingest_curve_task(
                 "points_count": result.points_count,
                 "message": result.message,
             }
+        raise RuntimeError("Database session not available")
 
     result = run_async(_ingest())
     logger.info(f"Single curve ingestion completed: {result}")
@@ -126,7 +131,7 @@ def check_stale_curves_task(
     max_age_days: int = 1,
     auto_refresh: bool = False,
     source: str = "mock",
-) -> dict:
+) -> dict[str, Any]:
     """Check for stale curves and optionally refresh them.
 
     Args:
@@ -139,7 +144,7 @@ def check_stale_curves_task(
     """
     logger.info(f"Checking for stale curves (max_age={max_age_days} days)")
 
-    async def _check():
+    async def _check() -> dict[str, Any]:
         from .database import get_db_session
         from .services import MarketDataService
 
@@ -164,6 +169,7 @@ def check_stale_curves_task(
                 "stale_count": len(stale),
                 "refresh_result": refresh_result,
             }
+        raise RuntimeError("Database session not available")
 
     result = run_async(_check())
     logger.info(f"Stale curve check completed: {result}")
@@ -174,9 +180,9 @@ def check_stale_curves_task(
 def run_eod_task(
     portfolio_id: str,
     as_of_date: str,
-    position_date: Optional[str] = None,
+    position_date: str | None = None,
     force_recalculate: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Background task to run EOD valuation for a portfolio.
 
     Args:
@@ -190,7 +196,7 @@ def run_eod_task(
     """
     logger.info(f"Starting EOD valuation: portfolio={portfolio_id}, as_of={as_of_date}")
 
-    async def _run_eod():
+    async def _run_eod() -> dict[str, Any]:
         from .database import get_db_session
         from .services import EODWorkflowService
 
@@ -214,6 +220,7 @@ def run_eod_task(
                 "failed": result.failed,
                 "errors": result.errors,
             }
+        raise RuntimeError("Database session not available")
 
     result = run_async(_run_eod())
     logger.info(f"EOD valuation completed: report_id={result['report_id']}, status={result['status']}")
@@ -222,10 +229,10 @@ def run_eod_task(
 
 @dramatiq.actor(max_retries=3, min_backoff=10000, max_backoff=60000)
 def run_batch_eod_task(
-    portfolio_ids: List[str],
+    portfolio_ids: list[str],
     as_of_date: str,
     force_recalculate: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Background task to run EOD valuation for multiple portfolios.
 
     Args:
@@ -238,7 +245,7 @@ def run_batch_eod_task(
     """
     logger.info(f"Starting batch EOD valuation: {len(portfolio_ids)} portfolios, as_of={as_of_date}")
 
-    async def _run_batch_eod():
+    async def _run_batch_eod() -> dict[str, Any]:
         from .database import get_db_session
         from .services import EODWorkflowService
 
@@ -272,6 +279,7 @@ def run_batch_eod_task(
                 "results": results,
                 "errors": errors,
             }
+        raise RuntimeError("Database session not available")
 
     result = run_async(_run_batch_eod())
     logger.info(f"Batch EOD completed: {result['successful']} successful, {result['failed']} failed")
@@ -284,8 +292,8 @@ def run_scenario_task(
     as_of_date: str,
     shift_type: str = "parallel",
     magnitude_bp: int = 100,
-    position_date: Optional[str] = None,
-) -> dict:
+    position_date: str | None = None,
+) -> dict[str, Any]:
     """Background task to run scenario analysis for a portfolio.
 
     Args:
@@ -300,7 +308,7 @@ def run_scenario_task(
     """
     logger.info(f"Starting scenario analysis: portfolio={portfolio_id}, {shift_type} {magnitude_bp}bp")
 
-    async def _run_scenario():
+    async def _run_scenario() -> dict[str, Any]:
         from .database import get_db_session
         from .services import EODWorkflowService
 
@@ -309,7 +317,7 @@ def run_scenario_task(
             result = await service.run_scenario_analysis(
                 portfolio_id=portfolio_id,
                 as_of=date.fromisoformat(as_of_date),
-                shift_type=shift_type,
+                shift_type=cast(Literal["parallel", "twist", "butterfly", "custom"], shift_type),
                 magnitude_bp=magnitude_bp,
                 position_date=date.fromisoformat(position_date) if position_date else None,
             )
@@ -326,6 +334,7 @@ def run_scenario_task(
                 "pnl_percent": str(result.pnl_percent),
                 "position_count": result.position_count,
             }
+        raise RuntimeError("Database session not available")
 
     result = run_async(_run_scenario())
     logger.info(f"Scenario analysis completed: P&L={result['total_pnl']}")
@@ -336,9 +345,9 @@ def run_scenario_task(
 def run_shift_ladder_task(
     portfolio_id: str,
     as_of_date: str,
-    shifts_bp: Optional[List[int]] = None,
-    position_date: Optional[str] = None,
-) -> dict:
+    shifts_bp: list[int] | None = None,
+    position_date: str | None = None,
+) -> dict[str, Any]:
     """Background task to run shift ladder analysis for a portfolio.
 
     Args:
@@ -353,7 +362,7 @@ def run_shift_ladder_task(
     shifts_bp = shifts_bp or [-100, -50, -25, -10, 10, 25, 50, 100]
     logger.info(f"Starting shift ladder analysis: portfolio={portfolio_id}, shifts={shifts_bp}")
 
-    async def _run_ladder():
+    async def _run_ladder() -> dict[str, Any]:
         from .database import get_db_session
         from .services import EODWorkflowService
 
@@ -366,6 +375,7 @@ def run_shift_ladder_task(
                 position_date=date.fromisoformat(position_date) if position_date else None,
             )
             return result
+        raise RuntimeError("Database session not available")
 
     result = run_async(_run_ladder())
     logger.info(f"Shift ladder analysis completed for portfolio {portfolio_id}")
@@ -374,10 +384,10 @@ def run_shift_ladder_task(
 
 @dramatiq.actor(max_retries=2, min_backoff=5000, max_backoff=30000)
 def batch_pricing_task(
-    isins: List[str],
+    isins: list[str],
     as_of_date: str,
-    curve_id: Optional[int] = None,
-) -> dict:
+    curve_id: int | None = None,
+) -> dict[str, Any]:
     """Background task to price multiple bonds.
 
     Args:
@@ -390,11 +400,11 @@ def batch_pricing_task(
     """
     logger.info(f"Starting batch pricing: {len(isins)} bonds as of {as_of_date}")
 
-    async def _price():
+    async def _price() -> dict[str, Any]:
         from .database import get_db_session
-        from .repositories import CurveRepository, InstrumentRepository
-        from .engines import CashflowEngine, BondPricingEngine
         from .domain.entities import CurvePoint, YieldCurve
+        from .engines import BondPricingEngine, CashflowEngine
+        from .repositories import CurveRepository, InstrumentRepository
 
         async for session in get_db_session():
             instrument_repo = InstrumentRepository(session)
@@ -457,6 +467,7 @@ def batch_pricing_task(
                 "results": results,
                 "errors": errors,
             }
+        raise RuntimeError("Database session not available")
 
     result = run_async(_price())
     logger.info(f"Batch pricing completed: {result['successful']} successful, {result['failed']} failed")
@@ -465,10 +476,10 @@ def batch_pricing_task(
 
 @dramatiq.actor(max_retries=2, min_backoff=5000, max_backoff=30000)
 def calculate_portfolio_risk_task(
-    isins: List[str],
+    isins: list[str],
     as_of_date: str,
-    position_sizes: Optional[dict] = None,
-) -> dict:
+    position_sizes: dict | None = None,
+) -> dict[str, Any]:
     """Background task to calculate risk metrics for a portfolio.
 
     Args:
@@ -483,11 +494,11 @@ def calculate_portfolio_risk_task(
 
     logger.info(f"Starting portfolio risk calculation: {len(isins)} bonds as of {as_of_date}")
 
-    async def _calculate():
+    async def _calculate() -> dict[str, Any]:
         from .database import get_db_session
-        from .repositories import CurveRepository, InstrumentRepository
-        from .engines import CashflowEngine, BondPricingEngine, BondRiskEngine
         from .domain.entities import CurvePoint, YieldCurve
+        from .engines import BondPricingEngine, BondRiskEngine, CashflowEngine
+        from .repositories import CurveRepository, InstrumentRepository
 
         async for session in get_db_session():
             instrument_repo = InstrumentRepository(session)
@@ -554,6 +565,7 @@ def calculate_portfolio_risk_task(
                 "results": results,
                 "errors": errors,
             }
+        raise RuntimeError("Database session not available")
 
     result = run_async(_calculate())
     logger.info(f"Portfolio risk calculation completed: {result['bond_count']} bonds, total DV01={result['total_dv01']}")
@@ -562,12 +574,12 @@ def calculate_portfolio_risk_task(
 
 @dramatiq.actor(max_retries=2, min_backoff=5000, max_backoff=30000)
 def run_portfolio_scenario_task(
-    isins: List[str],
+    isins: list[str],
     as_of_date: str,
     shift_type: str = "parallel",
     magnitude_bp: int = 100,
-    position_sizes: Optional[dict] = None,
-) -> dict:
+    position_sizes: dict | None = None,
+) -> dict[str, Any]:
     """Background task to run scenario analysis on a portfolio.
 
     Args:
@@ -584,11 +596,11 @@ def run_portfolio_scenario_task(
 
     logger.info(f"Starting portfolio scenario: {len(isins)} bonds, {shift_type} {magnitude_bp}bp")
 
-    async def _run_scenario():
+    async def _run_scenario() -> dict[str, Any]:
         from .database import get_db_session
-        from .repositories import CurveRepository, InstrumentRepository
-        from .engines import CashflowEngine, BondPricingEngine, BondRiskEngine
         from .domain.entities import CurvePoint, ScenarioShift, YieldCurve
+        from .engines import BondPricingEngine, BondRiskEngine, CashflowEngine
+        from .repositories import CurveRepository, InstrumentRepository
 
         async for session in get_db_session():
             instrument_repo = InstrumentRepository(session)
@@ -606,7 +618,7 @@ def run_portfolio_scenario_task(
 
             shift = ScenarioShift(
                 name=f"{shift_type} {magnitude_bp}bp",
-                shift_type=shift_type,
+                shift_type=cast(Literal["parallel", "twist", "butterfly", "custom"], shift_type),
                 magnitude=Decimal(magnitude_bp),
             )
 
@@ -676,6 +688,7 @@ def run_portfolio_scenario_task(
                 "results": results,
                 "errors": errors,
             }
+        raise RuntimeError("Database session not available")
 
     result = run_async(_run_scenario())
     logger.info(f"Portfolio scenario completed: total P&L={result['total_pnl']}")

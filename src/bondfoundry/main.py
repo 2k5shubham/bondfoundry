@@ -1,8 +1,9 @@
 """FastAPI application entry point."""
 
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
-from typing import Any, Dict
+from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -46,7 +47,7 @@ TAGS_METADATA = [
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Application lifespan manager."""
     settings = get_settings()
 
@@ -81,6 +82,10 @@ def create_app() -> FastAPI:
         else "No authentication required (development mode)."
     )
 
+    # Disable docs in production if configured
+    docs_url = None if (settings.is_production and settings.disable_docs_in_production) else "/docs"
+    redoc_url = None if (settings.is_production and settings.disable_docs_in_production) else "/redoc"
+
     app = FastAPI(
         title="BondFoundry API",
         description=f"""
@@ -113,8 +118,8 @@ BondFoundry provides a complete API for:
 - Metrics (Prometheus): `GET /metrics`
         """,
         version="0.1.0",
-        docs_url="/docs",
-        redoc_url="/redoc",
+        docs_url=docs_url,
+        redoc_url=redoc_url,
         openapi_tags=TAGS_METADATA,
         contact={
             "name": "BondFoundry",
@@ -127,13 +132,15 @@ BondFoundry provides a complete API for:
         lifespan=lifespan,
     )
 
-    # CORS middleware
+    # CORS middleware - secure configuration
+    # Don't allow credentials with wildcard origins (CORS spec violation)
+    allow_credentials = settings.cors_origins != "*"
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_credentials=allow_credentials,
+        allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-API-Key", "X-Correlation-ID"],
     )
 
     # Production middleware (logging, auth, rate limiting)
@@ -162,18 +169,23 @@ BondFoundry provides a complete API for:
         """Health check endpoint.
 
         Returns service status and dependency health.
+        In production, error details are hidden for security.
         """
-        checks: Dict[str, str] = {}
+        checks: dict[str, str] = {}
 
         # Database check
         try:
-            from .database import engine
+            from sqlalchemy import text
 
-            async with engine.connect() as conn:
-                await conn.execute("SELECT 1")
+            from .database import database
+
+            async with database.get_engine().connect() as conn:
+                await conn.execute(text("SELECT 1"))
             checks["database"] = "ok"
         except Exception as e:
-            checks["database"] = f"error: {str(e)[:50]}"
+            # Log full error server-side, return generic message to client
+            logger.error(f"Database health check failed: {e}")
+            checks["database"] = "error" if settings.is_production else f"error: {str(e)[:50]}"
 
         # Redis check
         try:
@@ -183,22 +195,23 @@ BondFoundry provides a complete API for:
             r.ping()
             checks["redis"] = "ok"
         except Exception as e:
-            checks["redis"] = f"error: {str(e)[:50]}"
+            logger.error(f"Redis health check failed: {e}")
+            checks["redis"] = "error" if settings.is_production else f"error: {str(e)[:50]}"
 
         # Determine overall status
         all_ok = all(v == "ok" for v in checks.values())
-        status = "healthy" if all_ok else "degraded"
+        health_status = "healthy" if all_ok else "degraded"
 
         return HealthResponse(
-            status=status,
+            status=health_status,
             service="bondfoundry-api",
             version="0.1.0",
-            timestamp=datetime.now(timezone.utc).isoformat(),
+            timestamp=datetime.now(UTC).isoformat(),
             checks=checks,
         )
 
     @app.get("/", tags=["health"])
-    async def root() -> Dict[str, Any]:
+    async def root() -> dict[str, Any]:
         """Root endpoint."""
         return {
             "message": "Welcome to BondFoundry API",

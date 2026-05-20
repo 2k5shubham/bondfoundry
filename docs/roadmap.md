@@ -125,9 +125,86 @@ This roadmap outlines the path from initial scaffolding to a fully functional Bo
 **Dependencies:** Milestone 6.
 
 ## Stretch Enhancements
-- Additional risk analytics (convexity, spread DV01, CS01).
-- Support for non-vanilla instruments (floaters, inflation-linked bonds).
-- Alternative messaging backends (Kafka, AWS SQS) and cloud-managed services.
-- Integration with external OMS/EMS via FIX-style adapters.
+
+| Enhancement | Status | Progress |
+|-------------|--------|----------|
+| Additional Risk Analytics | Complete | 100% |
+| Non-Vanilla Instruments | Complete | 100% |
+| Alternative Messaging | Complete | 100% |
+| OMS/EMS Integration | Complete | 100% |
+| Production Deployment | Complete | 100% |
+
+### Additional Risk Analytics
+**Status: Complete**
+
+- ✅ Convexity calculation and API exposure
+- ✅ Spread DV01 (CS01) calculation in risk engine
+- ✅ Enhanced RiskMeasures entity with spread_dv01
+- ✅ Updated pricing/risk API to return all metrics
+- ✅ Key Rate Durations (bucket-by-bucket analysis with triangular interpolation)
+- ✅ Customizable KRD tenor buckets (0.5Y, 1Y, 2Y, 3Y, 5Y, 7Y, 10Y, 20Y, 30Y)
+
+Future enhancements:
+- Effective Duration for callable bonds
+
+### Non-Vanilla Instruments
+**Status: Complete**
+
+Floating Rate Notes (FRNs):
+- ✅ InstrumentType enum (FIXED, FLOATING, ZERO_COUPON, INFLATION_LINKED)
+- ✅ ReferenceRate enum (SOFR, EURIBOR, SONIA, ESTR, LIBOR)
+- ✅ spread_bps field for FRN spread over reference rate
+- ✅ Cashflow engine modifications for floating rate coupons
+- ✅ FRN coupon calculation (reference_rate + spread)
+
+Zero Coupon Bonds:
+- ✅ Zero coupon bond support in cashflow engine
+- ✅ No periodic coupons, only principal at maturity
+
+Inflation-Linked Bonds:
+- ✅ InflationIndex enum (CPI-U, HICP, RPI, CPI-UK)
+- ✅ base_cpi field for index ratio calculation
+- ✅ index_lag_months for inflation index lag
+- ✅ deflation_floor to protect principal
+- ✅ Cashflow adjustment by index ratio (current_cpi / base_cpi)
+- ✅ Accrued interest adjustment for inflation
+- ✅ Database migration for inflation-linked fields
+
+### Alternative Messaging
+**Status: Complete**
+
+- ✅ Kafka backend support (`messaging/kafka_backend.py`)
+- ✅ AWS SQS backend support (`messaging/sqs_backend.py`)
+- ✅ Redis backend support (`messaging/redis_backend.py`)
+- ✅ Factory pattern for backend selection
+- ✅ Protocol-based interface for extensibility
+
+### OMS/EMS Integration
+**Status: Complete**
+
+- ✅ Order dataclass with lifecycle management
+- ✅ OrderAdapter protocol for different OMS systems
+- ✅ SimulatorOrderAdapter for testing
+- ✅ RESTOrderAdapter for HTTP-based OMS
+- ✅ Factory pattern (`get_adapter()`) for adapter instantiation
+- ✅ Execution report handling and position tracking
+
+Future enhancements:
+- FIX protocol adapter (QuickFIX/n integration)
+- Real-time market data feeds
+
+### Production Deployment
+**Status: Complete**
+
+- ✅ Docker Compose production configuration (`docker-compose.prod.yml`)
+- ✅ Nginx reverse proxy with TLS termination (`nginx.conf`)
+- ✅ Kubernetes manifests with Kustomize overlays
+- ✅ Network policies for pod-to-pod security
+- ✅ Pod disruption budgets for availability
+- ✅ Database migration job for Kubernetes
+- ✅ Security headers middleware
+- ✅ API key authentication with production validation
+- ✅ Rate limiting middleware
+- ✅ Production configuration validation (secrets, CORS, auth required)
 
 Contributors can work within milestones in parallel when dependencies allow; each item should land with documentation updates and automated tests that demonstrate the feature end-to-end.

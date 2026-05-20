@@ -1,0 +1,88 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: bondfoundry
+
+resources:
+  - ../../
+  - ../../migration-job.yaml
+
+namePrefix: prod-
+
+commonLabels:
+  environment: production
+
+replicas:
+  - name: bondfoundry-api
+    count: 3
+  - name: bondfoundry-worker
+    count: 2
+
+images:
+  - name: bondfoundry/api
+    newTag: v1.0.0
+
+patches:
+  - patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: api.bondfoundry.example.com
+    target:
+      kind: Ingress
+      name: bondfoundry-ingress
+  # Production resource limits
+  - patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: "1Gi"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: "512Mi"
+    target:
+      kind: Deployment
+      name: bondfoundry-api
+
+configMapGenerator:
+  - name: bondfoundry-config
+    behavior: merge
+    literals:
+      - ENVIRONMENT=production
+      - LOG_LEVEL=WARNING
+      - LOG_JSON=true
+      - RATE_LIMIT_RPM=100
+      - RATE_LIMIT_ENABLED=true
+      - AUTH_ENABLED=true
+      - DISABLE_DOCS_IN_PRODUCTION=true
+      - METRICS_ENABLED=true
+
+# Note: Secrets should be managed externally using:
+# - Sealed Secrets (bitnami-labs/sealed-secrets)
+# - External Secrets Operator (external-secrets/external-secrets)
+# - AWS Secrets Manager / HashiCorp Vault integration
+#
+# Example with External Secrets Operator:
+# ---
+# apiVersion: external-secrets.io/v1beta1
+# kind: ExternalSecret
+# metadata:
+#   name: bondfoundry-secrets
+# spec:
+#   refreshInterval: 1h
+#   secretStoreRef:
+#     name: aws-secrets-manager
+#     kind: ClusterSecretStore
+#   target:
+#     name: bondfoundry-secrets
+#   data:
+#     - secretKey: DATABASE_URL
+#       remoteRef:
+#         key: bondfoundry/production
+#         property: DATABASE_URL
+#     - secretKey: SECRET_KEY
+#       remoteRef:
+#         key: bondfoundry/production
+#         property: SECRET_KEY
+#     - secretKey: API_KEYS
+#       remoteRef:
+#         key: bondfoundry/production
+#         property: API_KEYS

@@ -1,12 +1,16 @@
 """Bond risk calculation engine."""
 
 from datetime import date
-from decimal import Decimal, ROUND_HALF_UP
-from typing import Dict, List, Optional
+from decimal import ROUND_HALF_UP, Decimal
 
-from ..domain.entities import RiskMeasures, ScenarioShift, YieldCurve, CurvePoint
+from ..domain.entities import (
+    CurvePoint,
+    KeyRateDuration,
+    RiskMeasures,
+    ScenarioShift,
+    YieldCurve,
+)
 from ..models.instrument import Instrument
-from ..models.position import Position
 from .cashflow import CashflowEngine
 from .pricing import BondPricingEngine
 
@@ -23,8 +27,8 @@ class BondRiskEngine:
 
     def __init__(
         self,
-        pricing_engine: Optional[BondPricingEngine] = None,
-        cashflow_engine: Optional[CashflowEngine] = None,
+        pricing_engine: BondPricingEngine | None = None,
+        cashflow_engine: CashflowEngine | None = None,
     ) -> None:
         """Initialize risk engine.
 
@@ -161,12 +165,209 @@ class BondRiskEngine:
 
         return convexity.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
+    def calculate_spread_dv01(
+        self,
+        instrument: Instrument,
+        curve: YieldCurve,
+        as_of: date,
+        position_size: Decimal = Decimal("1"),
+    ) -> Decimal:
+        """Calculate Spread DV01 (CS01) - credit spread sensitivity.
+
+        Spread DV01 measures the change in value for a 1bp change in credit spread.
+        For fixed rate bonds, this is similar to rate DV01 but conceptually represents
+        sensitivity to spread widening/tightening.
+
+        For floating rate notes, spread DV01 is the primary risk measure since
+        rate risk resets with each coupon period.
+
+        Args:
+            instrument: Bond instrument
+            curve: Yield curve
+            as_of: Valuation date
+            position_size: Position notional (default 1)
+
+        Returns:
+            Spread DV01 in dollar terms
+        """
+        # For floating rate notes, calculate based on spread sensitivity
+        # For fixed rate bonds, spread DV01 approximates the discounted
+        # present value change from a 1bp spread move
+
+        # Price at current rates
+        base_result = self.pricing_engine.price_bond(instrument, curve, as_of)
+        base_price = base_result.dirty_price
+
+        # Apply 1bp spread shift to the curve (same as rate shift for fixed bonds)
+        # For FRNs, we assume the reference rate stays constant and only spread moves
+        shifted_curve = self._shift_curve(curve, self.BP_SHIFT)
+        shifted_result = self.pricing_engine.price_bond(instrument, shifted_curve, as_of)
+        shifted_price = shifted_result.dirty_price
+
+        # Spread DV01 = -dP for +1bp spread (negative because price falls when spread widens)
+        price_change = shifted_price - base_price
+
+        # Scale by position size and face value
+        spread_dv01 = -price_change * position_size * instrument.face_value / Decimal("100")
+
+        return spread_dv01.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+
+    # Standard key rate tenors for bucket analysis
+    DEFAULT_KEY_RATE_TENORS = [
+        Decimal("0.5"),   # 6M
+        Decimal("1"),     # 1Y
+        Decimal("2"),     # 2Y
+        Decimal("3"),     # 3Y
+        Decimal("5"),     # 5Y
+        Decimal("7"),     # 7Y
+        Decimal("10"),    # 10Y
+        Decimal("20"),    # 20Y
+        Decimal("30"),    # 30Y
+    ]
+
+    def calculate_key_rate_durations(
+        self,
+        instrument: Instrument,
+        curve: YieldCurve,
+        as_of: date,
+        position_size: Decimal = Decimal("1"),
+        tenors: list[Decimal] | None = None,
+    ) -> list[KeyRateDuration]:
+        """Calculate key rate durations for specific tenor buckets.
+
+        Key rate duration measures the sensitivity of bond price to a 1bp shift
+        at a specific point on the yield curve, keeping other points unchanged.
+        This provides granular insight into where rate risk is concentrated.
+
+        Args:
+            instrument: Bond instrument
+            curve: Yield curve
+            as_of: Valuation date
+            position_size: Position notional (default 1)
+            tenors: List of tenors to calculate KRDs for (default: standard buckets)
+
+        Returns:
+            List of KeyRateDuration for each tenor bucket
+        """
+        if tenors is None:
+            tenors = self.DEFAULT_KEY_RATE_TENORS
+
+        # Get base price
+        base_result = self.pricing_engine.price_bond(instrument, curve, as_of)
+        base_price = base_result.dirty_price
+
+        if base_price <= 0:
+            return []
+
+        key_rate_durations: list[KeyRateDuration] = []
+
+        for tenor in tenors:
+            # Shift only this tenor point by 1bp
+            shifted_curve = self._shift_single_tenor(curve, tenor, self.BP_SHIFT)
+            shifted_result = self.pricing_engine.price_bond(
+                instrument, shifted_curve, as_of
+            )
+            shifted_price = shifted_result.dirty_price
+
+            # Calculate key rate duration at this tenor
+            # KRD = -(dP/P) / dy for this specific tenor
+            price_change = shifted_price - base_price
+
+            # Duration contribution (percentage sensitivity)
+            krd = -price_change / (base_price * self.BP_SHIFT)
+
+            # DV01 contribution (dollar sensitivity)
+            krd_dv01 = (
+                -price_change * position_size * instrument.face_value / Decimal("100")
+            )
+
+            key_rate_durations.append(
+                KeyRateDuration(
+                    tenor=tenor,
+                    duration=krd.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP),
+                    dv01=krd_dv01.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP),
+                )
+            )
+
+        return key_rate_durations
+
+    def _shift_single_tenor(
+        self,
+        curve: YieldCurve,
+        target_tenor: Decimal,
+        shift: Decimal,
+    ) -> YieldCurve:
+        """Shift a single tenor point on the curve.
+
+        Uses triangular interpolation: the shift peaks at the target tenor
+        and linearly decays to zero at adjacent tenors.
+
+        Args:
+            curve: Original yield curve
+            target_tenor: Tenor to shift
+            shift: Shift amount in decimal (e.g., 0.0001 for 1bp)
+
+        Returns:
+            New curve with single tenor shifted
+        """
+        sorted_points = sorted(curve.points, key=lambda p: p.term)
+        available_tenors = [p.term for p in sorted_points]
+
+        # Find adjacent tenors for triangular interpolation
+        lower_tenor = None
+        upper_tenor = None
+        for t in available_tenors:
+            if t < target_tenor:
+                lower_tenor = t
+            elif t > target_tenor and upper_tenor is None:
+                upper_tenor = t
+                break
+
+        shifted_points = []
+        for p in sorted_points:
+            # Calculate weight for this point
+            weight = Decimal("0")
+
+            if p.term == target_tenor:
+                weight = Decimal("1")
+            elif lower_tenor is not None and upper_tenor is not None:
+                # Triangular weighting
+                if lower_tenor <= p.term <= target_tenor:
+                    if target_tenor != lower_tenor:
+                        weight = (p.term - lower_tenor) / (target_tenor - lower_tenor)
+                elif target_tenor <= p.term <= upper_tenor:
+                    if upper_tenor != target_tenor:
+                        weight = (upper_tenor - p.term) / (upper_tenor - target_tenor)
+            elif lower_tenor is None and p.term <= target_tenor:
+                # No lower bound - flat weight up to target
+                weight = Decimal("1")
+            elif upper_tenor is None and p.term >= target_tenor:
+                # No upper bound - flat weight from target
+                weight = Decimal("1")
+
+            point_shift = shift * weight
+            shifted_points.append(
+                CurvePoint(
+                    term=p.term,
+                    rate=p.rate + point_shift,
+                    maturity_date=p.maturity_date,
+                )
+            )
+
+        return YieldCurve(
+            date=curve.date,
+            currency=curve.currency,
+            points=shifted_points,
+            type=curve.type,
+        )
+
     def calculate_risk_measures(
         self,
         instrument: Instrument,
         curve: YieldCurve,
         as_of: date,
         position_size: Decimal = Decimal("1"),
+        include_key_rate_durations: bool = False,
     ) -> RiskMeasures:
         """Calculate comprehensive risk measures for a bond.
 
@@ -175,18 +376,28 @@ class BondRiskEngine:
             curve: Yield curve
             as_of: Valuation date
             position_size: Position notional
+            include_key_rate_durations: Whether to calculate KRDs (more expensive)
 
         Returns:
-            RiskMeasures with DV01, duration, convexity
+            RiskMeasures with DV01, duration, convexity, spread_dv01, and optionally KRDs
         """
         dv01 = self.calculate_dv01(instrument, curve, as_of, position_size)
         duration = self.calculate_duration(instrument, curve, as_of)
         convexity = self.calculate_convexity(instrument, curve, as_of)
+        spread_dv01 = self.calculate_spread_dv01(instrument, curve, as_of, position_size)
+
+        key_rate_durations = None
+        if include_key_rate_durations:
+            key_rate_durations = self.calculate_key_rate_durations(
+                instrument, curve, as_of, position_size
+            )
 
         return RiskMeasures(
             dv01=dv01,
             duration=duration,
             convexity=convexity,
+            spread_dv01=spread_dv01,
+            key_rate_durations=key_rate_durations,
         )
 
     def run_scenario(
@@ -230,9 +441,9 @@ class BondRiskEngine:
         instrument: Instrument,
         curve: YieldCurve,
         as_of: date,
-        shifts_bp: List[int] = [-100, -50, -25, -10, 10, 25, 50, 100],
+        shifts_bp: list[int] | None = None,
         position_size: Decimal = Decimal("1"),
-    ) -> Dict[int, Decimal]:
+    ) -> dict[int, Decimal]:
         """Run parallel shift ladder analysis.
 
         Args:
@@ -245,7 +456,9 @@ class BondRiskEngine:
         Returns:
             Dictionary mapping shift (bp) to P&L
         """
-        results: Dict[int, Decimal] = {}
+        if shifts_bp is None:
+            shifts_bp = [-100, -50, -25, -10, 10, 25, 50, 100]
+        results: dict[int, Decimal] = {}
 
         for shift_bp in shifts_bp:
             shift = ScenarioShift(

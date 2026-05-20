@@ -1,6 +1,7 @@
 """Database configuration and session management."""
 
-from typing import AsyncGenerator, Optional
+from collections.abc import AsyncGenerator
+
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -17,8 +18,8 @@ class Database:
 
     def __init__(self) -> None:
         self.settings = get_settings()
-        self._engine: Optional[AsyncEngine] = None
-        self._session_factory: Optional[async_sessionmaker[AsyncSession]] = None
+        self._engine: AsyncEngine | None = None
+        self._session_factory: async_sessionmaker[AsyncSession] | None = None
 
     def get_engine(self) -> AsyncEngine:
         """Get or create database engine."""
@@ -44,7 +45,7 @@ class Database:
                 expire_on_commit=False,
             )
         return self._session_factory
-    
+
     async def get_session(self) -> AsyncGenerator[AsyncSession, None]:
         """Get database session."""
         session_factory = self.get_session_factory()
@@ -57,7 +58,7 @@ class Database:
                 raise
             finally:
                 await session.close()
-    
+
     async def close(self) -> None:
         """Close database connections."""
         if self._engine:

@@ -2,6 +2,39 @@
 
 This guide explains the primary operational workflows implemented in BondFoundry. Each section covers the trigger, steps, and outputs, helping contributors reason about orchestration and testing.
 
+## Authentication
+
+All API endpoints (except health checks) require authentication in production mode.
+
+### API Key Authentication
+
+Include the `X-API-Key` header with a valid API key:
+
+```bash
+curl -X GET http://localhost:8000/api/v1/instruments/ \
+  -H "X-API-Key: your-api-key"
+```
+
+### Configuration
+
+API keys are configured via the `API_KEYS` environment variable (comma-separated):
+
+```bash
+export API_KEYS="key1,key2,key3"
+```
+
+### Unauthenticated Endpoints
+
+The following endpoints do not require authentication:
+- `GET /health` - Health check
+- `GET /metrics` - Prometheus metrics (restrict via network policy in production)
+
+### Rate Limiting
+
+Requests are rate-limited per IP address. Rate limit headers are returned:
+- `X-RateLimit-Limit` - Maximum requests per minute
+- `X-RateLimit-Remaining` - Remaining requests in current window
+
 ## 1. Trade Ingestion
 **Triggers:**
 - REST `POST /api/v1/trades/`
@@ -13,6 +46,7 @@ This guide explains the primary operational workflows implemented in BondFoundry
 # Create a trade
 curl -X POST http://localhost:8000/api/v1/trades/ \
   -H "Content-Type: application/json" \
+  -H "X-API-Key: your-api-key" \
   -d '{
     "portfolio_id": "PORTFOLIO_001",
     "isin": "US912828XG55",
@@ -70,6 +104,7 @@ curl -X POST http://localhost:8000/api/v1/trades/ \
 # Run EOD valuation
 curl -X POST http://localhost:8000/api/v1/reports/eod \
   -H "Content-Type: application/json" \
+  -H "X-API-Key: your-api-key" \
   -d '{
     "portfolio_id": "PORTFOLIO_001",
     "as_of": "2024-01-15",
@@ -97,15 +132,15 @@ curl -X POST http://localhost:8000/api/v1/reports/eod \
 1. API receives request or worker pulls queued job.
 2. Load positions for portfolio as of the specified date.
 3. For each position:
-   - Build cashflows from instrument definition.
+   - Build cashflows from instrument definition (handles fixed, floating, and zero coupon bonds).
    - Interpolate yield curve and price the bond (clean, dirty, accrued interest).
-   - Compute DV01/duration.
+   - Compute full risk measures: DV01, duration, convexity, spread DV01 (CS01).
 4. Aggregate totals (market value, DV01) and persist report plus per-instrument entries.
 5. Return report with status and summary metrics.
 
 **Outputs:**
 - `reports` row of type `eod`.
-- `report_items` rows per instrument.
+- `report_items` rows per instrument (includes convexity and spread_dv01).
 - Summary with total market value and risk metrics.
 
 ## 4. Scenario Analysis
@@ -240,7 +275,9 @@ curl "http://localhost:8000/api/v1/reports/?portfolio_id=PORTFOLIO_001&as_of=202
       "dirty_price": "100.2500",
       "market_value": "1002500.00",
       "dv01": "85.0000",
-      "duration": "4.5000"
+      "duration": "4.5000",
+      "convexity": "0.2500",
+      "spread_dv01": "85.0000"
     }
   ]
 }
@@ -255,7 +292,85 @@ curl "http://localhost:8000/api/v1/reports/?portfolio_id=PORTFOLIO_001&as_of=202
 - Client-visible risk summaries.
 - Consistent API contract powering UI/notebooks.
 
-## 7. Developer Workflow
+## 7. Risk Calculations
+
+BondFoundry provides comprehensive risk analytics through the pricing API.
+
+### Single Bond Risk
+```bash
+# Get full risk metrics for a bond
+curl -X POST http://localhost:8000/api/v1/pricing/risk \
+  -H "Content-Type: application/json" \
+  -d '{
+    "isin": "US912828XG55",
+    "as_of": "2024-01-15",
+    "position_size": 1000000
+  }'
+```
+
+**Response:**
+```json
+{
+  "isin": "US912828XG55",
+  "as_of": "2024-01-15",
+  "dv01": 45.23,
+  "duration": 4.52,
+  "convexity": 23.45,
+  "spread_dv01": 45.23,
+  "position_size": 1000000
+}
+```
+
+### Risk Metrics Explained
+
+| Metric | Description |
+| --- | --- |
+| `dv01` | Dollar value change for 1bp parallel rate shift |
+| `duration` | Modified duration (percentage price sensitivity) |
+| `convexity` | Second-order price sensitivity (curvature) |
+| `spread_dv01` | Dollar value change for 1bp spread widening (CS01) |
+| `key_rate_durations` | Bucket-by-bucket sensitivity analysis |
+
+### Key Rate Durations
+```bash
+# Get risk with key rate durations
+curl -X POST http://localhost:8000/api/v1/pricing/risk \
+  -H "Content-Type: application/json" \
+  -d '{
+    "isin": "US912828XG55",
+    "as_of": "2024-01-15",
+    "position_size": 1000000,
+    "include_key_rate_durations": true
+  }'
+```
+
+**Response:**
+```json
+{
+  "isin": "US912828XG55",
+  "as_of": "2024-01-15",
+  "dv01": 45.23,
+  "duration": 4.52,
+  "convexity": 23.45,
+  "spread_dv01": 45.23,
+  "position_size": 1000000,
+  "key_rate_durations": [
+    {"tenor": 1, "duration": 0.85, "dv01": 8.5},
+    {"tenor": 2, "duration": 1.2, "dv01": 12.0},
+    {"tenor": 3, "duration": 1.8, "dv01": 18.0},
+    {"tenor": 5, "duration": 0.67, "dv01": 6.73}
+  ]
+}
+```
+
+### Instrument Type Considerations
+
+- **Fixed Rate Bonds**: DV01 and spread DV01 are approximately equal
+- **Floating Rate Notes**: Spread DV01 is the primary risk measure (rate risk resets each period)
+- **Zero Coupon Bonds**: Higher duration for same maturity (no coupon pull-to-par effect)
+- **Inflation-Linked Bonds**: Cash flows adjusted by index ratio (current_cpi / base_cpi)
+
+## 8. Developer Workflow
 **Trigger:** Contributor pulls repo or opens PR.
 
 **Steps:**

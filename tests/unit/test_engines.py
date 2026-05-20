@@ -15,6 +15,8 @@ from bondfoundry.models.instrument import (
     Instrument,
     CouponFrequency,
     DayCountConvention,
+    InstrumentType,
+    ReferenceRate,
 )
 
 
@@ -520,3 +522,459 @@ class TestScenarioShifts:
                 assert p.rate > Decimal("0.04")  # Should be higher
             elif p.term == Decimal("5"):
                 assert p.rate < Decimal("0.04")  # Should be lower
+
+
+class TestFloatingRateNotes:
+    """Test FRN (Floating Rate Note) support."""
+
+    @pytest.fixture
+    def sample_frn(self):
+        """Create a sample floating rate note for testing."""
+        return Instrument(
+            id=1,
+            isin="FRN123456789",
+            issuer="Test Bank",
+            currency="USD",
+            instrument_type=InstrumentType.FLOATING,
+            coupon=Decimal("0"),  # Not used for FRNs
+            frequency=CouponFrequency.QUARTERLY,
+            day_count=DayCountConvention.ACT_360,
+            issue_date=date(2022, 1, 15),
+            maturity_date=date(2027, 1, 15),
+            face_value=Decimal("100"),
+            reference_rate=ReferenceRate.SOFR,
+            spread_bps=Decimal("150"),  # 150 bps over SOFR
+        )
+
+    @pytest.fixture
+    def zero_coupon_bond(self):
+        """Create a zero coupon bond for testing."""
+        return Instrument(
+            id=2,
+            isin="ZERO12345678",
+            issuer="Test Issuer",
+            currency="USD",
+            instrument_type=InstrumentType.ZERO_COUPON,
+            coupon=Decimal("0"),
+            frequency=CouponFrequency.ANNUAL,
+            day_count=DayCountConvention.ACT_ACT,
+            issue_date=date(2022, 1, 15),
+            maturity_date=date(2027, 1, 15),
+            face_value=Decimal("100"),
+        )
+
+    def test_frn_coupon_calculation(self, sample_frn):
+        """Test FRN coupon calculation with reference rate + spread."""
+        engine = CashflowEngine()
+
+        # SOFR at 5%, spread at 150bps = 6.5% annual
+        reference_rate = Decimal("0.05")  # 5% SOFR
+        coupon = engine._calculate_coupon_amount(sample_frn, reference_rate)
+
+        # Expected: (5% + 1.5%) / 4 quarters = 1.625% per quarter
+        # On $100 face = $1.625
+        expected = Decimal("100") * Decimal("6.5") / Decimal("100") / Decimal("4")
+        assert abs(coupon - expected) < Decimal("0.01")
+
+    def test_frn_cashflows_with_reference_rate(self, sample_frn):
+        """Test FRN cashflow generation with explicit reference rate."""
+        engine = CashflowEngine()
+        as_of = date(2024, 1, 15)
+        reference_rate = Decimal("0.04")  # 4% SOFR
+
+        cashflows = engine.generate_cashflows(sample_frn, as_of, reference_rate)
+
+        coupon_cfs = [cf for cf in cashflows if cf.type == CashflowType.COUPON]
+        principal_cfs = [cf for cf in cashflows if cf.type == CashflowType.PRINCIPAL]
+
+        assert len(coupon_cfs) > 0
+        assert len(principal_cfs) == 1
+
+        # Verify coupon amount reflects reference rate + spread
+        # 4% + 1.5% = 5.5% annual, quarterly = 1.375%
+        expected_coupon = Decimal("100") * Decimal("5.5") / Decimal("100") / Decimal("4")
+        assert abs(coupon_cfs[0].amount - expected_coupon) < Decimal("0.01")
+
+    def test_frn_accrued_interest(self, sample_frn):
+        """Test FRN accrued interest calculation."""
+        engine = CashflowEngine()
+        settlement_date = date(2024, 3, 15)
+        reference_rate = Decimal("0.05")
+
+        accrued = engine.calculate_accrued_interest(
+            sample_frn, settlement_date, reference_rate
+        )
+
+        # Should have some accrued interest
+        assert accrued > Decimal("0")
+
+    def test_zero_coupon_no_coupons(self, zero_coupon_bond):
+        """Test zero coupon bond has no coupon cashflows."""
+        engine = CashflowEngine()
+        as_of = date(2024, 1, 15)
+
+        cashflows = engine.generate_cashflows(zero_coupon_bond, as_of)
+
+        coupon_cfs = [cf for cf in cashflows if cf.type == CashflowType.COUPON]
+        principal_cfs = [cf for cf in cashflows if cf.type == CashflowType.PRINCIPAL]
+
+        assert len(coupon_cfs) == 0
+        assert len(principal_cfs) == 1
+        assert principal_cfs[0].amount == Decimal("100")
+
+    def test_zero_coupon_no_accrued(self, zero_coupon_bond):
+        """Test zero coupon bond has no accrued interest."""
+        engine = CashflowEngine()
+        settlement_date = date(2024, 6, 15)
+
+        accrued = engine.calculate_accrued_interest(zero_coupon_bond, settlement_date)
+
+        assert accrued == Decimal("0")
+
+
+class TestSpreadDV01:
+    """Test Spread DV01 (CS01) calculations."""
+
+    def test_spread_dv01_positive(self, sample_bond, flat_curve):
+        """Test spread DV01 is positive (price falls when spread widens)."""
+        engine = BondRiskEngine()
+        as_of = date(2024, 1, 15)
+
+        spread_dv01 = engine.calculate_spread_dv01(sample_bond, flat_curve, as_of)
+
+        # Spread DV01 should be positive
+        assert spread_dv01 > Decimal("0")
+
+    def test_spread_dv01_scales_with_position(self, sample_bond, flat_curve):
+        """Test spread DV01 scales linearly with position size."""
+        engine = BondRiskEngine()
+        as_of = date(2024, 1, 15)
+
+        spread_dv01_1 = engine.calculate_spread_dv01(
+            sample_bond, flat_curve, as_of, Decimal("1")
+        )
+        spread_dv01_10 = engine.calculate_spread_dv01(
+            sample_bond, flat_curve, as_of, Decimal("10")
+        )
+
+        assert abs(spread_dv01_10 - spread_dv01_1 * Decimal("10")) < Decimal("0.01")
+
+    def test_spread_dv01_similar_to_rate_dv01(self, sample_bond, flat_curve):
+        """Test spread DV01 is similar to rate DV01 for fixed rate bonds."""
+        engine = BondRiskEngine()
+        as_of = date(2024, 1, 15)
+
+        dv01 = engine.calculate_dv01(sample_bond, flat_curve, as_of)
+        spread_dv01 = engine.calculate_spread_dv01(sample_bond, flat_curve, as_of)
+
+        # For fixed rate bonds, spread DV01 should be very close to rate DV01
+        assert abs(dv01 - spread_dv01) < Decimal("0.01")
+
+    def test_risk_measures_includes_spread_dv01(self, sample_bond, flat_curve):
+        """Test risk measures includes spread DV01."""
+        engine = BondRiskEngine()
+        as_of = date(2024, 1, 15)
+
+        measures = engine.calculate_risk_measures(sample_bond, flat_curve, as_of)
+
+        assert measures.spread_dv01 is not None
+        assert measures.spread_dv01 > Decimal("0")
+
+    def test_longer_maturity_higher_spread_dv01(self, flat_curve):
+        """Test that longer maturity bonds have higher spread DV01."""
+        engine = BondRiskEngine()
+        as_of = date(2024, 1, 15)
+
+        short_bond = Instrument(
+            id=1,
+            isin="SHORT1234567",
+            issuer="Test",
+            currency="USD",
+            coupon=Decimal("3.0"),
+            frequency=CouponFrequency.SEMIANNUAL,
+            day_count=DayCountConvention.ACT_ACT,
+            issue_date=date(2024, 1, 15),
+            maturity_date=date(2026, 1, 15),  # 2 year
+            face_value=Decimal("100"),
+        )
+
+        long_bond = Instrument(
+            id=2,
+            isin="LONG12345678",
+            issuer="Test",
+            currency="USD",
+            coupon=Decimal("3.0"),
+            frequency=CouponFrequency.SEMIANNUAL,
+            day_count=DayCountConvention.ACT_ACT,
+            issue_date=date(2024, 1, 15),
+            maturity_date=date(2034, 1, 15),  # 10 year
+            face_value=Decimal("100"),
+        )
+
+        short_spread_dv01 = engine.calculate_spread_dv01(short_bond, flat_curve, as_of)
+        long_spread_dv01 = engine.calculate_spread_dv01(long_bond, flat_curve, as_of)
+
+        assert long_spread_dv01 > short_spread_dv01
+
+
+class TestKeyRateDurations:
+    """Test Key Rate Duration calculations."""
+
+    def test_key_rate_durations_sum_to_total(self, sample_bond, flat_curve):
+        """Test that sum of KRDs approximately equals total duration."""
+        engine = BondRiskEngine()
+        as_of = date(2024, 1, 15)
+
+        krds = engine.calculate_key_rate_durations(sample_bond, flat_curve, as_of)
+        total_duration = engine.calculate_duration(sample_bond, flat_curve, as_of)
+
+        # Sum of KRDs should be close to total duration
+        krd_sum = sum(krd.duration for krd in krds)
+
+        # Allow some tolerance due to different calculation methods
+        assert abs(krd_sum - total_duration) < total_duration * Decimal("0.5")
+
+    def test_key_rate_durations_dv01_sum(self, sample_bond, flat_curve):
+        """Test that sum of KRD DV01s approximately equals total DV01."""
+        engine = BondRiskEngine()
+        as_of = date(2024, 1, 15)
+
+        krds = engine.calculate_key_rate_durations(sample_bond, flat_curve, as_of)
+        total_dv01 = engine.calculate_dv01(sample_bond, flat_curve, as_of)
+
+        # Sum of KRD DV01s should be close to total DV01
+        krd_dv01_sum = sum(krd.dv01 for krd in krds)
+
+        # Allow some tolerance
+        assert abs(krd_dv01_sum - total_dv01) < total_dv01 * Decimal("0.5")
+
+    def test_key_rate_durations_tenor_buckets(self, sample_bond, flat_curve):
+        """Test that KRDs are calculated for expected tenor buckets."""
+        engine = BondRiskEngine()
+        as_of = date(2024, 1, 15)
+
+        krds = engine.calculate_key_rate_durations(sample_bond, flat_curve, as_of)
+
+        # Should have multiple tenor buckets
+        assert len(krds) > 0
+
+        # Each KRD should have tenor, duration, and dv01
+        for krd in krds:
+            assert krd.tenor > Decimal("0")
+            assert krd.dv01 is not None
+
+    def test_key_rate_durations_custom_tenors(self, sample_bond, flat_curve):
+        """Test KRDs with custom tenor buckets."""
+        engine = BondRiskEngine()
+        as_of = date(2024, 1, 15)
+        custom_tenors = [Decimal("1"), Decimal("3"), Decimal("5")]
+
+        krds = engine.calculate_key_rate_durations(
+            sample_bond, flat_curve, as_of, tenors=custom_tenors
+        )
+
+        assert len(krds) == len(custom_tenors)
+        tenors = [krd.tenor for krd in krds]
+        assert Decimal("1") in tenors
+        assert Decimal("3") in tenors
+        assert Decimal("5") in tenors
+
+    def test_krd_concentration_near_maturity(self, flat_curve):
+        """Test that KRDs concentrate near the bond's maturity."""
+        engine = BondRiskEngine()
+        as_of = date(2024, 1, 15)
+
+        # 3-year bond
+        short_bond = Instrument(
+            id=1,
+            isin="SHORT1234567",
+            issuer="Test",
+            currency="USD",
+            coupon=Decimal("3.0"),
+            frequency=CouponFrequency.SEMIANNUAL,
+            day_count=DayCountConvention.ACT_ACT,
+            issue_date=date(2024, 1, 15),
+            maturity_date=date(2027, 1, 15),  # 3 year
+            face_value=Decimal("100"),
+        )
+
+        custom_tenors = [Decimal("1"), Decimal("2"), Decimal("3"), Decimal("5")]
+        krds = engine.calculate_key_rate_durations(
+            short_bond, flat_curve, as_of, tenors=custom_tenors
+        )
+
+        # The 3Y bucket should have the highest exposure
+        krd_3y = next((krd for krd in krds if krd.tenor == Decimal("3")), None)
+        krd_5y = next((krd for krd in krds if krd.tenor == Decimal("5")), None)
+
+        # 3Y KRD should have higher sensitivity than 5Y for a 3-year bond
+        assert krd_3y is not None
+        assert krd_5y is not None
+        assert abs(krd_3y.dv01) > abs(krd_5y.dv01)
+
+    def test_risk_measures_with_krds(self, sample_bond, flat_curve):
+        """Test that risk measures can include KRDs."""
+        engine = BondRiskEngine()
+        as_of = date(2024, 1, 15)
+
+        measures = engine.calculate_risk_measures(
+            sample_bond, flat_curve, as_of, include_key_rate_durations=True
+        )
+
+        assert measures.key_rate_durations is not None
+        assert len(measures.key_rate_durations) > 0
+
+    def test_risk_measures_without_krds(self, sample_bond, flat_curve):
+        """Test that risk measures omits KRDs by default."""
+        engine = BondRiskEngine()
+        as_of = date(2024, 1, 15)
+
+        measures = engine.calculate_risk_measures(sample_bond, flat_curve, as_of)
+
+        assert measures.key_rate_durations is None
+
+
+class TestInflationLinkedBonds:
+    """Test inflation-linked bond support."""
+
+    @pytest.fixture
+    def sample_linker(self):
+        """Create a sample inflation-linked bond for testing."""
+        from bondfoundry.models.instrument import InflationIndex
+        return Instrument(
+            id=1,
+            isin="US912810TH21",
+            issuer="US Treasury",
+            currency="USD",
+            instrument_type=InstrumentType.INFLATION_LINKED,
+            coupon=Decimal("1.0"),  # 1% real coupon
+            frequency=CouponFrequency.SEMIANNUAL,
+            day_count=DayCountConvention.ACT_ACT,
+            issue_date=date(2022, 1, 15),
+            maturity_date=date(2027, 1, 15),
+            face_value=Decimal("100"),
+            inflation_index=InflationIndex.CPI_U,
+            base_cpi=Decimal("280.0"),  # Base CPI at issuance
+            index_lag_months=3,
+            deflation_floor=True,
+        )
+
+    def test_inflation_linked_cashflows_with_inflation(self, sample_linker):
+        """Test that inflation-linked bond cashflows are adjusted by index ratio."""
+        engine = CashflowEngine()
+        as_of = date(2024, 1, 15)
+        current_cpi = Decimal("294.0")  # 5% inflation since issuance
+
+        cashflows = engine.generate_cashflows(sample_linker, as_of, current_cpi=current_cpi)
+
+        coupon_cfs = [cf for cf in cashflows if cf.type == CashflowType.COUPON]
+        principal_cfs = [cf for cf in cashflows if cf.type == CashflowType.PRINCIPAL]
+
+        assert len(coupon_cfs) > 0
+        assert len(principal_cfs) == 1
+
+        # Index ratio = 294 / 280 = 1.05
+        index_ratio = Decimal("294.0") / Decimal("280.0")
+
+        # Principal should be adjusted by index ratio
+        # 100 * 1.05 = 105
+        assert abs(principal_cfs[0].amount - Decimal("100") * index_ratio) < Decimal("0.01")
+
+    def test_inflation_linked_deflation_floor(self, sample_linker):
+        """Test that deflation floor protects principal."""
+        engine = CashflowEngine()
+        as_of = date(2024, 1, 15)
+        current_cpi = Decimal("266.0")  # Deflation: below base CPI
+
+        cashflows = engine.generate_cashflows(sample_linker, as_of, current_cpi=current_cpi)
+
+        principal_cfs = [cf for cf in cashflows if cf.type == CashflowType.PRINCIPAL]
+
+        # With deflation floor, principal should not fall below face value
+        assert principal_cfs[0].amount >= sample_linker.face_value
+
+    def test_inflation_linked_no_floor(self):
+        """Test inflation-linked bond without deflation floor."""
+        from bondfoundry.models.instrument import InflationIndex
+        linker_no_floor = Instrument(
+            id=2,
+            isin="LINKER123456",
+            issuer="Test",
+            currency="USD",
+            instrument_type=InstrumentType.INFLATION_LINKED,
+            coupon=Decimal("1.5"),
+            frequency=CouponFrequency.SEMIANNUAL,
+            day_count=DayCountConvention.ACT_ACT,
+            issue_date=date(2022, 1, 15),
+            maturity_date=date(2027, 1, 15),
+            face_value=Decimal("100"),
+            inflation_index=InflationIndex.HICP,
+            base_cpi=Decimal("100.0"),
+            deflation_floor=False,  # No floor
+        )
+
+        engine = CashflowEngine()
+        as_of = date(2024, 1, 15)
+        current_cpi = Decimal("95.0")  # 5% deflation
+
+        cashflows = engine.generate_cashflows(linker_no_floor, as_of, current_cpi=current_cpi)
+
+        principal_cfs = [cf for cf in cashflows if cf.type == CashflowType.PRINCIPAL]
+
+        # Without floor, principal can fall below face value
+        assert principal_cfs[0].amount < linker_no_floor.face_value
+
+    def test_inflation_linked_accrued_interest(self, sample_linker):
+        """Test inflation-linked bond accrued interest is adjusted."""
+        engine = CashflowEngine()
+        settlement_date = date(2024, 4, 15)
+        current_cpi = Decimal("294.0")  # 5% inflation
+
+        accrued = engine.calculate_accrued_interest(
+            sample_linker, settlement_date, current_cpi=current_cpi
+        )
+
+        # Accrued should reflect inflation adjustment
+        assert accrued > Decimal("0")
+
+    def test_inflation_linked_default_assumption(self, sample_linker):
+        """Test inflation-linked bond with default CPI assumption."""
+        engine = CashflowEngine()
+        as_of = date(2024, 1, 15)
+
+        # When current_cpi is None, use default 5% inflation assumption
+        cashflows = engine.generate_cashflows(sample_linker, as_of, current_cpi=None)
+
+        principal_cfs = [cf for cf in cashflows if cf.type == CashflowType.PRINCIPAL]
+
+        # Should apply 5% default inflation
+        expected = Decimal("100") * Decimal("1.05")
+        assert abs(principal_cfs[0].amount - expected) < Decimal("0.01")
+
+    def test_index_ratio_calculation(self):
+        """Test index ratio calculation."""
+        from bondfoundry.models.instrument import InflationIndex
+        engine = CashflowEngine()
+
+        # Create a linker with known base CPI
+        linker = Instrument(
+            id=1,
+            isin="TESTLINKER12",
+            issuer="Test",
+            currency="USD",
+            instrument_type=InstrumentType.INFLATION_LINKED,
+            coupon=Decimal("1.0"),
+            frequency=CouponFrequency.SEMIANNUAL,
+            day_count=DayCountConvention.ACT_ACT,
+            issue_date=date(2022, 1, 15),
+            maturity_date=date(2027, 1, 15),
+            face_value=Decimal("100"),
+            inflation_index=InflationIndex.CPI_U,
+            base_cpi=Decimal("250.0"),
+            deflation_floor=True,
+        )
+
+        # Test various CPI scenarios
+        assert engine._calculate_index_ratio(linker, Decimal("250.0")) == Decimal("1")
+        assert engine._calculate_index_ratio(linker, Decimal("275.0")) == Decimal("1.1")
+        assert engine._calculate_index_ratio(linker, Decimal("225.0")) == Decimal("1")  # Floor applied

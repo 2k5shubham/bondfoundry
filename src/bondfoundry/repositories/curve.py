@@ -1,7 +1,7 @@
 """Curve repository."""
 
 from datetime import date
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING
 
 from sqlalchemy import and_, desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,17 +16,17 @@ if TYPE_CHECKING:
 
 class CurveRepository(BaseRepository[Curve]):
     """Repository for curve operations."""
-    
+
     def __init__(self, session: AsyncSession):
         super().__init__(session, Curve)
-    
+
     async def get_curve_with_points(
         self,
         curve_date: date,
         currency: str,
         curve_type: str = "PAR",
         source: str = "ecb"
-    ) -> Optional[Curve]:
+    ) -> Curve | None:
         """Get curve with all points loaded."""
         result = await self.session.execute(
             select(self.model)
@@ -39,24 +39,24 @@ class CurveRepository(BaseRepository[Curve]):
             ))
         )
         return result.scalar_one_or_none()
-    
+
     async def get_latest_curve(
         self,
         currency: str,
         curve_type: str = "PAR",
         source: str = "ecb",
-        up_to_date: Optional[date] = None
-    ) -> Optional[Curve]:
+        up_to_date: date | None = None
+    ) -> Curve | None:
         """Get the latest available curve for currency."""
         conditions = [
             self.model.currency == currency,
             self.model.type == curve_type,
             self.model.source == source
         ]
-        
+
         if up_to_date:
             conditions.append(self.model.date <= up_to_date)
-        
+
         result = await self.session.execute(
             select(self.model)
             .options(selectinload(self.model.points))
@@ -65,15 +65,15 @@ class CurveRepository(BaseRepository[Curve]):
             .limit(1)
         )
         return result.scalar_one_or_none()
-    
+
     async def get_curves_by_date_range(
         self,
         start_date: date,
         end_date: date,
-        currency: Optional[str] = None,
+        currency: str | None = None,
         curve_type: str = "PAR",
         source: str = "ecb"
-    ) -> List[Curve]:
+    ) -> list[Curve]:
         """Get curves within a date range."""
         conditions = [
             self.model.date >= start_date,
@@ -81,10 +81,10 @@ class CurveRepository(BaseRepository[Curve]):
             self.model.type == curve_type,
             self.model.source == source
         ]
-        
+
         if currency:
             conditions.append(self.model.currency == currency)
-        
+
         result = await self.session.execute(
             select(self.model)
             .options(selectinload(self.model.points))
@@ -92,14 +92,14 @@ class CurveRepository(BaseRepository[Curve]):
             .order_by(self.model.date, self.model.currency)
         )
         return list(result.scalars().all())
-    
+
     async def create_curve_with_points(
         self,
         curve_date: date,
         currency: str,
         curve_type: str,
         source: str,
-        points_data: List[dict]
+        points_data: list[dict]
     ) -> Curve:
         """Create curve with points in a single transaction."""
         # Create curve header
@@ -109,7 +109,7 @@ class CurveRepository(BaseRepository[Curve]):
             type=curve_type,
             source=source
         )
-        
+
         # Create points
         for point_data in points_data:
             point = CurvePoint(
@@ -117,10 +117,10 @@ class CurveRepository(BaseRepository[Curve]):
                 **point_data
             )
             self.session.add(point)
-        
+
         await self.session.flush()
         await self.session.refresh(curve)
-        
+
         # Load points
         result = await self.session.execute(
             select(self.model)
@@ -128,19 +128,19 @@ class CurveRepository(BaseRepository[Curve]):
             .where(self.model.id == curve.id)
         )
         return result.scalar_one()
-    
+
     async def delete_curve_with_points(self, curve_id: int) -> bool:
         """Delete curve and all its points."""
         # Points will be deleted automatically due to cascade
         return await self.delete(curve_id)
-    
+
     async def get_available_dates(
         self,
         currency: str,
         curve_type: str = "PAR",
         source: str = "ecb",
         limit: int = 100
-    ) -> List[date]:
+    ) -> list[date]:
         """Get available curve dates for a currency."""
         result = await self.session.execute(
             select(self.model.date)
@@ -158,7 +158,7 @@ class CurveRepository(BaseRepository[Curve]):
         self,
         currency: str,
         limit: int = 100,
-    ) -> List[Curve]:
+    ) -> list[Curve]:
         """Get curves by currency."""
         result = await self.session.execute(
             select(self.model)
@@ -174,7 +174,7 @@ class CurveRepository(BaseRepository[Curve]):
         start_date: date,
         end_date: date,
         limit: int = 100,
-    ) -> List[Curve]:
+    ) -> list[Curve]:
         """Get curves within date range."""
         result = await self.session.execute(
             select(self.model)
@@ -193,9 +193,8 @@ class CurveRepository(BaseRepository[Curve]):
         curve_date: date,
         currency: str,
         source: "CurveSource",
-    ) -> Optional[Curve]:
+    ) -> Curve | None:
         """Get curve by date, currency, and source."""
-        from ..models.curve import CurveSource as CS
         result = await self.session.execute(
             select(self.model)
             .options(selectinload(self.model.points))
@@ -213,7 +212,7 @@ class CurveRepository(BaseRepository[Curve]):
         currency: str,
         type: "CurveType",
         source: "CurveSource",
-        points: List[dict],
+        points: list[dict],
     ) -> Curve:
         """Create curve with points - alias for create_curve_with_points."""
         return await self.create_curve_with_points(
@@ -227,11 +226,11 @@ class CurveRepository(BaseRepository[Curve]):
 
 class CurvePointRepository(BaseRepository[CurvePoint]):
     """Repository for curve point operations."""
-    
+
     def __init__(self, session: AsyncSession):
         super().__init__(session, CurvePoint)
-    
-    async def get_by_curve_id(self, curve_id: int) -> List[CurvePoint]:
+
+    async def get_by_curve_id(self, curve_id: int) -> list[CurvePoint]:
         """Get all points for a curve."""
         result = await self.session.execute(
             select(self.model)

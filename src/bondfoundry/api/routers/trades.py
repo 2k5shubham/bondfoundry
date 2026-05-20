@@ -1,24 +1,31 @@
 """Trade API router."""
 
-import io
 import csv
-from typing import List
-from fastapi import APIRouter, HTTPException, Query, UploadFile, File, status
-from fastapi.responses import JSONResponse
+import io
+import logging
+from typing import Any
 
-from ..dependencies import TradeRepositoryDep, InstrumentRepositoryDep, PositionRepositoryDep
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
+
+from ...config import get_settings
 from ...schemas import (
-    TradeCreate,
-    TradeResponse,
-    TradeFilter,
-    BulkTradeUpload,
     BulkTradeResponse,
+    BulkTradeUpload,
     CSVTradeRow,
-    PaginationParams,
-    PaginatedResponse,
     ErrorResponse,
-    SuccessResponse,
+    PaginatedResponse,
+    PaginationParams,
+    TradeCreate,
+    TradeFilter,
+    TradeResponse,
 )
+from ..dependencies import (
+    InstrumentRepositoryDep,
+    PositionRepositoryDep,
+    TradeRepositoryDep,
+)
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/trades",
@@ -42,12 +49,12 @@ async def list_trades(
     filters: TradeFilter = Query(),
 ) -> PaginatedResponse[TradeResponse]:
     """List trades with pagination and filtering."""
-    
+
     # Apply filters
     if filters.portfolio_id:
         trades = await repository.get_by_portfolio(
-            filters.portfolio_id, 
-            limit=pagination.limit, 
+            filters.portfolio_id,
+            limit=pagination.limit,
             offset=pagination.offset
         )
     elif filters.isin:
@@ -65,9 +72,9 @@ async def list_trades(
         )
     else:
         trades = await repository.get_all(limit=pagination.limit, offset=pagination.offset)
-    
+
     total = len(trades)  # Simplified - in production would use proper count
-    
+
     return PaginatedResponse(
         items=[TradeResponse.model_validate(trade) for trade in trades],
         total=total,
@@ -87,14 +94,14 @@ async def get_trade(
     repository: TradeRepositoryDep
 ) -> TradeResponse:
     """Get a single trade by ID."""
-    
+
     trade = await repository.get_by_id(trade_id)
     if not trade:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Trade with ID {trade_id} not found"
         )
-    
+
     return TradeResponse.model_validate(trade)
 
 
@@ -112,7 +119,7 @@ async def create_trade(
     position_repository: PositionRepositoryDep,
 ) -> TradeResponse:
     """Create a new trade."""
-    
+
     # Validate instrument exists
     instrument = await instrument_repository.get_by_isin(trade_data.isin)
     if not instrument:
@@ -120,21 +127,24 @@ async def create_trade(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Instrument with ISIN {trade_data.isin} not found"
         )
-    
+
     try:
         # Create trade
         trade = await trade_repository.create(**trade_data.model_dump())
-        
+
         # Trigger position update (simplified - would normally be async job)
         await _update_position_for_trade(trade, position_repository, trade_repository)
-        
+
         return TradeResponse.model_validate(trade)
-        
+
     except Exception as e:
+        settings = get_settings()
+        logger.error(f"Trade creation failed: {e}")
+        error_detail = "Failed to create trade" if settings.is_production else f"Failed to create trade: {str(e)}"
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Failed to create trade: {str(e)}"
-        )
+            detail=error_detail
+        ) from e
 
 
 @router.post(
@@ -151,10 +161,10 @@ async def bulk_upload_trades(
     position_repository: PositionRepositoryDep,
 ) -> BulkTradeResponse:
     """Bulk upload trades."""
-    
+
     created_count = 0
-    errors: List[str] = []
-    
+    errors: list[str] = []
+
     for i, trade_data in enumerate(upload_data.trades):
         try:
             # Validate instrument exists
@@ -162,17 +172,17 @@ async def bulk_upload_trades(
             if not instrument:
                 errors.append(f"Row {i+1}: Instrument {trade_data.isin} not found")
                 continue
-            
+
             # Create trade
             trade = await trade_repository.create(**trade_data.model_dump())
             created_count += 1
-            
+
             # Update position (simplified)
             await _update_position_for_trade(trade, position_repository, trade_repository)
-            
+
         except Exception as e:
             errors.append(f"Row {i+1}: {str(e)}")
-    
+
     return BulkTradeResponse(
         created=created_count,
         errors=errors,
@@ -192,58 +202,96 @@ async def upload_trades_csv(
     instrument_repository: InstrumentRepositoryDep = ...,  # type: ignore[assignment]
     position_repository: PositionRepositoryDep = ...,  # type: ignore[assignment]
 ) -> BulkTradeResponse:
-    """Upload trades from CSV file."""
-    
-    if not file.filename or not file.filename.endswith('.csv'):
+    """Upload trades from CSV file.
+
+    Security validations:
+    - File size limit (configurable, default 10MB)
+    - Row count limit (configurable, default 10000)
+    - UTF-8 encoding required
+    - CSV extension required
+    """
+    settings = get_settings()
+
+    # Validate file extension
+    if not file.filename or not file.filename.lower().endswith('.csv'):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="File must be a CSV file"
         )
-    
+
+    # Validate content type if provided
+    if file.content_type and file.content_type not in ["text/csv", "application/csv", "text/plain"]:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Invalid content type. Expected CSV file."
+        )
+
     try:
-        # Read CSV content
+        # Read with size limit
+        max_size = settings.max_upload_size_mb * 1024 * 1024
         content = await file.read()
+
+        if len(content) > max_size:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"File too large. Maximum size is {settings.max_upload_size_mb}MB"
+            )
+
         csv_content = content.decode('utf-8')
-        
-        # Parse CSV
+
+        # Parse CSV with row limit
         reader = csv.DictReader(io.StringIO(csv_content))
         trades = []
-        
+        max_rows = settings.max_csv_rows
+
         for row_num, row in enumerate(reader, 1):
+            if row_num > max_rows:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"Too many rows. Maximum is {max_rows} rows per upload."
+                )
+
             try:
                 csv_row = CSVTradeRow(**row)
                 trade_data = csv_row.to_trade_create()
                 trades.append(trade_data)
             except Exception as e:
+                # Log full error server-side
+                logger.warning(f"CSV parse error at row {row_num}: {e}")
+                error_detail = f"Error parsing row {row_num}" if settings.is_production else f"Error parsing row {row_num}: {str(e)}"
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail=f"Error parsing row {row_num}: {str(e)}"
-                )
-        
+                    detail=error_detail
+                ) from e
+
         # Use bulk upload logic
         upload_data = BulkTradeUpload(trades=trades)
         return await bulk_upload_trades(
-            upload_data, 
-            trade_repository, 
-            instrument_repository, 
+            upload_data,
+            trade_repository,
+            instrument_repository,
             position_repository
         )
-        
-    except UnicodeDecodeError:
+
+    except UnicodeDecodeError as e:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="File must be UTF-8 encoded"
-        )
+        ) from e
+    except HTTPException:
+        raise
     except Exception as e:
+        logger.error(f"CSV processing error: {e}")
+        error_detail = "Failed to process CSV file" if settings.is_production else f"Failed to process CSV file: {str(e)}"
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Failed to process CSV file: {str(e)}"
-        )
+            detail=error_detail
+        ) from e
 
 
 @router.get(
     "/portfolio/{portfolio_id}",
-    response_model=List[TradeResponse],
+    response_model=list[TradeResponse],
     summary="Get trades by portfolio",
     description="Get all trades for a specific portfolio"
 )
@@ -251,41 +299,45 @@ async def get_portfolio_trades(
     portfolio_id: str,
     repository: TradeRepositoryDep,
     limit: int = Query(default=1000, ge=1, le=10000)
-) -> List[TradeResponse]:
+) -> list[TradeResponse]:
     """Get trades for a portfolio."""
-    
+
     trades = await repository.get_by_portfolio(portfolio_id, limit=limit)
     return [TradeResponse.model_validate(trade) for trade in trades]
 
 
-async def _update_position_for_trade(trade, position_repository, trade_repository):
+async def _update_position_for_trade(
+    trade: Any,
+    position_repository: Any,
+    trade_repository: Any,
+) -> None:
     """Update position after trade creation (simplified version)."""
-    
+
     # Get all trades for this portfolio/ISIN up to trade date
     trades = await trade_repository.get_for_position_calculation(
         trade.portfolio_id,
         trade.isin,
         trade.trade_date
     )
-    
+
     # Calculate net position
     net_quantity = sum(t.signed_quantity for t in trades)
-    
+
     # Calculate weighted average cost (simplified)
     if net_quantity != 0:
         total_cost = sum(
-            abs(t.signed_quantity) * t.price 
-            for t in trades 
+            abs(t.signed_quantity) * t.price
+            for t in trades
             if t.side.value == "BUY"
         )
         buy_quantity = sum(
-            t.quantity for t in trades 
+            t.quantity for t in trades
             if t.side.value == "BUY"
         )
         cost_basis = total_cost / buy_quantity if buy_quantity > 0 else None
     else:
         cost_basis = None
-    
+
     # Upsert position
     await position_repository.upsert_position(
         portfolio_id=trade.portfolio_id,

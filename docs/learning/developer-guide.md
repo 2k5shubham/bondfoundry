@@ -748,6 +748,100 @@ breakpoint()
 
 ---
 
+## Security
+
+### Authentication
+
+BondFoundry uses API key authentication in production:
+
+```python
+# Testing with authentication
+from fastapi.testclient import TestClient
+
+client = TestClient(app)
+response = client.get(
+    "/api/v1/instruments/",
+    headers={"X-API-Key": "test-api-key"}
+)
+```
+
+### Security Headers
+
+The `SecurityHeadersMiddleware` automatically adds security headers:
+
+```python
+# middleware.py
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Content-Security-Policy"] = "default-src 'self'"
+        return response
+```
+
+### Input Validation
+
+Always validate user input:
+
+```python
+# Good: Validate file uploads
+@router.post("/upload-csv")
+async def upload_csv(file: UploadFile):
+    # Check file size
+    content = await file.read()
+    if len(content) > settings.max_upload_size_mb * 1024 * 1024:
+        raise HTTPException(413, "File too large")
+
+    # Validate content type
+    if not file.content_type == "text/csv":
+        raise HTTPException(400, "Invalid file type")
+
+    # Parse with row limit
+    reader = csv.DictReader(io.StringIO(content.decode()))
+    rows = list(itertools.islice(reader, settings.max_csv_rows + 1))
+    if len(rows) > settings.max_csv_rows:
+        raise HTTPException(400, f"Too many rows (max: {settings.max_csv_rows})")
+```
+
+### Production Configuration
+
+Always validate production settings:
+
+```python
+# config.py
+@model_validator(mode="after")
+def validate_production_settings(self) -> "Settings":
+    if self.is_production:
+        if self.secret_key == "dev-secret-key-change-in-production":
+            raise ValueError("SECRET_KEY must be changed in production")
+        if self.cors_origins == "*":
+            raise ValueError("CORS_ORIGINS cannot be '*' in production")
+        if not self.auth_enabled:
+            raise ValueError("AUTH_ENABLED must be true in production")
+    return self
+```
+
+### Error Handling
+
+Return generic errors in production:
+
+```python
+# Good: Generic error in production
+@router.post("/trades/")
+async def create_trade(trade: TradeCreate):
+    try:
+        return await service.create_trade(trade)
+    except Exception as e:
+        if settings.is_production:
+            raise HTTPException(500, "An error occurred")
+        else:
+            raise HTTPException(500, str(e))
+```
+
+---
+
 ## Contributing
 
 ### Pull Request Process

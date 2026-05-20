@@ -54,10 +54,23 @@ class TestSettings:
 
     def test_is_production_true(self):
         """Test is_production returns True for production."""
-        settings = Settings(environment="production")
+        # Production settings require proper configuration
+        settings = Settings(
+            environment="production",
+            secret_key="a-proper-secret-key-for-production-testing",
+            cors_origins="https://app.example.com",
+            auth_enabled=True,
+            api_keys="test-api-key-1,test-api-key-2",
+        )
         assert settings.is_production is True
 
-        settings_prod = Settings(environment="prod")
+        settings_prod = Settings(
+            environment="prod",
+            secret_key="another-proper-secret-key-for-testing",
+            cors_origins="https://app.example.com",
+            auth_enabled=True,
+            api_keys="test-api-key",
+        )
         assert settings_prod.is_production is True
 
     def test_database_settings(self):

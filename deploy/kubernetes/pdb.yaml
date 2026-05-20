@@ -1,0 +1,29 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: bondfoundry-api-pdb
+  namespace: bondfoundry
+  labels:
+    app: bondfoundry
+    component: api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: bondfoundry
+      component: api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: bondfoundry-worker-pdb
+  namespace: bondfoundry
+  labels:
+    app: bondfoundry
+    component: worker
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: bondfoundry
+      component: worker

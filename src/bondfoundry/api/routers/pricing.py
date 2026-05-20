@@ -2,16 +2,16 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Optional
 
 from fastapi import APIRouter, HTTPException, status
 
-from ..dependencies import CurveRepositoryDep, InstrumentRepositoryDep
 from ...domain.entities import CurvePoint, ScenarioShift, YieldCurve
 from ...engines import BondPricingEngine, BondRiskEngine, CashflowEngine
+from ...schemas import ErrorResponse
 from ...schemas.pricing import (
     BatchPricingRequest,
     BatchPricingResponse,
+    KeyRateDurationResponse,
     PricingRequest,
     PricingResponse,
     RiskRequest,
@@ -21,7 +21,7 @@ from ...schemas.pricing import (
     ShiftLadderRequest,
     ShiftLadderResponse,
 )
-from ...schemas import ErrorResponse
+from ..dependencies import CurveRepositoryDep, InstrumentRepositoryDep
 
 router = APIRouter(
     prefix="/pricing",
@@ -41,7 +41,7 @@ risk_engine = BondRiskEngine(pricing_engine, cashflow_engine)
 async def _get_curve_for_pricing(
     curve_repository: CurveRepositoryDep,
     instrument_currency: str,
-    curve_id: Optional[int] = None,
+    curve_id: int | None = None,
 ) -> YieldCurve:
     """Get yield curve for pricing.
 
@@ -85,7 +85,7 @@ async def _get_curve_for_pricing(
         date=db_curve.date,
         currency=db_curve.currency,
         points=domain_points,
-        type=db_curve.type.value,  # type: ignore[arg-type]
+        type=db_curve.type.value,
     )
 
 
@@ -141,7 +141,7 @@ async def price_bond(
     "/risk",
     response_model=RiskResponse,
     summary="Calculate risk metrics",
-    description="Calculate DV01, duration, and convexity for a bond",
+    description="Calculate DV01, duration, convexity, and optionally key rate durations",
 )
 async def calculate_risk(
     request: RiskRequest,
@@ -164,8 +164,24 @@ async def calculate_risk(
 
     # Calculate risk measures
     measures = risk_engine.calculate_risk_measures(
-        instrument, curve, request.as_of, request.position_size
+        instrument,
+        curve,
+        request.as_of,
+        request.position_size,
+        include_key_rate_durations=request.include_key_rate_durations,
     )
+
+    # Convert key rate durations if present
+    krd_responses = None
+    if measures.key_rate_durations:
+        krd_responses = [
+            KeyRateDurationResponse(
+                tenor=krd.tenor,
+                duration=krd.duration,
+                dv01=krd.dv01,
+            )
+            for krd in measures.key_rate_durations
+        ]
 
     return RiskResponse(
         isin=request.isin,
@@ -173,7 +189,9 @@ async def calculate_risk(
         dv01=measures.dv01,
         duration=measures.duration,
         convexity=measures.convexity,
+        spread_dv01=measures.spread_dv01,
         position_size=request.position_size,
+        key_rate_durations=krd_responses,
     )
 
 

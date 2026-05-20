@@ -1,17 +1,18 @@
 """Position API router."""
 
-from typing import List
+from datetime import date
+
 from fastapi import APIRouter, HTTPException, Query, status
 
-from ..dependencies import PositionRepositoryDep
 from ...schemas import (
-    PositionResponse,
-    PositionFilter,
-    PositionSummary,
-    PaginationParams,
-    PaginatedResponse,
     ErrorResponse,
+    PaginatedResponse,
+    PaginationParams,
+    PositionFilter,
+    PositionResponse,
+    PositionSummary,
 )
+from ..dependencies import PositionRepositoryDep
 
 router = APIRouter(
     prefix="/positions",
@@ -35,11 +36,14 @@ async def list_positions(
     pagination: PaginationParams = Query(),
 ) -> PaginatedResponse[PositionResponse]:
     """List positions with filtering."""
-    
+
     if filters.active_only:
+        as_of_date = filters.as_of or await _get_latest_date(repository, filters.portfolio_id)
+        if as_of_date is None:
+            as_of_date = date.today()
         positions = await repository.get_active_positions(
             filters.portfolio_id,
-            filters.as_of or await _get_latest_date(repository, filters.portfolio_id),
+            as_of_date,
             min_quantity=float(filters.min_quantity or 0.01)
         )
     elif filters.as_of:
@@ -53,15 +57,15 @@ async def list_positions(
             filters.portfolio_id,
             up_to_date=filters.as_of
         )
-    
+
     # Apply ISIN filter if specified
     if filters.isin:
         positions = [p for p in positions if p.isin == filters.isin]
-    
+
     # Apply minimum quantity filter
     if filters.min_quantity:
         positions = [p for p in positions if abs(p.quantity) >= filters.min_quantity]
-    
+
     return PaginatedResponse(
         items=[PositionResponse.model_validate(position) for position in positions],
         total=len(positions),
@@ -82,24 +86,24 @@ async def get_position_summary(
     as_of: str = Query(default=None, description="Position date (YYYY-MM-DD)")
 ) -> PositionSummary:
     """Get position summary for a portfolio."""
-    
+
     from datetime import date as date_class
-    
+
     as_of_date = date_class.fromisoformat(as_of) if as_of else await _get_latest_date(repository, portfolio_id)
-    
+
     if not as_of_date:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No positions found for portfolio {portfolio_id}"
         )
-    
+
     positions = await repository.get_by_portfolio_and_date(portfolio_id, as_of_date)
-    
+
     total_positions = len(positions)
     active_positions = len([p for p in positions if abs(p.quantity) > 0.01])
     long_positions = len([p for p in positions if p.quantity > 0.01])
     short_positions = len([p for p in positions if p.quantity < -0.01])
-    
+
     return PositionSummary(
         portfolio_id=portfolio_id,
         as_of=as_of_date,
@@ -123,31 +127,31 @@ async def get_position(
     as_of: str = Query(default=None, description="Position date (YYYY-MM-DD)")
 ) -> PositionResponse:
     """Get a specific position."""
-    
+
     from datetime import date as date_class
-    
+
     as_of_date = date_class.fromisoformat(as_of) if as_of else await _get_latest_date(repository, portfolio_id)
-    
+
     if not as_of_date:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No positions found for portfolio {portfolio_id}"
         )
-    
+
     position = await repository.get_by_portfolio_isin_date(portfolio_id, isin, as_of_date)
-    
+
     if not position:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Position not found for portfolio {portfolio_id}, instrument {isin} on {as_of_date}"
         )
-    
+
     return PositionResponse.model_validate(position)
 
 
 @router.get(
     "/{portfolio_id}/{isin}/history",
-    response_model=List[PositionResponse],
+    response_model=list[PositionResponse],
     summary="Get position history",
     description="Get historical positions for a specific instrument in a portfolio"
 )
@@ -157,11 +161,11 @@ async def get_position_history(
     repository: PositionRepositoryDep,
     start_date: str = Query(description="Start date (YYYY-MM-DD)"),
     end_date: str = Query(description="End date (YYYY-MM-DD)")
-) -> List[PositionResponse]:
+) -> list[PositionResponse]:
     """Get position history for an instrument."""
-    
+
     from datetime import date as date_class
-    
+
     try:
         start = date_class.fromisoformat(start_date)
         end = date_class.fromisoformat(end_date)
@@ -169,20 +173,20 @@ async def get_position_history(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Invalid date format: {str(e)}"
-        )
-    
+        ) from e
+
     if start > end:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Start date must be before or equal to end date"
         )
-    
+
     positions = await repository.get_position_history(portfolio_id, isin, start, end)
-    
+
     return [PositionResponse.model_validate(position) for position in positions]
 
 
-async def _get_latest_date(repository: PositionRepositoryDep, portfolio_id: str):
+async def _get_latest_date(repository: PositionRepositoryDep, portfolio_id: str) -> date | None:
     """Get the latest position date for a portfolio."""
     # Simplified - in production would use a proper query
     positions = await repository.get_latest_positions(portfolio_id)

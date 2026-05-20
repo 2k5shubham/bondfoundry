@@ -30,14 +30,6 @@ from .position import (
     PositionResponse,
     PositionSummary,
 )
-from .trade import (
-    BulkTradeResponse,
-    BulkTradeUpload,
-    CSVTradeRow,
-    TradeCreate,
-    TradeFilter,
-    TradeResponse,
-)
 from .pricing import (
     BatchPricingRequest,
     BatchPricingResponse,
@@ -59,9 +51,21 @@ from .report import (
     RunEODTaskRequest,
     ScenarioAnalysisRequest,
     ScenarioAnalysisResponse,
-    ShiftLadderRequest as PortfolioShiftLadderRequest,
-    ShiftLadderResponse as PortfolioShiftLadderResponse,
     TaskResponse,
+)
+from .report import (
+    ShiftLadderRequest as PortfolioShiftLadderRequest,
+)
+from .report import (
+    ShiftLadderResponse as PortfolioShiftLadderResponse,
+)
+from .trade import (
+    BulkTradeResponse,
+    BulkTradeUpload,
+    CSVTradeRow,
+    TradeCreate,
+    TradeFilter,
+    TradeResponse,
 )
 
 __all__ = [
