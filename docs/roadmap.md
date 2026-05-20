@@ -2,6 +2,19 @@
 
 This roadmap outlines the path from initial scaffolding to a fully functional BondFoundry deployment. Each milestone lists goals, major deliverables, and dependencies so contributors can coordinate workstreams. Every milestone must land with updated documentation (README, docs/ guides, changelog snippets) and unit/integration tests that cover the newly introduced functionality; regressions or undocumented behavior are considered incomplete work.
 
+## Status Summary
+
+| Milestone | Status | Progress |
+|-----------|--------|----------|
+| M0 - Repository Foundation | Complete | 100% |
+| M1 - Domain & Persistence Layer | Complete | 100% |
+| M2 - Trade & Instrument APIs | Complete | 100% |
+| M3 - Market Data & Curve Engine | Complete | 100% |
+| M4 - Pricing & Risk Engine | Complete | 100% |
+| M5 - End-of-Day & Scenario Workflows | Complete | 100% |
+| M6 - User Experience Layer | Complete | 100% |
+| M7 - Production Hardening | Complete | 100% |
+
 ## Milestone 0 – Repository Foundation
 **Goals**
 - Establish tooling, CI, and baseline config.

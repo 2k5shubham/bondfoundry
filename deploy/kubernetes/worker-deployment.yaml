@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bondfoundry-worker
+  namespace: bondfoundry
+  labels:
+    app.kubernetes.io/name: bondfoundry
+    app.kubernetes.io/component: worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: bondfoundry
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: bondfoundry
+        app.kubernetes.io/component: worker
+    spec:
+      serviceAccountName: bondfoundry
+      containers:
+        - name: worker
+          image: bondfoundry/api:latest
+          imagePullPolicy: Always
+          command: ["python", "-m", "dramatiq", "bondfoundry.workers"]
+          envFrom:
+            - configMapRef:
+                name: bondfoundry-config
+            - secretRef:
+                name: bondfoundry-secrets
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: bondfoundry
+                    app.kubernetes.io/component: worker
+                topologyKey: kubernetes.io/hostname

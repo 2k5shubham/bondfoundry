@@ -10,6 +10,7 @@ dependencies = [
     "sqlalchemy>=2.0.23",
     "alembic>=1.13.0",
     "psycopg2-binary>=2.9.9",
+    "asyncpg>=0.29.0",
     "redis>=5.0.1",
     "dramatiq[redis]>=1.15.0",
     "pydantic>=2.5.0",
@@ -83,6 +84,8 @@ testpaths = ["tests"]
 python_files = ["test_*.py", "*_test.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 addopts = [
     "--strict-markers",
     "--strict-config",

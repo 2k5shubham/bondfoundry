@@ -17,6 +17,7 @@ from ..repositories import (
 
 # Database session dependency
 AsyncSessionDep = Annotated[AsyncSession, Depends(get_db_session)]
+SessionDep = AsyncSessionDep  # Alias for convenience
 
 
 # Repository dependencies

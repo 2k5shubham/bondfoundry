@@ -1,7 +1,12 @@
 """Database configuration and session management."""
 
-from typing import AsyncGenerator
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
+from typing import AsyncGenerator, Optional
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.pool import NullPool
 
 from .config import get_settings
@@ -9,28 +14,28 @@ from .config import get_settings
 
 class Database:
     """Database connection manager."""
-    
+
     def __init__(self) -> None:
         self.settings = get_settings()
-        self._engine = None
-        self._session_factory = None
-    
-    def get_engine(self):
+        self._engine: Optional[AsyncEngine] = None
+        self._session_factory: Optional[async_sessionmaker[AsyncSession]] = None
+
+    def get_engine(self) -> AsyncEngine:
         """Get or create database engine."""
         if self._engine is None:
             # Convert postgresql:// to postgresql+asyncpg://
             database_url = self.settings.database_url
             if database_url.startswith("postgresql://"):
                 database_url = database_url.replace("postgresql://", "postgresql+asyncpg://")
-            
+
             self._engine = create_async_engine(
                 database_url,
                 echo=self.settings.environment == "development",
                 poolclass=NullPool if self.settings.environment == "test" else None,
             )
         return self._engine
-    
-    def get_session_factory(self):
+
+    def get_session_factory(self) -> async_sessionmaker[AsyncSession]:
         """Get or create session factory."""
         if self._session_factory is None:
             self._session_factory = async_sessionmaker(

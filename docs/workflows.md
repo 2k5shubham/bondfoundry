@@ -4,9 +4,40 @@ This guide explains the primary operational workflows implemented in BondFoundry
 
 ## 1. Trade Ingestion
 **Triggers:**
-- REST `POST /trades`
-- CSV upload `POST /trades/upload-csv`
+- REST `POST /api/v1/trades/`
+- CSV upload `POST /api/v1/trades/upload-csv`
 - Queue consumer receiving trade events
+
+**API Example:**
+```bash
+# Create a trade
+curl -X POST http://localhost:8000/api/v1/trades/ \
+  -H "Content-Type: application/json" \
+  -d '{
+    "portfolio_id": "PORTFOLIO_001",
+    "isin": "US912828XG55",
+    "trade_date": "2024-01-15",
+    "settle_date": "2024-01-17",
+    "side": "buy",
+    "quantity": 1000000,
+    "price": 99.50
+  }'
+```
+
+**Response:**
+```json
+{
+  "id": 1,
+  "portfolio_id": "PORTFOLIO_001",
+  "isin": "US912828XG55",
+  "trade_date": "2024-01-15",
+  "settle_date": "2024-01-17",
+  "side": "buy",
+  "quantity": 1000000,
+  "price": 99.50,
+  "created_at": "2024-01-15T10:30:00Z"
+}
+```
 
 **Steps:**
 1. Validate payload with Pydantic schemas (side, quantity, ISIN, portfolio, dates).
@@ -32,29 +63,101 @@ This guide explains the primary operational workflows implemented in BondFoundry
 - Metrics used downstream by pricing/risk jobs.
 
 ## 3. End-of-Day (EOD) Risk
-**Trigger:** API call `POST /jobs/eod` or scheduled cron.
+**Trigger:** API call `POST /api/v1/reports/eod` or scheduled cron.
+
+**API Example:**
+```bash
+# Run EOD valuation
+curl -X POST http://localhost:8000/api/v1/reports/eod \
+  -H "Content-Type: application/json" \
+  -d '{
+    "portfolio_id": "PORTFOLIO_001",
+    "as_of": "2024-01-15",
+    "force_recalculate": false
+  }'
+```
+
+**Response:**
+```json
+{
+  "report_id": 123,
+  "portfolio_id": "PORTFOLIO_001",
+  "as_of": "2024-01-15",
+  "status": "completed",
+  "total_market_value": "100000000.00",
+  "total_dv01": "8500.0000",
+  "position_count": 50,
+  "successful": 50,
+  "failed": 0,
+  "errors": []
+}
+```
 
 **Steps:**
-1. API enqueues `run_eod(portfolio_id, as_of)`.
-2. Worker pulls job, loads positions and latest market data (curves, instrument details).
+1. API receives request or worker pulls queued job.
+2. Load positions for portfolio as of the specified date.
 3. For each position:
    - Build cashflows from instrument definition.
    - Interpolate yield curve and price the bond (clean, dirty, accrued interest).
    - Compute DV01/duration.
 4. Aggregate totals (market value, DV01) and persist report plus per-instrument entries.
-5. Update job status to `completed` or `failed` with diagnostics.
+5. Return report with status and summary metrics.
 
 **Outputs:**
 - `reports` row of type `eod`.
 - `report_items` rows per instrument.
-- Job log containing runtime and potential warnings (e.g., missing curve data).
+- Summary with total market value and risk metrics.
 
 ## 4. Scenario Analysis
-**Trigger:** `POST /scenarios/parallel-shift` or similar API requests.
+**Trigger:** `POST /api/v1/reports/scenario` or `POST /api/v1/pricing/scenario`.
+
+**API Example (Portfolio Scenario):**
+```bash
+# Run +100bp parallel shift scenario
+curl -X POST http://localhost:8000/api/v1/reports/scenario \
+  -H "Content-Type: application/json" \
+  -d '{
+    "portfolio_id": "PORTFOLIO_001",
+    "as_of": "2024-01-15",
+    "shift_type": "parallel",
+    "magnitude_bp": 100
+  }'
+```
+
+**Response:**
+```json
+{
+  "report_id": 124,
+  "portfolio_id": "PORTFOLIO_001",
+  "as_of": "2024-01-15",
+  "scenario_name": "parallel +100bp",
+  "shift_type": "parallel",
+  "magnitude_bp": 100,
+  "base_value": "100000000.00",
+  "scenario_value": "91500000.00",
+  "total_pnl": "-8500000.00",
+  "pnl_percent": "-8.50",
+  "position_count": 50
+}
+```
+
+**API Example (Single Bond Scenario):**
+```bash
+# Run scenario on single bond
+curl -X POST http://localhost:8000/api/v1/pricing/scenario \
+  -H "Content-Type: application/json" \
+  -d '{
+    "isin": "US912828XG55",
+    "as_of": "2024-01-15",
+    "shift_type": "parallel",
+    "magnitude_bp": 100,
+    "position_size": 1000000
+  }'
+```
 
 **Steps:**
 1. Validate scenario spec (shift magnitude/direction, curve bucket, optional custom shocks).
-2. Duplicate base curve and apply transformation (parallel shift, steepener, etc.).
+2. Duplicate base curve and apply transformation (parallel shift, twist, butterfly).
 3. Reprice affected positions with shifted curve.
 4. Compute P&L deltas relative to base case; persist in `reports` table as `scenario` type.
 
@@ -63,10 +166,34 @@ This guide explains the primary operational workflows implemented in BondFoundry
 - Traceable job metadata for reproducibility.
 
 ## 5. Market Data Ingestion
-**Trigger:** Scheduler (APScheduler or cron) or manual API call `POST /curves/ingest`.
+**Trigger:** Scheduler (APScheduler or cron) or manual API call `POST /api/v1/curves/ingest`.
+
+**API Example:**
+```bash
+# Ingest curve for EUR using mock provider
+curl -X POST http://localhost:8000/api/v1/curves/ingest \
+  -H "Content-Type: application/json" \
+  -d '{
+    "currency": "EUR",
+    "source": "mock",
+    "force_update": false
+  }'
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "curve_id": 45,
+  "currency": "EUR",
+  "curve_date": "2024-01-15",
+  "points_count": 12,
+  "message": "Curve ingested successfully"
+}
+```
 
 **Steps:**
-1. Resolve provider implementation based on request (e.g., `ecb`, `ust`, `static_csv`).
+1. Resolve provider implementation based on request (e.g., `ecb`, `mock`, `static_csv`).
 2. Fetch raw data (HTTP, file, cached payload).
 3. Parse into normalized curve points.
 4. Store `Curve` header + `CurvePoint` rows for specified date/currency.
@@ -77,7 +204,47 @@ This guide explains the primary operational workflows implemented in BondFoundry
 - Provider diagnostics captured for data-quality monitoring.
 
 ## 6. Reporting Consumption
-**Trigger:** REST `GET /reports/eod` or UI dashboard polling.
+**Trigger:** REST `GET /api/v1/reports/` or UI dashboard polling.
+
+**API Example:**
+```bash
+# Get specific report with all items
+curl http://localhost:8000/api/v1/reports/123
+
+# Get latest EOD for a portfolio
+curl "http://localhost:8000/api/v1/reports/portfolio/PORTFOLIO_001/latest?report_type=eod"
+
+# List reports with filters
+curl "http://localhost:8000/api/v1/reports/?portfolio_id=PORTFOLIO_001&as_of=2024-01-15"
+```
+
+**Response (Report with Items):**
+```json
+{
+  "id": 123,
+  "portfolio_id": "PORTFOLIO_001",
+  "as_of": "2024-01-15",
+  "type": "eod",
+  "status": "completed",
+  "payload": {
+    "total_market_value": "100000000.00",
+    "total_dv01": "8500.0000"
+  },
+  "created_at": "2024-01-15T18:30:00Z",
+  "items": [
+    {
+      "id": 1,
+      "isin": "US912828XG55",
+      "quantity": 1000000,
+      "clean_price": "99.5000",
+      "dirty_price": "100.2500",
+      "market_value": "1002500.00",
+      "dv01": "85.0000",
+      "duration": "4.5000"
+    }
+  ]
+}
+```
 
 **Steps:**
 1. Query `reports`/`report_items` for requested portfolio/date.

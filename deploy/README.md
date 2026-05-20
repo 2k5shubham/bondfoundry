@@ -1,0 +1,176 @@
+# BondFoundry Deployment
+
+Deployment configurations for BondFoundry.
+
+## Kubernetes
+
+### Prerequisites
+
+- Kubernetes cluster (1.25+)
+- kubectl configured
+- Nginx Ingress Controller (optional)
+- Cert-Manager (optional, for TLS)
+- Prometheus Operator (optional, for monitoring)
+
+### Quick Start
+
+1. **Create secrets** (update values first):
+   ```bash
+   # Edit secret.yaml with your actual credentials
+   vim deploy/kubernetes/secret.yaml
+   ```
+
+2. **Apply manifests**:
+   ```bash
+   kubectl apply -k deploy/kubernetes/
+   ```
+
+3. **Verify deployment**:
+   ```bash
+   kubectl -n bondfoundry get pods
+   kubectl -n bondfoundry get svc
+   ```
+
+### Configuration
+
+#### ConfigMap (`configmap.yaml`)
+
+Environment-specific configuration:
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `ENVIRONMENT` | Environment name | `production` |
+| `LOG_LEVEL` | Logging level | `INFO` |
+| `LOG_JSON` | JSON log format | `true` |
+| `AUTH_ENABLED` | Enable API key auth | `true` |
+| `RATE_LIMIT_ENABLED` | Enable rate limiting | `true` |
+| `RATE_LIMIT_RPM` | Requests per minute | `100` |
+| `METRICS_ENABLED` | Enable Prometheus metrics | `true` |
+
+#### Secrets (`secret.yaml`)
+
+Sensitive configuration (base64 encoded in production):
+
+| Variable | Description |
+|----------|-------------|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `REDIS_URL` | Redis connection string |
+| `SECRET_KEY` | Application signing key |
+| `API_KEYS` | Comma-separated API keys |
+
+### Scaling
+
+#### Horizontal Pod Autoscaler
+
+The HPA is configured to scale based on CPU and memory:
+
+- **API**: 2-10 replicas, scales at 70% CPU
+- **Worker**: 2-8 replicas, scales at 80% CPU
+
+```bash
+# Check HPA status
+kubectl -n bondfoundry get hpa
+```
+
+### Monitoring
+
+#### Prometheus
+
+ServiceMonitor and PrometheusRules are included:
+
+```bash
+# Check if ServiceMonitor is detected
+kubectl -n bondfoundry get servicemonitor
+
+# View alerts
+kubectl -n bondfoundry get prometheusrules
+```
+
+#### Available Metrics
+
+| Metric | Type | Description |
+|--------|------|-------------|
+| `http_requests_total` | Counter | Total HTTP requests |
+| `http_request_duration_seconds` | Histogram | Request latency |
+| `http_requests_in_progress` | Gauge | Current in-flight requests |
+| `pricing_calculations_total` | Counter | Pricing operations |
+| `eod_valuations_total` | Counter | EOD valuations run |
+| `curve_ingestions_total` | Counter | Curve ingestion operations |
+
+### Ingress
+
+Update `ingress.yaml` with your domain:
+
+```yaml
+spec:
+  tls:
+    - hosts:
+        - api.your-domain.com
+      secretName: bondfoundry-tls
+  rules:
+    - host: api.your-domain.com
+```
+
+### Customization with Kustomize
+
+Create overlays for different environments:
+
+```
+deploy/kubernetes/
+├── base/
+│   └── kustomization.yaml
+├── overlays/
+│   ├── staging/
+│   │   └── kustomization.yaml
+│   └── production/
+│       └── kustomization.yaml
+```
+
+Example staging overlay:
+
+```yaml
+# overlays/staging/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+namespace: bondfoundry-staging
+
+patches:
+  - patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 1
+    target:
+      kind: Deployment
+```
+
+### Troubleshooting
+
+#### Check logs
+```bash
+kubectl -n bondfoundry logs -l app.kubernetes.io/component=api -f
+```
+
+#### Check events
+```bash
+kubectl -n bondfoundry get events --sort-by='.lastTimestamp'
+```
+
+#### Test health endpoint
+```bash
+kubectl -n bondfoundry port-forward svc/bondfoundry-api 8000:80
+curl http://localhost:8000/health
+```
+
+## Docker Compose
+
+For local development, use `docker-compose.yml` in the repository root:
+
+```bash
+docker compose up -d
+```
+
+See main README for development setup instructions.

@@ -46,16 +46,41 @@ bondfoundry/
   docker-compose.yml
 ```
 
+## API Endpoints
+
+All endpoints are prefixed with `/api/v1`. Interactive documentation at `http://localhost:8000/docs`.
+
+| Resource | Endpoints | Description |
+|----------|-----------|-------------|
+| Instruments | `GET/POST /instruments/` | Manage bond reference data |
+| Trades | `GET/POST /trades/` | Trade ingestion and history |
+| Positions | `GET /positions/` | Portfolio position queries |
+| Curves | `GET/POST /curves/` | Yield curve management |
+| Pricing | `POST /pricing/price`, `/risk`, `/scenario` | Bond pricing and risk |
+| Reports | `GET/POST /reports/` | EOD valuations and scenarios |
+
 ## Services Overview
-- **Core API** (`services/core_api`): FastAPI app exposing trade ingestion, instrument lookup, curve management, pricing, and report endpoints.
-- **Risk Worker** (`services/risk_worker`): Dramatiq/RQ worker running EOD jobs, risk scenarios, and batched calculations.
-- **Market Data Updater** (`services/market_data`): Scheduled jobs that fetch and normalize external yield curves, populate the database, and seed caches.
-- **Dashboard/UI** (`ui/dashboard`): Optional web client visualizing portfolios, DV01, and reports via the API.
+- **Core API**: FastAPI app exposing trade ingestion, instrument lookup, curve management, pricing, and report endpoints.
+- **Risk Worker**: Dramatiq worker running EOD jobs, risk scenarios, and batched calculations.
+- **Market Data Updater**: Scheduled jobs that fetch and normalize external yield curves, populate the database, and seed caches.
+- **Dashboard/UI** (planned): Optional web client visualizing portfolios, DV01, and reports via the API.
 
 ## Data Integrations
 - **Yield Curves:** Providers for ECB, US Treasury, or CSV-based static curves behind a common `CurveProvider` protocol; daily sync jobs populate the curve tables.
 - **Instrument Store:** YAML/JSON definitions in-repo plus loaders for CSV exports; API endpoints for single lookup and bulk upload.
 - **Trades:** REST ingestion, CSV upload endpoint, and abstractions for queue-based ingestion (Kafka/RabbitMQ friendly).
+
+## Learning Resources
+
+New to fixed income or BondFoundry? Start with the learning documentation in `docs/learning/`:
+
+| Document | Description |
+|----------|-------------|
+| [Architecture Overview](docs/learning/architecture-overview.md) | System layers, data flow, and design decisions |
+| [Domain Concepts](docs/learning/domain-concepts.md) | Bonds, yield curves, pricing, DV01, duration explained |
+| [API Tutorial](docs/learning/api-tutorial.md) | Hands-on examples with curl commands |
+| [Developer Guide](docs/learning/developer-guide.md) | Setup, contributing, testing patterns |
+| [Glossary](docs/learning/glossary.md) | A-Z reference of fixed income terms |
 
 ## Local Development
 1. Install prerequisites: Docker, Docker Compose, Python 3.11+, uv.
@@ -70,13 +95,17 @@ bondfoundry/
 - Coverage targets ensure pricing/risk logic and data integrations remain reliable.
 
 ## Roadmap
-- Milestone 0: repo/bootstrap (tooling, CI, Docker compose, env config).
-- Milestone 1: domain models + persistence.
-- Milestone 2: instrument/trade APIs and ingestion flows.
-- Milestone 3: market data adapters and curve engine.
-- Milestone 4: pricing + risk calculations.
-- Milestone 5: EOD and scenario workflows.
-- Milestone 6+: UX layer, production hardening, stretch analytics.
+
+| Milestone | Description | Status |
+|-----------|-------------|--------|
+| M0 | Repository Foundation | ✅ Complete |
+| M1 | Domain & Persistence Layer | ✅ Complete |
+| M2 | Trade & Instrument APIs | ✅ Complete |
+| M3 | Market Data & Curve Engine | ✅ Complete |
+| M4 | Pricing & Risk Engine | ✅ Complete |
+| M5 | EOD & Scenario Workflows | ✅ Complete |
+| M6 | User Experience Layer | ✅ Complete |
+| M7 | Production Hardening | ✅ Complete |
 
 Full milestone breakdown lives in `docs/roadmap.md`.
 

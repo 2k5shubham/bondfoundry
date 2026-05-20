@@ -46,9 +46,28 @@ class TradeCreate(TradeBase):
 
 class TradeResponse(TradeBase):
     """Schema for trade response."""
-    
-    model_config = ConfigDict(from_attributes=True)
-    
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "example": {
+                "id": 1,
+                "portfolio_id": "FUND001",
+                "isin": "US912828XG55",
+                "trade_date": "2024-01-15",
+                "settle_date": "2024-01-17",
+                "side": "BUY",
+                "quantity": 1000000,
+                "price": 98.5,
+                "currency": "USD",
+                "counterparty": "DEALER001",
+                "source": "API",
+                "created_at": "2024-01-15",
+                "signed_quantity": 1000000
+            }
+        }
+    )
+
     id: int = Field(description="Internal trade ID")
     source: TradeSource = Field(description="Source of trade data")
     created_at: date = Field(description="Creation timestamp")

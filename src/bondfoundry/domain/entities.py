@@ -3,41 +3,40 @@
 from datetime import date
 from decimal import Decimal
 from enum import Enum
-from typing import Dict, List, Optional, Literal
+from typing import Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class CashflowType(str, Enum):
     """Type of cashflow."""
+
     COUPON = "coupon"
     PRINCIPAL = "principal"
 
 
 class Cashflow(BaseModel):
     """Represents a bond cashflow."""
-    
+
+    model_config = ConfigDict(frozen=True)
+
     payment_date: date
     amount: Decimal = Field(gt=0)
     type: CashflowType
-    
-    class Config:
-        frozen = True
 
 
 class PricingResult(BaseModel):
     """Result of bond pricing calculation."""
-    
+
+    model_config = ConfigDict(frozen=True)
+
     isin: str
     as_of: date
     clean_price: Decimal = Field(ge=0)
     dirty_price: Decimal = Field(ge=0)
     accrued_interest: Decimal = Field(ge=0)
     yield_to_maturity: Optional[Decimal] = None
-    
-    class Config:
-        frozen = True
-    
+
     @property
     def price_difference(self) -> Decimal:
         """Difference between dirty and clean price."""
@@ -46,26 +45,24 @@ class PricingResult(BaseModel):
 
 class RiskMeasures(BaseModel):
     """Risk metrics for a bond or portfolio."""
-    
+
+    model_config = ConfigDict(frozen=True)
+
     dv01: Decimal  # Dollar value of a 01 (1bp shift)
     duration: Decimal = Field(ge=0)  # Modified duration
     scenario_pnl: Optional[Dict[str, Decimal]] = None
     convexity: Optional[Decimal] = None
-    
-    class Config:
-        frozen = True
 
 
 class CurvePoint(BaseModel):
     """Individual point on a yield curve."""
-    
+
+    model_config = ConfigDict(frozen=True)
+
     term: Decimal = Field(gt=0)  # Years
     rate: Decimal  # As decimal (e.g., 0.05 for 5%)
     maturity_date: date
-    
-    class Config:
-        frozen = True
-    
+
     @property
     def rate_percent(self) -> Decimal:
         """Rate as percentage."""
@@ -74,14 +71,13 @@ class CurvePoint(BaseModel):
 
 class YieldCurve(BaseModel):
     """Yield curve with interpolation capabilities."""
-    
+
+    model_config = ConfigDict(frozen=True)
+
     date: date
     currency: str = Field(min_length=3, max_length=3)
     points: List[CurvePoint] = Field(min_length=1)
     type: Literal["PAR", "ZERO", "SPOT", "FORWARD"] = "PAR"
-    
-    class Config:
-        frozen = True
     
     @property
     def terms(self) -> List[Decimal]:
@@ -129,11 +125,10 @@ class YieldCurve(BaseModel):
 
 class ScenarioShift(BaseModel):
     """Defines a scenario shift to apply to yield curves."""
-    
+
+    model_config = ConfigDict(frozen=True)
+
     name: str
     shift_type: Literal["parallel", "twist", "butterfly", "custom"]
     magnitude: Decimal  # In basis points
     term_structure: Optional[Dict[Decimal, Decimal]] = None  # For custom shifts
-    
-    class Config:
-        frozen = True

@@ -8,19 +8,34 @@ from pydantic import BaseModel, Field, ConfigDict
 
 class PositionResponse(BaseModel):
     """Schema for position response."""
-    
-    model_config = ConfigDict(from_attributes=True)
-    
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "example": {
+                "id": 1,
+                "portfolio_id": "FUND001",
+                "isin": "US912828XG55",
+                "as_of": "2024-01-15",
+                "quantity": 1000000,
+                "cost_basis": 98.5,
+                "is_long": True,
+                "is_short": False,
+                "is_flat": False
+            }
+        }
+    )
+
     id: int = Field(description="Internal position ID")
     portfolio_id: str = Field(description="Portfolio identifier")
     isin: str = Field(description="Instrument ISIN")
     as_of: date = Field(description="Position as-of date")
     quantity: Decimal = Field(description="Net position quantity")
     cost_basis: Optional[Decimal] = Field(description="Average cost basis")
-    
+
     # Computed properties from model
     is_long: bool = Field(description="Whether position is long")
-    is_short: bool = Field(description="Whether position is short")  
+    is_short: bool = Field(description="Whether position is short")
     is_flat: bool = Field(description="Whether position is flat")
 
 

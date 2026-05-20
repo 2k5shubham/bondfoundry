@@ -1,13 +1,17 @@
 """Curve repository."""
 
 from datetime import date
-from typing import Optional, List
+from typing import TYPE_CHECKING, List, Optional
+
+from sqlalchemy import and_, desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, desc
 from sqlalchemy.orm import selectinload
 
 from ..models import Curve, CurvePoint
 from .base import BaseRepository
+
+if TYPE_CHECKING:
+    from ..models.curve import CurveSource, CurveType
 
 
 class CurveRepository(BaseRepository[Curve]):
@@ -149,6 +153,76 @@ class CurveRepository(BaseRepository[Curve]):
             .limit(limit)
         )
         return [row[0] for row in result.all()]
+
+    async def get_by_currency(
+        self,
+        currency: str,
+        limit: int = 100,
+    ) -> List[Curve]:
+        """Get curves by currency."""
+        result = await self.session.execute(
+            select(self.model)
+            .options(selectinload(self.model.points))
+            .where(self.model.currency == currency)
+            .order_by(desc(self.model.date))
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+
+    async def get_by_date_range(
+        self,
+        start_date: date,
+        end_date: date,
+        limit: int = 100,
+    ) -> List[Curve]:
+        """Get curves within date range."""
+        result = await self.session.execute(
+            select(self.model)
+            .options(selectinload(self.model.points))
+            .where(and_(
+                self.model.date >= start_date,
+                self.model.date <= end_date
+            ))
+            .order_by(desc(self.model.date))
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+
+    async def get_by_date_currency_source(
+        self,
+        curve_date: date,
+        currency: str,
+        source: "CurveSource",
+    ) -> Optional[Curve]:
+        """Get curve by date, currency, and source."""
+        from ..models.curve import CurveSource as CS
+        result = await self.session.execute(
+            select(self.model)
+            .options(selectinload(self.model.points))
+            .where(and_(
+                self.model.date == curve_date,
+                self.model.currency == currency,
+                self.model.source == source
+            ))
+        )
+        return result.scalar_one_or_none()
+
+    async def create_with_points(
+        self,
+        date: date,
+        currency: str,
+        type: "CurveType",
+        source: "CurveSource",
+        points: List[dict],
+    ) -> Curve:
+        """Create curve with points - alias for create_curve_with_points."""
+        return await self.create_curve_with_points(
+            curve_date=date,
+            currency=currency,
+            curve_type=type,
+            source=source,
+            points_data=points,
+        )
 
 
 class CurvePointRepository(BaseRepository[CurvePoint]):

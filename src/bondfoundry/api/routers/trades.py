@@ -188,9 +188,9 @@ async def bulk_upload_trades(
 )
 async def upload_trades_csv(
     file: UploadFile = File(...),
-    trade_repository: TradeRepositoryDep = None,
-    instrument_repository: InstrumentRepositoryDep = None,
-    position_repository: PositionRepositoryDep = None,
+    trade_repository: TradeRepositoryDep = ...,  # type: ignore[assignment]
+    instrument_repository: InstrumentRepositoryDep = ...,  # type: ignore[assignment]
+    position_repository: PositionRepositoryDep = ...,  # type: ignore[assignment]
 ) -> BulkTradeResponse:
     """Upload trades from CSV file."""
     

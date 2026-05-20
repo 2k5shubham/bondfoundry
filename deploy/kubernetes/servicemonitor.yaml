@@ -1,0 +1,78 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: bondfoundry-api
+  namespace: bondfoundry
+  labels:
+    app.kubernetes.io/name: bondfoundry
+    app.kubernetes.io/component: api
+    release: prometheus  # Match your Prometheus Operator release
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: bondfoundry
+      app.kubernetes.io/component: api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+  namespaceSelector:
+    matchNames:
+      - bondfoundry
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: bondfoundry-alerts
+  namespace: bondfoundry
+  labels:
+    app.kubernetes.io/name: bondfoundry
+    release: prometheus
+spec:
+  groups:
+    - name: bondfoundry.rules
+      rules:
+        - alert: BondFoundryHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{status=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total[5m])) > 0.05
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High error rate detected"
+            description: "Error rate is {{ $value | humanizePercentage }} over the last 5 minutes"
+
+        - alert: BondFoundryHighLatency
+          expr: |
+            histogram_quantile(0.95,
+              sum(rate(http_request_duration_seconds_bucket[5m])) by (le)
+            ) > 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High request latency"
+            description: "95th percentile latency is {{ $value | humanizeDuration }}"
+
+        - alert: BondFoundryPodNotReady
+          expr: |
+            kube_pod_status_ready{namespace="bondfoundry", condition="true"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Pod {{ $labels.pod }} not ready"
+            description: "Pod has been not ready for more than 5 minutes"
+
+        - alert: BondFoundryDatabaseUnhealthy
+          expr: |
+            bondfoundry_health_check_database != 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Database health check failing"
+            description: "Database connection has been unhealthy for 2 minutes"

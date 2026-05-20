@@ -92,16 +92,26 @@ uv run alembic upgrade head
 ```
 bondfoundry/
 ├── src/bondfoundry/           # Main application code
-│   ├── domain/                # Domain models and business logic
-│   ├── integrations/          # External data adapters
-│   └── services/              # API and worker services
+│   ├── api/                   # FastAPI routers and dependencies
+│   │   └── routers/           # API endpoint modules
+│   ├── domain/                # Domain entities (Pydantic models)
+│   ├── engines/               # Pricing, risk, and cashflow engines
+│   ├── integrations/          # External data adapters (curve providers)
+│   ├── models/                # SQLAlchemy database models
+│   ├── repositories/          # Data access layer
+│   ├── schemas/               # API request/response schemas
+│   ├── services/              # Business logic services
+│   └── workers.py             # Dramatiq background tasks
 ├── tests/                     # Test suite
 │   ├── unit/                  # Unit tests
 │   ├── integration/           # Integration tests
 │   └── api/                   # API tests
-├── migrations/                # Database migrations
+├── migrations/                # Alembic database migrations
 ├── examples/                  # Sample data and scripts
+├── scripts/                   # CLI utilities
 └── docs/                      # Documentation
+    ├── adr/                   # Architecture Decision Records
+    └── runbooks/              # Operational runbooks
 ```
 
 ## Milestone Guidelines
@@ -116,9 +126,13 @@ BondFoundry follows a milestone-based development approach. Each milestone must 
 ### Current Milestones
 
 - ✅ **Milestone 0**: Repository Foundation
-- 🚧 **Milestone 1**: Domain & Persistence Layer (next)
-- ⏳ **Milestone 2**: Trade & Instrument APIs
-- ⏳ **Milestone 3**: Market Data & Curve Engine
+- ✅ **Milestone 1**: Domain & Persistence Layer
+- ✅ **Milestone 2**: Trade & Instrument APIs
+- ✅ **Milestone 3**: Market Data & Curve Engine
+- ✅ **Milestone 4**: Pricing & Risk Engine
+- ✅ **Milestone 5**: End-of-Day & Scenario Workflows
+- 🚧 **Milestone 6**: User Experience Layer (next)
+- ⏳ **Milestone 7**: Production Hardening
 
 See [docs/roadmap.md](docs/roadmap.md) for detailed milestone descriptions.
 

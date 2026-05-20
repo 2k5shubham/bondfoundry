@@ -62,9 +62,28 @@ class InstrumentUpdate(InstrumentBase):
 
 class InstrumentResponse(InstrumentBase):
     """Schema for instrument response."""
-    
-    model_config = ConfigDict(from_attributes=True)
-    
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "example": {
+                "id": 1,
+                "isin": "US912828XG55",
+                "issuer": "US Treasury",
+                "currency": "USD",
+                "coupon": 2.5,
+                "frequency": "semiannual",
+                "day_count": "ACT/ACT",
+                "issue_date": "2022-01-15",
+                "maturity_date": "2025-01-15",
+                "face_value": 100,
+                "calendar": "US",
+                "created_at": "2024-01-15",
+                "updated_at": "2024-01-15"
+            }
+        }
+    )
+
     id: int = Field(description="Internal ID")
     isin: str = Field(description="ISIN identifier")
     created_at: date = Field(description="Creation timestamp")
