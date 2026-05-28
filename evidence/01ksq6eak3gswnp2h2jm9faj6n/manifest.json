@@ -1,0 +1,23 @@
+{
+  "pack_id": "01ksq6eak3gswnp2h2jm9faj6n",
+  "period": "30d",
+  "frameworks_referenced": [
+    "EU-AI-ACT",
+    "FFIEC-ITBOOKLETS",
+    "ISO-42001",
+    "MAS-FEAT",
+    "MAS-VERITAS",
+    "NIST-800-53r5",
+    "NIST-AI-600-1",
+    "NIST-AI-RMF",
+    "OWASP-LLM-2025",
+    "OWASP-ML-2023",
+    "SEC-17a-4",
+    "SR-11-7"
+  ],
+  "files": [
+    "aigf-mapping.md",
+    "cross-framework.json",
+    "policy-snapshot.yaml"
+  ]
+}

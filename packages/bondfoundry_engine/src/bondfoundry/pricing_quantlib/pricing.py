@@ -1,0 +1,158 @@
+"""QuantLib-backed bond pricing engine.
+
+Same surface as ``bondfoundry.engines.BondPricingEngine`` so the factory
+in ``engines/__init__.py`` can return either backend. When QuantLib
+isn't importable, ``QuantLibBondPricingEngine.is_available()`` returns
+False and adopters either install the optional dep or fall back to the
+toy engine.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import date
+from decimal import Decimal
+from typing import Any
+
+from .conventions import convention_for_currency
+
+logger = logging.getLogger("bondfoundry.pricing_quantlib.pricing")
+
+
+def _import_quantlib() -> Any | None:
+    try:
+        import QuantLib as ql  # type: ignore[import-not-found]
+    except ImportError:
+        return None
+    return ql
+
+
+class QuantLibBondPricingEngine:
+    """Vanilla fixed-rate bond pricing via QuantLib.
+
+    Callables / FRNs / inflation-linked are subclasses; see
+    ``CallableBondPricingEngine`` (not shipped in v0.3.0 — gates land
+    when the production deployment provides a published reference
+    bond to verify against).
+    """
+
+    @classmethod
+    def is_available(cls) -> bool:
+        return _import_quantlib() is not None
+
+    def price_bond(
+        self,
+        *,
+        currency: str,
+        issue_date: date,
+        maturity_date: date,
+        coupon_rate: Decimal,
+        face_value: Decimal,
+        coupon_frequency: int,  # coupons per year (2 = semi-annual)
+        yield_curve_points: list[tuple[Decimal, Decimal]],  # (term_years, rate)
+        as_of: date,
+        sector: str | None = None,
+    ) -> dict[str, Decimal]:
+        """Return ``{clean, dirty, accrued, ytm}`` priced via QuantLib.
+
+        Raises ``RuntimeError`` if QuantLib isn't installed. Callers
+        check ``is_available`` before dispatching to this backend.
+        """
+        ql = _import_quantlib()
+        if ql is None:
+            raise RuntimeError("QuantLib is not installed; enable the [otel] extras")
+
+        conv = convention_for_currency(currency, sector=sector)
+        ql.Settings.instance().evaluationDate = _to_ql_date(ql, as_of)
+
+        calendar = _resolve_calendar(ql, conv.calendar.value)
+        day_count = _resolve_day_count(ql, conv.day_count.value)
+        settlement_days = conv.settlement_days
+
+        schedule = ql.Schedule(
+            _to_ql_date(ql, issue_date),
+            _to_ql_date(ql, maturity_date),
+            ql.Period(int(12 / coupon_frequency), ql.Months),
+            calendar,
+            ql.ModifiedFollowing,
+            ql.ModifiedFollowing,
+            ql.DateGeneration.Backward,
+            False,
+        )
+        bond = ql.FixedRateBond(
+            settlement_days,
+            float(face_value),
+            schedule,
+            [float(coupon_rate)],
+            day_count,
+        )
+
+        # Build a piecewise-linear zero curve from the points; QuantLib's
+        # ``ZeroCurve`` requires sorted dates + matching rates.
+        dates = [_to_ql_date(ql, as_of)]
+        rates = [float(yield_curve_points[0][1])]
+        for term, rate in yield_curve_points:
+            dt = ql.Date.from_date(_add_years(as_of, float(term)))
+            dates.append(dt)
+            rates.append(float(rate))
+        zero_curve = ql.ZeroCurve(dates, rates, day_count, calendar)
+        ts_handle = ql.YieldTermStructureHandle(zero_curve)
+        bond.setPricingEngine(ql.DiscountingBondEngine(ts_handle))
+
+        clean = Decimal(str(bond.cleanPrice()))
+        dirty = Decimal(str(bond.dirtyPrice()))
+        accrued = Decimal(str(bond.accruedAmount()))
+        ytm = Decimal(str(
+            bond.bondYield(day_count, ql.Compounded, ql.Semiannual, 1e-8, 200, 0.05)
+        ))
+        return {
+            "clean": clean,
+            "dirty": dirty,
+            "accrued": accrued,
+            "ytm": ytm,
+            "currency": currency,
+        }
+
+
+def _to_ql_date(ql, py_date: date):  # noqa: ANN001
+    return ql.Date(py_date.day, py_date.month, py_date.year)
+
+
+def _add_years(start: date, years: float) -> date:
+    from datetime import timedelta
+    return start + timedelta(days=int(years * 365.25))
+
+
+def _resolve_calendar(ql, tag: str):  # noqa: ANN001
+    if tag == "UnitedStates.GovernmentBond":
+        return ql.UnitedStates(ql.UnitedStates.GovernmentBond)
+    if tag == "TARGET":
+        return ql.TARGET()
+    if tag == "UnitedKingdom":
+        return ql.UnitedKingdom()
+    if tag == "Japan":
+        return ql.Japan()
+    if tag == "Switzerland":
+        return ql.Switzerland()
+    raise KeyError(f"unsupported calendar tag {tag!r}")
+
+
+def _resolve_day_count(ql, tag: str):  # noqa: ANN001
+    if tag.startswith("ActualActual"):
+        if tag.endswith("ISDA"):
+            return ql.ActualActual(ql.ActualActual.ISDA)
+        if tag.endswith("AFB"):
+            return ql.ActualActual(ql.ActualActual.AFB)
+        return ql.ActualActual(ql.ActualActual.ISMA)
+    if tag == "Actual360":
+        return ql.Actual360()
+    if tag == "Actual365Fixed":
+        return ql.Actual365Fixed()
+    if tag.startswith("Thirty360"):
+        return ql.Thirty360(
+            ql.Thirty360.BondBasis if tag.endswith("BondBasis") else ql.Thirty360.European
+        )
+    raise KeyError(f"unsupported day-count tag {tag!r}")
+
+
+__all__ = ["QuantLibBondPricingEngine"]

@@ -1,0 +1,4 @@
+# Fixed-income arbitrage hedge fund — low materiality, high-touch desk.
+materiality_usd: 500000
+require_rationale_above_usd: 50000
+llm_blocked_tools: ['create_trade', 'upload_trades_csv']

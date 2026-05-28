@@ -1,0 +1,31 @@
+# BondFoundry engine image (REST :8000 + MCP :8001 + fastworker control plane/worker)
+FROM python:3.12-slim AS base
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+# Install uv for fast workspace resolution.
+RUN pip install --no-cache-dir uv==0.11.11
+
+# Copy workspace metadata first to maximise layer cache hits.
+COPY pyproject.toml uv.lock* ./
+COPY packages/bondfoundry_policy/pyproject.toml packages/bondfoundry_policy/README.md ./packages/bondfoundry_policy/
+COPY packages/bondfoundry_authlib/pyproject.toml packages/bondfoundry_authlib/README.md ./packages/bondfoundry_authlib/
+COPY packages/bondfoundry_engine/pyproject.toml packages/bondfoundry_engine/README.md ./packages/bondfoundry_engine/
+
+# Source code.
+COPY packages/bondfoundry_policy ./packages/bondfoundry_policy
+COPY packages/bondfoundry_authlib ./packages/bondfoundry_authlib
+COPY packages/bondfoundry_engine ./packages/bondfoundry_engine
+COPY config ./config
+
+RUN uv sync --frozen --all-packages --no-dev || uv sync --all-packages --no-dev
+
+ENV PATH="/app/.venv/bin:$PATH"
+
+EXPOSE 8000 8001 6000
+
+CMD ["bondfoundry-engine"]

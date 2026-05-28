@@ -1,0 +1,25 @@
+[project]
+name = "bondfoundry-authlib"
+version = "0.2.0"
+description = "BondFoundry auth library — OIDC + header-trust + signed-cookie sessions for the engine and agent."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "BondFoundry contributors" }]
+dependencies = [
+    "fastapi>=0.115",
+    "authlib>=1.3",
+    "itsdangerous>=2.2",
+    "httpx>=0.27",
+    "respx>=0.23.1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bondfoundry_authlib"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

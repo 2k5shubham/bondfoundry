@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>BondFoundry eval run {{ run.run_id }}</title>
+<style>
+  body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; margin: 24px; color: #111; }
+  h1 { margin-bottom: 4px; }
+  .meta { color: #666; margin-bottom: 24px; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 32px; }
+  .card { padding: 16px; border-radius: 8px; background: #f5f5f7; }
+  .card h3 { margin: 0 0 6px; text-transform: capitalize; }
+  .pass { color: #1d7d4f; font-weight: 600; }
+  .fail { color: #b00020; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 6px 10px; border-bottom: 1px solid #eee; text-align: left; vertical-align: top; }
+  th { background: #fafafa; }
+  td.score { font-variant-numeric: tabular-nums; }
+  pre { background: #f5f5f7; padding: 8px; border-radius: 4px; overflow-x: auto; margin: 0; max-width: 480px; }
+</style>
+</head>
+<body>
+<h1>BondFoundry eval run</h1>
+<div class="meta">
+  Run <code>{{ run.run_id }}</code> &middot; model <code>{{ run.model }}</code> &middot;
+  agent <code>{{ run.agent_url }}</code> &middot; {{ run.case_count }} cases &middot;
+  pass rate <strong>{{ '%.1f' % (run.pass_rate * 100) }}%</strong> &middot;
+  total {{ '%.1f' % run.duration_s }}s
+</div>
+
+<div class="grid">
+  {% for dim, summary in run.by_dimension.items() %}
+    <div class="card">
+      <h3>{{ dim }}</h3>
+      <div>{{ summary.passed }} / {{ summary.total }} pass</div>
+      <div>{{ '%.0f' % (summary.pass_rate * 100) }}% &middot; mean score {{ '%.2f' % summary.mean_score }}</div>
+    </div>
+  {% endfor %}
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Case</th><th>Dimension</th><th>Pass</th><th>Score</th>
+      <th>Duration (ms)</th><th>Notes</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in run.results %}
+    <tr>
+      <td><code>{{ r.case_id }}</code></td>
+      <td>{{ r.dimension }}</td>
+      <td class="{{ 'pass' if r.passed else 'fail' }}">{{ 'PASS' if r.passed else 'FAIL' }}</td>
+      <td class="score">{{ '%.2f' % r.score }}</td>
+      <td class="score">{{ '%.0f' % r.duration_ms }}</td>
+      <td>{{ r.notes }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</body>
+</html>

@@ -1,80 +1,145 @@
-version: '3.8'
-
 services:
   postgres:
-    image: postgres:15
+    image: postgres:16-alpine
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-bondfoundry}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "${REDIS_PORT:-6379}:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  api:
+  engine-rest:
     build:
       context: .
-      dockerfile: Dockerfile
-      target: development
-    ports:
-      - "${API_PORT:-8000}:8000"
-    environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-bondfoundry}
-      - REDIS_URL=redis://redis:6379
-      - ENVIRONMENT=${ENVIRONMENT:-development}
+      dockerfile: Dockerfile.engine
+    image: bondfoundry/engine:dev
+    command: ["bondfoundry-engine"]
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-bondfoundry}
+      BONDFOUNDRY_POLICY_FILE: /app/config/policy.yaml
+    ports:
+      - "8000:8000"
     volumes:
-      - ./src:/app/src
-      - ./tests:/app/tests
-    command: uvicorn bondfoundry.main:app --host 0.0.0.0 --port 8000 --reload
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      - ./config:/app/config:ro
+
+  engine-mcp:
+    image: bondfoundry/engine:dev
+    command: ["bondfoundry-mcp"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      engine-rest:
+        condition: service_started
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-bondfoundry}
+      BONDFOUNDRY_POLICY_FILE: /app/config/policy.yaml
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./config:/app/config:ro
+
+  control-plane:
+    image: bondfoundry/engine:dev
+    command: ["bondfoundry-control-plane"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-bondfoundry}
+      BONDFOUNDRY_FASTWORKER_CONTROL_PLANE: tcp://0.0.0.0:6000
+    ports:
+      - "6000:6000"
 
   worker:
+    image: bondfoundry/engine:dev
+    command: ["bondfoundry-worker"]
+    depends_on:
+      - control-plane
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-bondfoundry}
+      BONDFOUNDRY_FASTWORKER_CONTROL_PLANE: tcp://control-plane:6000
+
+  agent:
     build:
       context: .
-      dockerfile: Dockerfile
-      target: development
+      dockerfile: Dockerfile.agent
+    image: bondfoundry/agent:dev
+    command: ["bondfoundry-agent"]
+    depends_on:
+      engine-mcp:
+        condition: service_started
+    env_file: .env
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-bondfoundry}
-      - REDIS_URL=redis://redis:6379
-      - ENVIRONMENT=${ENVIRONMENT:-development}
+      BONDFOUNDRY_ENGINE_MCP_URL: http://engine-mcp:8001/mcp
+      BONDFOUNDRY_POLICY_FILE: /app/config/policy.yaml
+    ports:
+      - "9000:9000"
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    image: bondfoundry/web:dev
+    depends_on:
+      - agent
+    ports:
+      - "5173:80"
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62
+    profiles: ["otel"]
+    ports:
+      - "16686:16686"  # UI
+      - "4318:4318"    # OTLP HTTP receiver
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+
+  notifications:
+    image: bondfoundry/engine:dev
+    command: ["bondfoundry-notifications"]
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-bondfoundry}
+      BONDFOUNDRY_NOTIFICATIONS_KEY: ${BONDFOUNDRY_NOTIFICATIONS_KEY:-}
+      BONDFOUNDRY_NOTIFICATIONS_INCLUDE_PAYLOAD: ${BONDFOUNDRY_NOTIFICATIONS_INCLUDE_PAYLOAD:-false}
+      BONDFOUNDRY_WORKSPACE_URL: http://localhost:5173
+
+  fix-gateway:
+    image: bondfoundry/engine:dev
+    command: ["bondfoundry-fix-acceptor"]
+    depends_on:
+      engine-mcp:
+        condition: service_started
+    env_file: .env
+    environment:
+      BONDFOUNDRY_MCP_URL: http://engine-mcp:8001/mcp
+      BONDFOUNDRY_FIX_HOST: 0.0.0.0
+      BONDFOUNDRY_FIX_PORT: "9876"
+      BONDFOUNDRY_FIX_SESSIONS: /app/config/fix-sessions.yaml
+    ports:
+      - "9876:9876"
     volumes:
-      - ./src:/app/src
-    command: dramatiq bondfoundry.workers
-    healthcheck:
-      test: ["CMD", "ps", "aux", "|", "grep", "dramatiq"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      - ./config:/app/config:ro
 
 volumes:
-  postgres_data:
+  pgdata: {}

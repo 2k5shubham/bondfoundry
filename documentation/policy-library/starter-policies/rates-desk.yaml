@@ -1,0 +1,8 @@
+# Rates desk at a mid-size asset manager — long-only treasury book with moderate materiality.
+materiality_usd: 5000000
+require_rationale_above_usd: 500000
+llm_blocked_tools: []
+
+portfolios:
+  demo:treasury:
+    materiality_usd: 25000000

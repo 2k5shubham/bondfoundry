@@ -1,0 +1,60 @@
+---
+description: Complete reference for every BONDFOUNDRY_* environment variable.
+---
+
+# Environment variables
+
+The canonical list — see `.env.example` for copy-paste-ready defaults.
+
+## Core
+
+| Var | Default | Purpose |
+|---|---|---|
+| `BONDFOUNDRY_ENV` | `dev` | `dev` / `staging` / `prod` — drives banner + auth fallback |
+| `DATABASE_URL` | `postgresql+asyncpg://...` | Async SQLAlchemy connection string |
+| `LOG_LEVEL` | `INFO` |  |
+| `LOG_JSON` | `true` |  |
+
+## Ports
+
+| Var | Default | Purpose |
+|---|---|---|
+| `BONDFOUNDRY_ENGINE_REST_PORT` | `8000` | engine REST |
+| `BONDFOUNDRY_ENGINE_MCP_PORT` | `8001` | engine MCP |
+| `BONDFOUNDRY_AGENT_PORT` | `9000` | agent service |
+| `BONDFOUNDRY_FASTWORKER_CONTROL_PLANE` | `tcp://0.0.0.0:6000` | NNG bind for control plane; subworkers point at the same address |
+
+## Auth
+
+| Var | Default | Purpose |
+|---|---|---|
+| `BONDFOUNDRY_AUTH_BACKEND` | `header-trust` | `header-trust` / `oidc` |
+| `BONDFOUNDRY_SESSION_SECRET` | (required) | itsdangerous signing key |
+| `BONDFOUNDRY_DEMO_HUMAN_ACTOR` | `human:demo-user` | dev fallback identity |
+| `BONDFOUNDRY_DEMO_TENANT` | `demo` | dev fallback tenant |
+| `BONDFOUNDRY_HEADER_TRUST_HEADER` | `x-actor-id` | header carrying actor id |
+| `BONDFOUNDRY_HEADER_TRUST_PREFIX` | `human:proxy` | prefix prepended to bare values |
+| `BONDFOUNDRY_OIDC_ISSUER` | — | IdP issuer URL |
+| `BONDFOUNDRY_OIDC_CLIENT_ID` | — |  |
+| `BONDFOUNDRY_OIDC_CLIENT_SECRET` | — |  |
+| `BONDFOUNDRY_OIDC_REDIRECT_URI` | — | usually `https://host/auth/callback` |
+| `BONDFOUNDRY_OIDC_SCOPES` | `openid profile email` |  |
+| `BONDFOUNDRY_OIDC_ACTOR_CLAIM` | `sub` | which claim becomes the actor id suffix |
+
+## Policy
+
+| Var | Default | Purpose |
+|---|---|---|
+| `BONDFOUNDRY_MATERIALITY_USD` | `1000000` | global materiality threshold |
+| `BONDFOUNDRY_REQUIRE_RATIONALE_USD` | `250000` | rationale required above this |
+| `BONDFOUNDRY_POLICY_FILE` | `config/policy.yaml` | path to the loaded policy file |
+
+## Agent + LLM
+
+| Var | Default | Purpose |
+|---|---|---|
+| `BONDFOUNDRY_AGENT_MODEL` | `claude-opus-4-7` | Claude model id used by the agent |
+| `BONDFOUNDRY_EVAL_MODEL` | `claude-sonnet-4-6` | model used for eval scoring |
+| `BONDFOUNDRY_AGENT_DB_PATH` | `./data/agent.db` | SQLite agent.db |
+| `BONDFOUNDRY_ENGINE_MCP_URL` | `http://localhost:8001/mcp` | MCP endpoint the agent connects to |
+| `ANTHROPIC_API_KEY` | (required for agent) |  |

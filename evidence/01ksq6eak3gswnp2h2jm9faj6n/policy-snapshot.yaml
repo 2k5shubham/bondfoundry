@@ -1,0 +1,49 @@
+# BondFoundry policy file — the single source of truth for the gate.
+#
+# Edit thresholds, blocklists, per-portfolio overrides, and the verbatim
+# rule text auditors quote. Reload requires a process restart so the
+# clause-text snapshot at startup matches every audit row produced
+# afterwards.
+
+# ---- Global defaults -------------------------------------------------
+materiality_usd: 1000000              # T2 routes to HITL above this
+require_rationale_above_usd: 250000   # humans must record rationale above this
+llm_blocked_tools: []                 # tools the LLM may never invoke
+
+# ---- Per-portfolio overrides -----------------------------------------
+# Keys are portfolio_id ("tenant:portfolio"). Settings override the
+# global default only for matches whose portfolio_id matches.
+portfolios:
+  # Example: smaller credit book runs a tighter materiality bar
+  # demo:credit:
+  #   materiality_usd: 250000
+  #   require_rationale_above_usd: 50000
+  #   llm_blocked_tools: [create_trade]
+
+# ---- Clause text (verbatim — quoted on every audit row) --------------
+# Override any of the defaults from
+# bondfoundry_policy/clauses.py:DEFAULT_CLAUSE_TEXT here. Each entry's
+# rule_text is what an auditor reads when replaying the audit log.
+clauses:
+  SOD_SAME_ACTOR:
+    rule_text: >-
+      Segregation of duties: the actor proposing an action must not be the
+      actor confirming it. LLM-proposed trades cannot be LLM-confirmed.
+    rule_source: policy.yaml#/clauses/SOD_SAME_ACTOR
+  MATERIALITY_OVER_THRESHOLD:
+    rule_text: >-
+      Action notional exceeds the materiality threshold for this portfolio.
+      Above-materiality actions cannot auto-confirm and require human
+      approval with a recorded rationale.
+    rule_source: policy.yaml#/clauses/MATERIALITY_OVER_THRESHOLD
+  DESTRUCTIVE_REQUIRES_DUAL_HITL:
+    rule_text: >-
+      Destructive operations require two distinct human approvers. The
+      first approval enqueues the request; the second approval — by a
+      different human:* actor — releases it for execution.
+    rule_source: policy.yaml#/clauses/DESTRUCTIVE_REQUIRES_DUAL_HITL
+  MISSING_RATIONALE:
+    rule_text: >-
+      Above-materiality and destructive actions require a recorded rationale
+      captured in the audit trail.
+    rule_source: policy.yaml#/clauses/MISSING_RATIONALE

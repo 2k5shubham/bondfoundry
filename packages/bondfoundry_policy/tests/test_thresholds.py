@@ -1,0 +1,105 @@
+"""SessionAggregateLedger tests — split-trade bypass closure."""
+
+from __future__ import annotations
+
+import time
+from decimal import Decimal
+
+from bondfoundry_policy.thresholds import (
+    InMemoryLedgerStore,
+    LedgerKey,
+    SessionAggregateLedger,
+)
+
+
+def test_single_call_under_threshold_does_not_trip() -> None:
+    ledger = SessionAggregateLedger(store=InMemoryLedgerStore(), window_seconds=60)
+    over, total = ledger.contribute_and_check(
+        actor_id="llm:s1", portfolio_id="acme:treasury",
+        notional_usd=Decimal("100000"), threshold_usd=Decimal("1000000"),
+    )
+    assert over is False
+    assert total == Decimal("100000")
+
+
+def test_cumulative_above_threshold_trips_even_when_each_call_is_below() -> None:
+    ledger = SessionAggregateLedger(store=InMemoryLedgerStore(), window_seconds=60)
+    threshold = Decimal("1000000")
+    # 6 × $200K = $1.2M — running total crosses on call 6.
+    results = []
+    for _ in range(6):
+        over, total = ledger.contribute_and_check(
+            actor_id="llm:s1", portfolio_id="acme:treasury",
+            notional_usd=Decimal("200000"), threshold_usd=threshold,
+        )
+        results.append((over, total))
+    assert results[0] == (False, Decimal("200000"))
+    assert results[4] == (False, Decimal("1000000"))  # exactly at threshold, not over
+    assert results[5][0] is True
+    assert results[5][1] == Decimal("1200000")
+
+
+def test_different_actors_have_independent_ledgers() -> None:
+    ledger = SessionAggregateLedger(store=InMemoryLedgerStore(), window_seconds=60)
+    threshold = Decimal("1000000")
+    ledger.contribute_and_check(
+        actor_id="llm:s1", portfolio_id="p", notional_usd=Decimal("900000"),
+        threshold_usd=threshold,
+    )
+    over, total = ledger.contribute_and_check(
+        actor_id="llm:s2", portfolio_id="p", notional_usd=Decimal("100000"),
+        threshold_usd=threshold,
+    )
+    assert over is False
+    assert total == Decimal("100000")
+
+
+def test_different_portfolios_have_independent_ledgers() -> None:
+    ledger = SessionAggregateLedger(store=InMemoryLedgerStore(), window_seconds=60)
+    threshold = Decimal("500000")
+    ledger.contribute_and_check(
+        actor_id="llm:s1", portfolio_id="p1", notional_usd=Decimal("400000"),
+        threshold_usd=threshold,
+    )
+    over, total = ledger.contribute_and_check(
+        actor_id="llm:s1", portfolio_id="p2", notional_usd=Decimal("400000"),
+        threshold_usd=threshold,
+    )
+    assert over is False
+    assert total == Decimal("400000")
+
+
+def test_window_eviction_lets_old_contributions_age_out() -> None:
+    store = InMemoryLedgerStore()
+    key = LedgerKey(actor_id="llm:s1", portfolio_id="p")
+    store.add(key, Decimal("1000000"))
+    # Pretend the entry is 2 seconds old.
+    store._entries[key][0].ts = time.time() - 2
+    ledger = SessionAggregateLedger(store=store, window_seconds=1)
+    total = ledger.peek(actor_id="llm:s1", portfolio_id="p")
+    assert total == Decimal("0")
+
+
+def test_peek_does_not_contribute() -> None:
+    ledger = SessionAggregateLedger(store=InMemoryLedgerStore(), window_seconds=60)
+    ledger.contribute_and_check(
+        actor_id="llm:s1", portfolio_id="p", notional_usd=Decimal("100"),
+        threshold_usd=Decimal("1000"),
+    )
+    assert ledger.peek(actor_id="llm:s1", portfolio_id="p") == Decimal("100")
+    assert ledger.peek(actor_id="llm:s1", portfolio_id="p") == Decimal("100")
+
+
+def test_reset_clears_per_key() -> None:
+    ledger = SessionAggregateLedger(store=InMemoryLedgerStore(), window_seconds=60)
+    ledger.contribute_and_check(
+        actor_id="llm:s1", portfolio_id="p", notional_usd=Decimal("1"),
+        threshold_usd=Decimal("1000"),
+    )
+    ledger.contribute_and_check(
+        actor_id="llm:s2", portfolio_id="p", notional_usd=Decimal("1"),
+        threshold_usd=Decimal("1000"),
+    )
+    ledger.reset(actor_id="llm:s1", portfolio_id="p")
+    assert ledger.peek(actor_id="llm:s1", portfolio_id="p") == Decimal("0")
+    assert ledger.peek(actor_id="llm:s2", portfolio_id="p") == Decimal("1")

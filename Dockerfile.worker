@@ -1,0 +1,5 @@
+# Convenience alias — the engine image already ships the fastworker entrypoints.
+# Kept as a separate Dockerfile so docker-compose can target it cleanly when
+# operators want to scale workers independently of the engine REST/MCP.
+FROM bondfoundry/engine:dev
+CMD ["bondfoundry-worker"]

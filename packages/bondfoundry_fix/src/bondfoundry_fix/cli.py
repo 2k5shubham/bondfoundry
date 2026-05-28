@@ -1,0 +1,62 @@
+"""``bondfoundry-fix-acceptor`` console script."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+from pathlib import Path
+
+import click
+
+from .acceptor import FixAcceptor
+from .order_router import OrderRouter
+from .session_mapping import load_sessions
+
+
+@click.command()
+@click.option(
+    "--sessions",
+    type=click.Path(exists=True, dir_okay=False),
+    default=lambda: os.environ.get("BONDFOUNDRY_FIX_SESSIONS", "config/fix-sessions.yaml"),
+    help="Path to fix-sessions.yaml.",
+)
+@click.option(
+    "--mcp-url",
+    default=lambda: os.environ.get("BONDFOUNDRY_MCP_URL", "http://localhost:9000"),
+)
+@click.option(
+    "--host", default=lambda: os.environ.get("BONDFOUNDRY_FIX_HOST", "0.0.0.0")
+)
+@click.option(
+    "--port",
+    type=int,
+    default=lambda: int(os.environ.get("BONDFOUNDRY_FIX_PORT", "9876")),
+)
+def run_acceptor(sessions: str, mcp_url: str, host: str, port: int) -> None:
+    """Run the FIX 4.4 acceptor."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    try:
+        from bondfoundry.observability import init_tracing
+        from bondfoundry.observability.instrumentation import instrument_httpx
+        init_tracing("bondfoundry-fix-acceptor")
+        instrument_httpx()
+    except Exception:  # noqa: BLE001
+        pass
+    mapping = load_sessions(Path(sessions))
+    if not len(mapping):
+        raise click.ClickException("no FIX sessions loaded — refuse to start")
+    router = OrderRouter(mcp_url=mcp_url)
+    acceptor = FixAcceptor(mapping=mapping, router=router, bind_host=host, bind_port=port)
+
+    async def _serve() -> None:
+        try:
+            await acceptor.serve_forever()
+        finally:
+            await acceptor.stop()
+            await router.aclose()
+
+    asyncio.run(_serve())
+
+
+__all__ = ["run_acceptor"]

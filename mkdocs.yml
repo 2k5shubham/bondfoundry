@@ -1,0 +1,279 @@
+site_name: BondFoundry
+site_description: >-
+  The governance fabric for AI agents on the buy-side fixed-income desk.
+  Open reference architecture for putting Claude-backed agents in front of
+  pricing, risk, curve ingestion, and trade booking — without losing the
+  SoD, materiality, HITL, and audit controls a buy-side compliance team
+  requires.
+site_author: BondFoundry contributors
+site_url: https://bondfoundry.dev
+repo_url: https://github.com/bondfoundry/bondfoundry
+repo_name: bondfoundry/bondfoundry
+edit_uri: edit/main/documentation/
+copyright: MIT licensed. Copyright &copy; 2026 BondFoundry contributors.
+
+# Engineering ADRs live in `docs/`; the audience-facing site lives in `documentation/`.
+docs_dir: documentation
+site_dir: site
+
+theme:
+  name: material
+  language: en
+  logo: assets/logo-mark.svg
+  favicon: assets/favicon.svg
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: blue
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: blue
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.tracking
+    - search.suggest
+    - search.highlight
+    - content.tabs.link
+    - content.code.copy
+    - content.action.edit
+    - content.action.view
+    - toc.follow
+
+extra_css:
+  - assets/extra.css
+
+plugins:
+  - search
+  - redirects:
+      redirect_maps: {}
+  - llmstxt:
+      full_output: llms-full.txt
+      markdown_description: |-
+        BondFoundry is the governance fabric for AI agents on the buy-side
+        fixed-income desk. Open reference architecture covering pricing,
+        risk, curve ingestion, and trade booking with SoD, materiality
+        thresholds, HITL approvals, append-only audit, and a
+        four-dimension eval harness.
+      sections:
+        Documentation:
+          - "*.md"
+          - "**/*.md"
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: en
+          default: true
+          name: English
+          build: true
+        - locale: de
+          name: Deutsch
+          build: true
+        - locale: fr
+          name: Français
+          build: true
+        - locale: ja
+          name: 日本語
+          build: true
+  - meta-descriptions:
+      export_csv: false
+  - minify:
+      minify_html: true
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: "#"
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - Why BondFoundry:
+    - About: about/why-open-source.md
+    - Roadmap: about/roadmap.md
+    - Security review: about/security-review.md
+    - Versioning: about/versioning-and-deprecation.md
+    - Launch announcement: about/launch-announcement.md
+    - Community: about/community.md
+  - Concepts:
+    - The policy gate: concepts/the-policy-gate.md
+    - The approval envelope: concepts/the-approval-envelope.md
+    - Audit trail: concepts/audit-trail.md
+    - Materiality: concepts/materiality.md
+    - Segregation of duties: concepts/segregation-of-duties.md
+    - HITL approvals: concepts/hitl-approvals.md
+    - Tier routing: concepts/tier-routing.md
+    - Multi-tenant isolation: concepts/multi-tenant-isolation.md
+    - Portfolio ACLs: concepts/portfolio-acls.md
+    - Decimal end-to-end: concepts/decimal-end-to-end.md
+    - Instrument reference data: concepts/instrument-reference-data.md
+    - Curve providers: concepts/curve-providers.md
+  - For FINOS reviewers:
+    - Index: for-finos/index.md
+    - AIGF v2.0 mapping (auto-generated): for-finos/aigf-mapping.md
+    - v2.0 agentic mitigations: for-finos/aigf-v2-agentic-mitigations.md
+    - Cross-framework (NIST / EU AI Act / ISO 42001 / SR 11-7 / OWASP / MAS): for-finos/cross-framework.md
+    - Auditor evidence kit: for-finos/auditor-evidence-kit.md
+    - Tier-3 decision audit: for-finos/tier3-decision-audit.md
+    - RI submission status: for-finos/ri-submission-status.md
+    - Adopt this for your domain: for-finos/adopt-this-for-your-domain.md
+  - Demo workload (buy-side):
+    - Index: for-buy-side/index.md
+    - What is BondFoundry: for-buy-side/what-is-bondfoundry.md
+    - Daily workflow: for-buy-side/daily-workflow.md
+    - Escalation paths: for-buy-side/escalation-paths.md
+  - For quants:
+    - Index: for-quants/index.md
+    - Eval harness: for-quants/eval-harness.md
+    - Integration patterns: for-quants/integration-patterns.md
+    - MCP as contract: for-quants/mcp-as-contract.md
+    - Model-agnostic design: for-quants/model-agnostic-design.md
+    - Policy gate pattern: for-quants/policy-gate-pattern.md
+    - Threat model summary: for-quants/threat-model-summary.md
+    - vs LangChain & AutoGen: for-quants/vs-langchain-and-autogen.md
+  - For compliance:
+    - Audit evidence pack: for-compliance/audit-evidence-package.md
+    - Control mapping (detailed): for-compliance/control-mapping-detailed.md
+    - One-pager: for-compliance/one-pager.md
+    - Sample PBC list: for-compliance/sample-pbc-list.md
+    - Walkthrough script: for-compliance/walkthrough-script.md
+  - For CIOs:
+    - Pitch deck: for-cios/pitch-deck.md
+    - Risk register impact: for-cios/risk-register-impact.md
+    - Total cost of ownership: for-cios/total-cost-of-ownership.md
+    - ROI calculator: for-cios/roi-calculator.md
+  - For engineers:
+    - Index: for-engineers/index.md
+    - Architecture at a glance: for-engineers/architecture-at-a-glance.md
+    - Concurrency model: for-engineers/concurrency-model.md
+    - Extending BondFoundry: for-engineers/extending-bondfoundry.md
+    - Adding a curve provider: for-engineers/adding-a-curve-provider.md
+    - Adding a trade feed: for-engineers/adding-a-trade-feed.md
+    - MCP internals: for-engineers/mcp-internals.md
+    - Audit log design: for-engineers/audit-log-design.md
+    - Fastworker operations: for-engineers/fastworker-operations.md
+    - Database conventions: for-engineers/database-conventions.md
+  - Integrations:
+    - Overview: integrations/overview.md
+    - Bring your own: integrations/bring-your-own.md
+    - CSV and batch: integrations/csv-and-batch.md
+    - Market data — ECB: integrations/market-data-ecb.md
+    - Market data — US Treasury: integrations/market-data-us-treasury.md
+    - Market data — Bloomberg: integrations/market-data-bloomberg.md
+    - Market data — Refinitiv: integrations/market-data-refinitiv.md
+    - OMS — FIX: integrations/oms-fix.md
+    - OMS — REST: integrations/oms-rest.md
+    - SSO — Microsoft Entra ID: integrations/sso-entra-id.md
+    - SSO — Okta: integrations/sso-okta.md
+    - SSO — Google Workspace: integrations/sso-google-workspace.md
+    - SSO — Auth0: integrations/sso-auth0.md
+    - SSO — Cloudflare Access: integrations/sso-cloudflare-access.md
+    - SSO — oauth2-proxy (SAML): integrations/sso-saml-via-oauth2-proxy.md
+    - Slack: integrations/slack.md
+    - Teams: integrations/teams.md
+  - Operations:
+    - Daily: operations/daily.md
+    - End-of-day: operations/eod-operations.md
+    - Month-end: operations/month-end.md
+    - Quarter-end: operations/quarter-end.md
+    - Year-end: operations/year-end.md
+    - Incident playbook: operations/incident-playbook.md
+    - Audit season: operations/audit-season.md
+    - Backup &amp; restore: operations/backup-and-restore.md
+    - Secret rotation: operations/secret-rotation.md
+  - Policy library:
+    - Overview: policy-library/overview.md
+    - Rates desk: policy-library/starter-policies/rates-desk.md
+    - Credit desk: policy-library/starter-policies/credit-desk.md
+    - Multi-strategy fund: policy-library/starter-policies/multi-strategy-fund.md
+    - Treasury asset manager: policy-library/starter-policies/treasury-asset-manager.md
+    - Hedge fund (FI arb): policy-library/starter-policies/hedge-fund-fixed-income-arb.md
+    - Family office: policy-library/starter-policies/family-office.md
+    - Pension fund: policy-library/starter-policies/pension-fund.md
+    - Sovereign wealth: policy-library/starter-policies/sovereign-wealth.md
+    - Pre-launch fund: policy-library/starter-policies/pre-launch-fund.md
+  - Adoption:
+    - 30/60/90 pilot plan: adoption/30-60-90-pilot-plan.md
+    - Change management: adoption/change-management.md
+    - Data readiness checklist: adoption/data-readiness-checklist.md
+    - Moving from Aladdin: adoption/moving-from-aladdin.md
+    - Moving from Bloomberg AIM: adoption/moving-from-bloomberg-aim.md
+    - Moving from spreadsheets: adoption/moving-from-spreadsheets.md
+    - Stakeholder briefing: adoption/stakeholder-briefing.md
+    - Pilot success criteria: adoption/pilot-success-criteria.md
+    - Automation comfort ladder: adoption/automation-comfort-ladder.md
+  - Tutorials:
+    - Quick start: tutorials/quick-start.md
+    - First chat turn: tutorials/first-chat-turn.md
+    - First trade with HITL: tutorials/first-trade-with-hitl.md
+    - Configure OIDC with Entra ID: tutorials/configure-oidc-with-entra-id.md
+    - Run an eval: tutorials/run-an-eval.md
+    - Write a policy: tutorials/write-a-policy.md
+    - Add a curve provider: tutorials/add-a-curve-provider.md
+    - Add a tenant: tutorials/add-a-tenant.md
+    - Restore from backup: tutorials/restore-from-backup.md
+  - Workflows:
+    - End-of-day: workflows/end-of-day.md
+    - Scenario analysis: workflows/scenario-analysis.md
+    - Curve ingestion: workflows/curve-ingestion.md
+    - Trade booking: workflows/trade-booking.md
+    - Portfolio rebalance: workflows/portfolio-rebalance.md
+    - Intraday risk monitoring: workflows/intraday-risk-monitoring.md
+  - Reference:
+    - Environment variables: reference/env-vars.md
+    - CLI: reference/cli.md
+    - MCP tools: reference/mcp-tools.md
+    - MCP resources: reference/mcp-resources.md
+    - REST API: reference/rest-api.md
+    - policy.yaml schema: reference/policy-yaml-schema.md
+    - audit_events schema: reference/audit-events-schema.md
+    - Error codes: reference/error-codes.md
+  - Case studies:
+    - Rates desk (mid-size AM): case-studies/rates-desk-mid-size-asset-manager.md
+    - Credit fund ($50B AUM): case-studies/credit-fund-50bn-aum.md
+    - Family office (multi-asset): case-studies/family-office-multi-asset.md
+    - Corporate treasury: case-studies/corporate-treasury.md
+    - Pension fund lifecycle: case-studies/pension-fund-lifecycle.md
+    - Sovereign wealth: case-studies/sovereign-wealth-multi-currency.md
+    - Hedge fund (FI arb): case-studies/hedge-fund-fixed-income-arb.md
+    - Pre-launch fund: case-studies/pre-launch-fund-controls-buildout.md
+  - Long-form questions:
+    - Audit trail for AI bond pricing: questions/audit-trail-for-ai-bond-pricing.md
+    - Evals for trading LLM: questions/evals-for-trading-llm.md
+    - HITL for trade booking: questions/how-to-add-human-in-the-loop-to-trade-booking.md
+    - Integrate Claude with Bloomberg: questions/integrate-claude-with-bloomberg-for-pricing.md
+    - MCP server for fixed income: questions/mcp-server-for-fixed-income.md
+    - Open-source trade governance MCP: questions/open-source-trade-governance-mcp.md
+    - PII & MNPI in fixed income AI: questions/pii-and-mnpi-in-fixed-income-ai.md
+    - SEC/FINRA guidance on buy-side AI: questions/sec-and-finra-guidance-on-ai-on-the-buy-side.md
+    - Evaluate accuracy of AI bond pricing: questions/evaluate-accuracy-of-ai-bond-pricing.md
+    - Multi-fund portfolio ACL: questions/multi-fund-portfolio-acl.md
+  - Glossary: glossary.md
+  - FAQ: faq.md

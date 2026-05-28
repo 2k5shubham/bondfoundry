@@ -1,0 +1,14 @@
+sessions:
+  - sender_comp_id: "OMS01"
+    target_comp_id: "BONDFOUNDRY"
+    tenant_id: demo
+    portfolio_id: demo:treasury
+    fix_actor_id: engine:fix:oms01
+    allowed_tools: [create_trade]
+
+  - sender_comp_id: "OMS-EUR"
+    target_comp_id: "BONDFOUNDRY"
+    tenant_id: demo
+    portfolio_id: demo:eur-rates
+    fix_actor_id: engine:fix:oms-eur
+    allowed_tools: [create_trade]

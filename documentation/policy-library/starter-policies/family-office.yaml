@@ -1,0 +1,4 @@
+# Family office — conservative; small team; broad LLM blocklist.
+materiality_usd: 250000
+require_rationale_above_usd: 25000
+llm_blocked_tools: ['create_trade', 'delete_instrument', 'purge_trades', 'update_portfolio_policy']

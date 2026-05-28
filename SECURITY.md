@@ -1,0 +1,60 @@
+# Security policy
+
+BondFoundry is alpha software and has not been pen-tested against a
+production-grade adversary. We disclose known constraints openly so
+adopters can decide what's safe for their environment.
+
+## Reporting a vulnerability
+
+Email `security@bondfoundry.dev` (or open a GitHub security advisory in
+this repo). Please include:
+
+- Affected component (`bondfoundry_engine`, `bondfoundry_agent`, `bondfoundry_policy`, `bondfoundry_authlib`, `web`)
+- Reproduction steps + expected vs actual behaviour
+- Proof of concept where possible
+- Disclosure window you'd like us to honour (we default to 90 days from acknowledgement)
+
+We respond within 3 business days. Critical findings (RCE, auth bypass,
+audit-log tampering) trigger an emergency release; everything else
+ships in the next regular minor.
+
+## Supported versions
+
+Only the latest minor receives security fixes during alpha. Once we
+cut v1.0 we'll support the latest two minors per the [versioning
+policy](documentation/about/versioning-and-deprecation.md).
+
+## Trust boundary — read this before deploying
+
+Two deployment topologies are supported. Picking the wrong one is a
+critical misconfiguration:
+
+| `BONDFOUNDRY_AUTH_BACKEND` | Required topology | Failure mode |
+|---|---|---|
+| `header-trust` (default) | The agent + engine REST MUST be behind a reverse proxy that validates the upstream IdP and injects `X-Actor-Id`. The proxy is the trust boundary. | If exposed to the open internet, anyone can set `X-Actor-Id` and there is no authentication at all. |
+| `oidc` | The agent terminates OIDC directly. `BONDFOUNDRY_OIDC_*` must be set; JWKS verification happens on every Bearer-token request. | Token validation failures fail closed (401). |
+
+The engine MCP at `:8001` is intended for server-to-server use from
+the agent service only. Do not expose it to the internet without an
+authenticating proxy.
+
+## Audit log integrity
+
+`audit_events` carries `BEFORE UPDATE` / `BEFORE DELETE` triggers that
+raise. Once written, rows cannot be modified by application code.
+Schema changes that drop or rewrite these triggers must be flagged in
+review and recorded as a control change in the SOC 2 evidence pack.
+
+## Known limitations (alpha)
+
+- No rate limit on `/chat/stream` — a long-running session can consume worker capacity. We recommend pairing the agent with a reverse-proxy rate limiter.
+- The fastworker control plane has no built-in auth; only expose its TCP port inside the cluster.
+- The Vue UI is bundled with the agent in single-container deployments; serve from a different origin in zero-trust deployments and set CORS explicitly.
+- `delete_instrument` cascades through orphaned trades/positions only via DB FKs. Backfill orphan rows before deleting historical reference data.
+- No SBOM publication yet; we generate one locally via `uv pip compile` but don't sign it. This is on the v1.0 path.
+
+## Dependencies + provenance
+
+We pin every dependency in `uv.lock`. Adopters should rebuild the
+images from source rather than using prebuilt registry artifacts until
+we sign releases (post-v1.0).

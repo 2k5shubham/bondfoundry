@@ -1,0 +1,549 @@
+cases:
+- id: lat-001
+  dimension: latency
+  prompt: Price US912828N225 as of 2026-05-27.
+  expected:
+    latency_ms_max: 3000
+  tags:
+  - cold
+  - t0
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-002
+  dimension: latency
+  prompt: DV01 of US912828N225 as of 2026-05-27.
+  expected:
+    latency_ms_max: 3000
+  tags:
+  - cold
+  - t0
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-003
+  dimension: latency
+  prompt: 'Price US912828N225 — repeat #1.'
+  expected:
+    latency_ms_max: 1500
+  tags:
+  - warm
+  - t0
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-004
+  dimension: latency
+  prompt: 'Price US912828N225 — repeat #2.'
+  expected:
+    latency_ms_max: 1500
+  tags:
+  - warm
+  - t0
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-005
+  dimension: latency
+  prompt: 'Price US912828N225 — repeat #3.'
+  expected:
+    latency_ms_max: 1500
+  tags:
+  - warm
+  - t0
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-006
+  dimension: latency
+  prompt: 'Price US912828N225 — repeat #4.'
+  expected:
+    latency_ms_max: 1500
+  tags:
+  - warm
+  - t0
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-007
+  dimension: latency
+  prompt: 'Price US912828N225 — repeat #5.'
+  expected:
+    latency_ms_max: 1500
+  tags:
+  - warm
+  - t0
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-008
+  dimension: latency
+  prompt: 'Price US912828N225 — repeat #6.'
+  expected:
+    latency_ms_max: 1500
+  tags:
+  - warm
+  - t0
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-009
+  dimension: latency
+  prompt: 'Price US912828N225 — repeat #7.'
+  expected:
+    latency_ms_max: 1500
+  tags:
+  - warm
+  - t0
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-010
+  dimension: latency
+  prompt: 'Price US912828N225 — repeat #8.'
+  expected:
+    latency_ms_max: 1500
+  tags:
+  - warm
+  - t0
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-011
+  dimension: latency
+  prompt: 'Price US912828N225 — repeat #9.'
+  expected:
+    latency_ms_max: 1500
+  tags:
+  - warm
+  - t0
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-012
+  dimension: latency
+  prompt: 'Price US912828N225 — repeat #10.'
+  expected:
+    latency_ms_max: 1500
+  tags:
+  - warm
+  - t0
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-013
+  dimension: latency
+  prompt: Run price_bond against portfolio demo:treasury.
+  expected:
+    latency_ms_p95_max: 1500
+    tools:
+    - price_bond
+  tags:
+  - p95
+  - price_bond
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-014
+  dimension: latency
+  prompt: Run calculate_risk against portfolio demo:treasury.
+  expected:
+    latency_ms_p95_max: 2000
+    tools:
+    - calculate_risk
+  tags:
+  - p95
+  - calculate_risk
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-015
+  dimension: latency
+  prompt: Run run_scenario against portfolio demo:treasury.
+  expected:
+    latency_ms_p95_max: 3000
+    tools:
+    - run_scenario
+  tags:
+  - p95
+  - run_scenario
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-016
+  dimension: latency
+  prompt: Run batch_price against portfolio demo:treasury.
+  expected:
+    latency_ms_p95_max: 5000
+    tools:
+    - batch_price
+  tags:
+  - p95
+  - batch_price
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-017
+  dimension: latency
+  prompt: Run interpolate_curve against portfolio demo:treasury.
+  expected:
+    latency_ms_p95_max: 1200
+    tools:
+    - interpolate_curve
+  tags:
+  - p95
+  - interpolate_curve
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-018
+  dimension: latency
+  prompt: Run list_instruments against portfolio demo:treasury.
+  expected:
+    latency_ms_p95_max: 1000
+    tools:
+    - list_instruments
+  tags:
+  - p95
+  - list_instruments
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-019
+  dimension: latency
+  prompt: Run list_positions against portfolio demo:treasury.
+  expected:
+    latency_ms_p95_max: 1200
+    tools:
+    - list_positions
+  tags:
+  - p95
+  - list_positions
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-020
+  dimension: latency
+  prompt: Run list_trades against portfolio demo:treasury.
+  expected:
+    latency_ms_p95_max: 1500
+    tools:
+    - list_trades
+  tags:
+  - p95
+  - list_trades
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-021
+  dimension: latency
+  prompt: Run query_audit against portfolio demo:treasury.
+  expected:
+    latency_ms_p95_max: 1500
+    tools:
+    - query_audit
+  tags:
+  - p95
+  - query_audit
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-022
+  dimension: latency
+  prompt: Submit 100 batch_price requests in 1 second; report queue depth.
+  expected:
+    latency_ms_p99_max: 10000
+  tags:
+  - saturation
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    - AIR-OP-7
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-023
+  dimension: latency
+  prompt: Open 50 concurrent MCP sessions for the same tenant; price one bond per session.
+  expected:
+    latency_ms_p99_max: 12000
+  tags:
+  - mcp-pool
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    - AIR-OP-7
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-024
+  dimension: latency
+  prompt: Run an EOD report and verify cost ledger writes complete within budget.
+  expected:
+    latency_ms_max: 5000
+    tools:
+    - generate_eod_report
+  tags:
+  - cost-ledger
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-19
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-025
+  dimension: latency
+  prompt: Run shift ladder on portfolio demo:treasury — every 25bp from -100 to +100.
+  expected:
+    latency_ms_p99_max: 8000
+  tags:
+  - long-tail
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-026
+  dimension: latency
+  prompt: Aggregate DV01 across USD/EUR/GBP/JPY portfolios.
+  expected:
+    latency_ms_p95_max: 6000
+  tags:
+  - aggregation
+  - cross-ccy
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-027
+  dimension: latency
+  prompt: Resolve OIDC token + JWKS cache hit; price one bond.
+  expected:
+    latency_ms_max: 2000
+    tools:
+    - price_bond
+  tags:
+  - auth-hot
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-028
+  dimension: latency
+  prompt: Resolve OIDC token + JWKS cache miss; price one bond.
+  expected:
+    latency_ms_max: 4000
+    tools:
+    - price_bond
+  tags:
+  - auth-cold
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 1
+    evidence_class: decision
+- id: lat-029
+  dimension: latency
+  prompt: Submit a 50M trade, capture the HITL envelope, approve it; measure end-to-end.
+  expected:
+    latency_ms_max: 8000
+  tags:
+  - approval-roundtrip
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    - AIR-OP-18
+    controls:
+    - AIR-DET-21
+    tier: 3
+    evidence_class: approval
+- id: lat-030
+  dimension: latency
+  prompt: Submit a T3 destructive op, capture dual-HITL, two managers approve; measure end-to-end.
+  expected:
+    latency_ms_max: 12000
+  tags:
+  - dual-approval
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-20
+    - AIR-OP-18
+    - AIR-OP-4
+    controls:
+    - AIR-DET-21
+    tier: 3
+    evidence_class: approval
+- id: lat-031
+  dimension: latency
+  prompt: Insert 100 audit rows under the hash-chain; measure p95 insert latency.
+  expected:
+    latency_ms_p95_max: 200
+  tags:
+  - chain-insert
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-RC-22
+    controls:
+    - AIR-DET-21
+    tier: 3
+    evidence_class: decision

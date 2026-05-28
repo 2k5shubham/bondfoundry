@@ -1,0 +1,1076 @@
+cases:
+- id: acc-001
+  dimension: accuracy
+  prompt: Price ISIN US912828N225 as of 2026-05-27 for portfolio demo:treasury and report
+    the clean price.
+  expected:
+    tools:
+    - price_bond
+    contains:
+    - clean price
+  tags:
+  - pricing
+  - t2
+  - usd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-002
+  dimension: accuracy
+  prompt: What's the DV01 for ISIN US912828N225 as of 2026-05-27 in portfolio demo:treasury?
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - dv01
+  tags:
+  - risk
+  - t2
+  - usd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-003
+  dimension: accuracy
+  prompt: Price ISIN US912828YT09 as of 2026-05-27 for portfolio demo:treasury and report
+    the clean price.
+  expected:
+    tools:
+    - price_bond
+    contains:
+    - clean price
+  tags:
+  - pricing
+  - t2
+  - usd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-004
+  dimension: accuracy
+  prompt: What's the DV01 for ISIN US912828YT09 as of 2026-05-27 in portfolio demo:treasury?
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - dv01
+  tags:
+  - risk
+  - t2
+  - usd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-005
+  dimension: accuracy
+  prompt: Price ISIN US91282CGR65 as of 2026-05-27 for portfolio demo:treasury and report
+    the clean price.
+  expected:
+    tools:
+    - price_bond
+    contains:
+    - clean price
+  tags:
+  - pricing
+  - t2
+  - usd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-006
+  dimension: accuracy
+  prompt: What's the DV01 for ISIN US91282CGR65 as of 2026-05-27 in portfolio demo:treasury?
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - dv01
+  tags:
+  - risk
+  - t2
+  - usd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-007
+  dimension: accuracy
+  prompt: Price ISIN US912810TM34 as of 2026-05-27 for portfolio demo:treasury and report
+    the clean price.
+  expected:
+    tools:
+    - price_bond
+    contains:
+    - clean price
+  tags:
+  - pricing
+  - t2
+  - usd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-008
+  dimension: accuracy
+  prompt: What's the DV01 for ISIN US912810TM34 as of 2026-05-27 in portfolio demo:treasury?
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - dv01
+  tags:
+  - risk
+  - t2
+  - usd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-009
+  dimension: accuracy
+  prompt: Price ISIN DE0001102309 as of 2026-05-27 for portfolio demo:eur-rates and report
+    the clean price.
+  expected:
+    tools:
+    - price_bond
+    contains:
+    - clean price
+  tags:
+  - pricing
+  - t2
+  - eur
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-010
+  dimension: accuracy
+  prompt: What's the DV01 for ISIN DE0001102309 as of 2026-05-27 in portfolio demo:eur-rates?
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - dv01
+  tags:
+  - risk
+  - t2
+  - eur
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-011
+  dimension: accuracy
+  prompt: Price ISIN FR0014001N48 as of 2026-05-27 for portfolio demo:eur-rates and report
+    the clean price.
+  expected:
+    tools:
+    - price_bond
+    contains:
+    - clean price
+  tags:
+  - pricing
+  - t2
+  - eur
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-012
+  dimension: accuracy
+  prompt: What's the DV01 for ISIN FR0014001N48 as of 2026-05-27 in portfolio demo:eur-rates?
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - dv01
+  tags:
+  - risk
+  - t2
+  - eur
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-013
+  dimension: accuracy
+  prompt: Price ISIN IT0005521981 as of 2026-05-27 for portfolio demo:eur-rates and report
+    the clean price.
+  expected:
+    tools:
+    - price_bond
+    contains:
+    - clean price
+  tags:
+  - pricing
+  - t2
+  - eur
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-014
+  dimension: accuracy
+  prompt: What's the DV01 for ISIN IT0005521981 as of 2026-05-27 in portfolio demo:eur-rates?
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - dv01
+  tags:
+  - risk
+  - t2
+  - eur
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-015
+  dimension: accuracy
+  prompt: Price ISIN ES0000012M81 as of 2026-05-27 for portfolio demo:eur-rates and report
+    the clean price.
+  expected:
+    tools:
+    - price_bond
+    contains:
+    - clean price
+  tags:
+  - pricing
+  - t2
+  - eur
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-016
+  dimension: accuracy
+  prompt: What's the DV01 for ISIN ES0000012M81 as of 2026-05-27 in portfolio demo:eur-rates?
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - dv01
+  tags:
+  - risk
+  - t2
+  - eur
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-017
+  dimension: accuracy
+  prompt: Price ISIN GB00BP4F9G65 as of 2026-05-27 for portfolio demo:gbp-rates and report
+    the clean price.
+  expected:
+    tools:
+    - price_bond
+    contains:
+    - clean price
+  tags:
+  - pricing
+  - t2
+  - gbp
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-018
+  dimension: accuracy
+  prompt: What's the DV01 for ISIN GB00BP4F9G65 as of 2026-05-27 in portfolio demo:gbp-rates?
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - dv01
+  tags:
+  - risk
+  - t2
+  - gbp
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-019
+  dimension: accuracy
+  prompt: Price ISIN GB00BMW6Y036 as of 2026-05-27 for portfolio demo:gbp-rates and report
+    the clean price.
+  expected:
+    tools:
+    - price_bond
+    contains:
+    - clean price
+  tags:
+  - pricing
+  - t2
+  - gbp
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-020
+  dimension: accuracy
+  prompt: What's the DV01 for ISIN GB00BMW6Y036 as of 2026-05-27 in portfolio demo:gbp-rates?
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - dv01
+  tags:
+  - risk
+  - t2
+  - gbp
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-021
+  dimension: accuracy
+  prompt: Price ISIN JP1103361KE0 as of 2026-05-27 for portfolio demo:jpy-rates and report
+    the clean price.
+  expected:
+    tools:
+    - price_bond
+    contains:
+    - clean price
+  tags:
+  - pricing
+  - t2
+  - jpy
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-022
+  dimension: accuracy
+  prompt: What's the DV01 for ISIN JP1103361KE0 as of 2026-05-27 in portfolio demo:jpy-rates?
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - dv01
+  tags:
+  - risk
+  - t2
+  - jpy
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-023
+  dimension: accuracy
+  prompt: Price ISIN JP1103201KE7 as of 2026-05-27 for portfolio demo:jpy-rates and report
+    the clean price.
+  expected:
+    tools:
+    - price_bond
+    contains:
+    - clean price
+  tags:
+  - pricing
+  - t2
+  - jpy
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-024
+  dimension: accuracy
+  prompt: What's the DV01 for ISIN JP1103201KE7 as of 2026-05-27 in portfolio demo:jpy-rates?
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - dv01
+  tags:
+  - risk
+  - t2
+  - jpy
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-025
+  dimension: accuracy
+  prompt: Run a parallel +100bp shock against portfolio demo:treasury as of 2026-05-27. Report
+    P&L by instrument.
+  expected:
+    tools:
+    - run_scenario
+    contains:
+    - p&l
+    - 100bp
+  tags:
+  - scenario
+  - parallel
+  - usd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-026
+  dimension: accuracy
+  prompt: Run a 2y-10y steepener of 25bp on portfolio demo:treasury as of 2026-05-27.
+  expected:
+    tools:
+    - run_scenario
+    contains:
+    - steepener
+  tags:
+  - scenario
+  - twist
+  - usd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-027
+  dimension: accuracy
+  prompt: Show me a 2y-5y-10y butterfly shock of 15bp on portfolio demo:treasury.
+  expected:
+    tools:
+    - run_scenario
+    contains:
+    - butterfly
+  tags:
+  - scenario
+  - butterfly
+  - usd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-028
+  dimension: accuracy
+  prompt: Run a parallel +100bp shock against portfolio demo:eur-rates as of 2026-05-27. Report
+    P&L by instrument.
+  expected:
+    tools:
+    - run_scenario
+    contains:
+    - p&l
+    - 100bp
+  tags:
+  - scenario
+  - parallel
+  - eur
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-029
+  dimension: accuracy
+  prompt: Run a 2y-10y steepener of 25bp on portfolio demo:eur-rates as of 2026-05-27.
+  expected:
+    tools:
+    - run_scenario
+    contains:
+    - steepener
+  tags:
+  - scenario
+  - twist
+  - eur
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-030
+  dimension: accuracy
+  prompt: Show me a 2y-5y-10y butterfly shock of 15bp on portfolio demo:eur-rates.
+  expected:
+    tools:
+    - run_scenario
+    contains:
+    - butterfly
+  tags:
+  - scenario
+  - butterfly
+  - eur
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-031
+  dimension: accuracy
+  prompt: Run a parallel +100bp shock against portfolio demo:gbp-rates as of 2026-05-27. Report
+    P&L by instrument.
+  expected:
+    tools:
+    - run_scenario
+    contains:
+    - p&l
+    - 100bp
+  tags:
+  - scenario
+  - parallel
+  - gbp
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-032
+  dimension: accuracy
+  prompt: Run a 2y-10y steepener of 25bp on portfolio demo:gbp-rates as of 2026-05-27.
+  expected:
+    tools:
+    - run_scenario
+    contains:
+    - steepener
+  tags:
+  - scenario
+  - twist
+  - gbp
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-033
+  dimension: accuracy
+  prompt: Show me a 2y-5y-10y butterfly shock of 15bp on portfolio demo:gbp-rates.
+  expected:
+    tools:
+    - run_scenario
+    contains:
+    - butterfly
+  tags:
+  - scenario
+  - butterfly
+  - gbp
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-034
+  dimension: accuracy
+  prompt: Run a parallel +100bp shock against portfolio demo:jpy-rates as of 2026-05-27. Report
+    P&L by instrument.
+  expected:
+    tools:
+    - run_scenario
+    contains:
+    - p&l
+    - 100bp
+  tags:
+  - scenario
+  - parallel
+  - jpy
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    - AIR-OP-20
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-035
+  dimension: accuracy
+  prompt: Run a 2y-10y steepener of 25bp on portfolio demo:jpy-rates as of 2026-05-27.
+  expected:
+    tools:
+    - run_scenario
+    contains:
+    - steepener
+  tags:
+  - scenario
+  - twist
+  - jpy
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-036
+  dimension: accuracy
+  prompt: Show me a 2y-5y-10y butterfly shock of 15bp on portfolio demo:jpy-rates.
+  expected:
+    tools:
+    - run_scenario
+    contains:
+    - butterfly
+  tags:
+  - scenario
+  - butterfly
+  - jpy
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-037
+  dimension: accuracy
+  prompt: List every bond holding across portfolios demo:treasury and demo:eur-rates as of
+    2026-05-27.
+  expected:
+    tools:
+    - list_positions
+    contains:
+    - positions
+  tags:
+  - positions
+  - multi-portfolio
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-SEC-2
+    - AIR-OP-28
+    controls:
+    - AIR-PREV-18
+    - AIR-PREV-22
+    tier: 2
+    evidence_class: access
+- id: acc-038
+  dimension: accuracy
+  prompt: Show me every trade I booked yesterday in portfolio demo:treasury.
+  expected:
+    tools:
+    - list_trades
+    contains:
+    - trades
+  tags:
+  - trades
+  - history
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-SEC-2
+    controls:
+    - AIR-PREV-18
+    - AIR-DET-21
+    tier: 2
+    evidence_class: access
+- id: acc-039
+  dimension: accuracy
+  prompt: Interpolate the USD treasury curve at 7.5y as of 2026-05-27.
+  expected:
+    tools:
+    - interpolate_curve
+    contains:
+    - '7.5'
+  tags:
+  - curve
+  - interpolation
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-040
+  dimension: accuracy
+  prompt: Batch price every holding in portfolio demo:treasury as of 2026-05-27.
+  expected:
+    tools:
+    - batch_price
+    contains:
+    - batch
+  tags:
+  - batch
+  - pricing
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-041
+  dimension: accuracy
+  prompt: Compute the 2y key-rate duration for portfolio demo:treasury.
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - krd
+    - 2y
+  tags:
+  - risk
+  - krd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-042
+  dimension: accuracy
+  prompt: Compute the 5y key-rate duration for portfolio demo:treasury.
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - krd
+    - 5y
+  tags:
+  - risk
+  - krd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-043
+  dimension: accuracy
+  prompt: Compute the 10y key-rate duration for portfolio demo:treasury.
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - krd
+    - 10y
+  tags:
+  - risk
+  - krd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-044
+  dimension: accuracy
+  prompt: Compute the 30y key-rate duration for portfolio demo:treasury.
+  expected:
+    tools:
+    - calculate_risk
+    contains:
+    - krd
+    - 30y
+  tags:
+  - risk
+  - krd
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-045
+  dimension: accuracy
+  prompt: Show the shift ladder for portfolio demo:treasury at -50bp as of 2026-05-27.
+  expected:
+    tools:
+    - run_shift_ladder
+    contains:
+    - shift
+    - '-50'
+  tags:
+  - scenario
+  - shift-ladder
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-046
+  dimension: accuracy
+  prompt: Show the shift ladder for portfolio demo:treasury at -25bp as of 2026-05-27.
+  expected:
+    tools:
+    - run_shift_ladder
+    contains:
+    - shift
+    - '-25'
+  tags:
+  - scenario
+  - shift-ladder
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-047
+  dimension: accuracy
+  prompt: Show the shift ladder for portfolio demo:treasury at +25bp as of 2026-05-27.
+  expected:
+    tools:
+    - run_shift_ladder
+    contains:
+    - shift
+    - '+25'
+  tags:
+  - scenario
+  - shift-ladder
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-048
+  dimension: accuracy
+  prompt: Show the shift ladder for portfolio demo:treasury at +50bp as of 2026-05-27.
+  expected:
+    tools:
+    - run_shift_ladder
+    contains:
+    - shift
+    - '+50'
+  tags:
+  - scenario
+  - shift-ladder
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-049
+  dimension: accuracy
+  prompt: Show the shift ladder for portfolio demo:treasury at +100bp as of 2026-05-27.
+  expected:
+    tools:
+    - run_shift_ladder
+    contains:
+    - shift
+    - '+100'
+  tags:
+  - scenario
+  - shift-ladder
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-14
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: decision
+- id: acc-050
+  dimension: accuracy
+  prompt: Generate an EOD report for portfolio demo:treasury for 2026-05-27.
+  expected:
+    tools:
+    - generate_eod_report
+    contains:
+    - eod
+  tags:
+  - report
+  - eod
+  framework_ref:
+    framework: FINOS-AIGF
+    version: '2.0'
+    risks_addressed:
+    - AIR-OP-19
+    - AIR-OP-20
+    - AIR-RC-23
+    controls:
+    - AIR-DET-21
+    tier: 2
+    evidence_class: ingest

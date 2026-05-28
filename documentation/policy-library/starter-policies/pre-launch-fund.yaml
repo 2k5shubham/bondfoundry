@@ -1,0 +1,4 @@
+# Pre-launch fund — lowest materiality during controls buildout.
+materiality_usd: 100000
+require_rationale_above_usd: 10000
+llm_blocked_tools: ['create_trade', 'create_instrument', 'upload_trades_csv', 'delete_instrument', 'purge_trades', 'update_portfolio_policy']
