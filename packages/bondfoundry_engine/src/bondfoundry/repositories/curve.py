@@ -130,9 +130,19 @@ class CurveRepository(BaseRepository[Curve]):
         return result.scalar_one()
 
     async def delete_curve_with_points(self, curve_id: int) -> bool:
-        """Delete curve and all its points."""
-        # Points will be deleted automatically due to cascade
-        return await self.delete(curve_id)
+        """Delete curve and all its points.
+
+        Curve metadata is tenant-shared (same as instruments), so this is
+        an engine-internal mutation rather than a tenant-scoped delete.
+        Caller is expected to be an admin / fastworker actor.
+        """
+        from sqlalchemy import delete as sa_delete
+
+        result = await self.session.execute(
+            sa_delete(self.model).where(self.model.id == curve_id)
+        )
+        rowcount = result.rowcount  # type: ignore[attr-defined]
+        return bool(rowcount and rowcount > 0)
 
     async def get_available_dates(
         self,

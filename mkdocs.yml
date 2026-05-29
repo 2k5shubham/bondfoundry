@@ -135,6 +135,11 @@ nav:
     - Decimal end-to-end: concepts/decimal-end-to-end.md
     - Instrument reference data: concepts/instrument-reference-data.md
     - Curve providers: concepts/curve-providers.md
+  - For the buy-side desk:
+    - Index: for-buy-side/index.md
+    - What is BondFoundry: for-buy-side/what-is-bondfoundry.md
+    - Daily workflow: for-buy-side/daily-workflow.md
+    - Escalation paths: for-buy-side/escalation-paths.md
   - For FINOS reviewers:
     - Index: for-finos/index.md
     - AIGF v2.0 mapping (auto-generated): for-finos/aigf-mapping.md
@@ -144,11 +149,7 @@ nav:
     - Tier-3 decision audit: for-finos/tier3-decision-audit.md
     - RI submission status: for-finos/ri-submission-status.md
     - Adopt this for your domain: for-finos/adopt-this-for-your-domain.md
-  - Demo workload (buy-side):
-    - Index: for-buy-side/index.md
-    - What is BondFoundry: for-buy-side/what-is-bondfoundry.md
-    - Daily workflow: for-buy-side/daily-workflow.md
-    - Escalation paths: for-buy-side/escalation-paths.md
+    - How to submit FINOS PRs: for-finos/how-to-submit.md
   - For quants:
     - Index: for-quants/index.md
     - Eval harness: for-quants/eval-harness.md

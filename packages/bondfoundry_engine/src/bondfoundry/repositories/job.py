@@ -104,7 +104,7 @@ class JobRepository(BaseRepository[Job]):
         worker_id: str
     ) -> Job | None:
         """Mark job as running with worker ID."""
-        job = await self.get_by_id(job_id)
+        job = await self.get_by_id_admin(job_id)
         if job and job.status == JobStatus.PENDING:
             job.status = JobStatus.RUNNING
             job.worker_id = worker_id
@@ -119,7 +119,7 @@ class JobRepository(BaseRepository[Job]):
         result: dict | None = None
     ) -> Job | None:
         """Mark job as completed with optional result."""
-        job = await self.get_by_id(job_id)
+        job = await self.get_by_id_admin(job_id)
         if job and job.status == JobStatus.RUNNING:
             job.status = JobStatus.COMPLETED
             job.completed_at = datetime.utcnow()
@@ -135,7 +135,7 @@ class JobRepository(BaseRepository[Job]):
         error_message: str
     ) -> Job | None:
         """Mark job as failed with error message."""
-        job = await self.get_by_id(job_id)
+        job = await self.get_by_id_admin(job_id)
         if job:
             job.status = JobStatus.FAILED
             job.error_message = error_message

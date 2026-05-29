@@ -159,11 +159,29 @@ class TestRateLimitMiddleware:
         assert "X-RateLimit-Remaining" in response.headers
         assert response.headers["X-RateLimit-Limit"] == "5"
 
-    def test_excludes_health_endpoint(self, app_with_rate_limit):
-        """Test excludes health endpoint from rate limiting."""
-        client = TestClient(app_with_rate_limit)
+    def test_excludes_health_endpoint(self):
+        """Test excludes the health endpoint from rate limiting.
 
-        # Make many requests to health
+        The middleware excludes its configured ``exclude_paths`` (default
+        ``/healthz``, ``/metrics``); this test pins the contract by
+        passing an explicit list so a future default change doesn't
+        silently break the assertion.
+        """
+        app = FastAPI()
+        app.add_middleware(
+            RateLimitMiddleware,
+            requests_per_minute=5,
+            exclude_paths=["/health"],
+            enabled=True,
+        )
+
+        @app.get("/health")
+        async def health_endpoint():
+            return {"status": "healthy"}
+
+        client = TestClient(app)
+
+        # Make many requests to health — none should be rate-limited.
         for _ in range(10):
             response = client.get("/health")
             assert response.status_code == 200

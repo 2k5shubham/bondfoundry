@@ -36,8 +36,8 @@ class TestBaseRepository:
         session.execute = AsyncMock()
         return session
 
-    async def test_get_by_id_returns_entity(self, mock_session):
-        """Test get_by_id returns entity when found."""
+    async def test_get_by_id_scoped_returns_entity(self, mock_session):
+        """Test get_by_id_scoped returns entity when found."""
         # Use real Instrument model for SQLAlchemy select() compatibility
         repo = BaseRepository(mock_session, Instrument)
 
@@ -46,25 +46,25 @@ class TestBaseRepository:
         mock_result.scalar_one_or_none.return_value = mock_entity
         mock_session.execute.return_value = mock_result
 
-        result = await repo.get_by_id(1)
+        result = await repo.get_by_id_scoped(1, tenant_id="demo")
 
         assert result is not None
         mock_session.execute.assert_called_once()
 
-    async def test_get_by_id_returns_none_when_not_found(self, mock_session):
-        """Test get_by_id returns None when entity not found."""
+    async def test_get_by_id_scoped_returns_none_when_not_found(self, mock_session):
+        """Test get_by_id_scoped returns None when entity not found."""
         repo = BaseRepository(mock_session, Instrument)
 
         mock_result = MagicMock()
         mock_result.scalar_one_or_none.return_value = None
         mock_session.execute.return_value = mock_result
 
-        result = await repo.get_by_id(999)
+        result = await repo.get_by_id_scoped(999, tenant_id="demo")
 
         assert result is None
 
-    async def test_get_all_returns_list(self, mock_session):
-        """Test get_all returns list of entities."""
+    async def test_get_all_scoped_returns_list(self, mock_session):
+        """Test get_all_scoped returns list of entities."""
         repo = BaseRepository(mock_session, Instrument)
 
         mock_entities = [MagicMock(id=1), MagicMock(id=2)]
@@ -72,55 +72,55 @@ class TestBaseRepository:
         mock_result.scalars.return_value.all.return_value = mock_entities
         mock_session.execute.return_value = mock_result
 
-        result = await repo.get_all(limit=10, offset=0)
+        result = await repo.get_all_scoped(tenant_id="demo", limit=10, offset=0)
 
         assert len(result) == 2
 
-    async def test_delete_returns_true_when_deleted(self, mock_session):
-        """Test delete returns True when entity is deleted."""
+    async def test_delete_scoped_returns_true_when_deleted(self, mock_session):
+        """Test delete_scoped returns True when entity is deleted."""
         repo = BaseRepository(mock_session, Instrument)
 
         mock_result = MagicMock()
         mock_result.rowcount = 1
         mock_session.execute.return_value = mock_result
 
-        result = await repo.delete(1)
+        result = await repo.delete_scoped(1, tenant_id="demo")
 
         assert result is True
 
-    async def test_delete_returns_false_when_not_found(self, mock_session):
-        """Test delete returns False when entity not found."""
+    async def test_delete_scoped_returns_false_when_not_found(self, mock_session):
+        """Test delete_scoped returns False when entity not found."""
         repo = BaseRepository(mock_session, Instrument)
 
         mock_result = MagicMock()
         mock_result.rowcount = 0
         mock_session.execute.return_value = mock_result
 
-        result = await repo.delete(999)
+        result = await repo.delete_scoped(999, tenant_id="demo")
 
         assert result is False
 
-    async def test_exists_returns_true_when_found(self, mock_session):
-        """Test exists returns True when entity exists."""
+    async def test_get_by_id_scoped_doubles_as_exists_check(self, mock_session):
+        """A non-None scoped read is the replacement for the removed exists()."""
         repo = BaseRepository(mock_session, Instrument)
 
         mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = 1
+        mock_result.scalar_one_or_none.return_value = MagicMock(id=1)
         mock_session.execute.return_value = mock_result
 
-        result = await repo.exists(1)
+        result = await repo.get_by_id_scoped(1, tenant_id="demo")
 
-        assert result is True
+        assert result is not None
 
-    async def test_count_returns_total(self, mock_session):
-        """Test count returns total number of entities."""
+    async def test_count_scoped_returns_total(self, mock_session):
+        """Test count_scoped returns total number of entities."""
         repo = BaseRepository(mock_session, Instrument)
 
         mock_result = MagicMock()
         mock_result.scalar_one.return_value = 42
         mock_session.execute.return_value = mock_result
 
-        result = await repo.count()
+        result = await repo.count_scoped(tenant_id="demo")
 
         assert result == 42
 
@@ -164,7 +164,7 @@ class TestInstrumentRepository:
         mock_result.scalar_one_or_none.return_value = sample_instrument
         mock_session.execute.return_value = mock_result
 
-        result = await repo.get_by_isin("US912828XG55")
+        result = await repo.get_by_isin("US912828XG55", tenant_id="demo")
 
         assert result is not None
         assert result.isin == "US912828XG55"
@@ -177,7 +177,7 @@ class TestInstrumentRepository:
         mock_result.scalar_one_or_none.return_value = None
         mock_session.execute.return_value = mock_result
 
-        result = await repo.get_by_isin("INVALID")
+        result = await repo.get_by_isin("INVALID", tenant_id="demo")
 
         assert result is None
 
@@ -189,7 +189,7 @@ class TestInstrumentRepository:
         mock_result.scalars.return_value.all.return_value = [sample_instrument]
         mock_session.execute.return_value = mock_result
 
-        result = await repo.get_by_currency("USD")
+        result = await repo.get_by_currency("USD", tenant_id="demo")
 
         assert len(result) == 1
         assert result[0].currency == "USD"

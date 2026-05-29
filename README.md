@@ -2,7 +2,7 @@
   <img src="documentation/assets/logo.svg" width="240" alt="BondFoundry" />
 </p>
 
-<h3 align="center">The working reference implementation of FINOS AI Governance Framework v2.0.</h3>
+<h3 align="center">An AI assistant for the buy-side fixed-income desk — and the working reference implementation of the FINOS AI Governance Framework v2.0.</h3>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
@@ -17,29 +17,26 @@
   <img src="documentation/assets/hero-policy-gate.svg" width="720" alt="BondFoundry — agent actions flow through a single pure-function policy gate, into a hash-chained tamper-evident audit log, with HITL routing on above-materiality writes." />
 </p>
 
-> **30-second pitch.** BondFoundry is the working reference implementation of [FINOS AI Governance Framework v2.0](https://air-governance-framework.finos.org/). Every gate decision, every audit row, every eval case carries a structured `framework_ref` pointing to the AIGF v2.0 risks + mitigations it satisfies. The included fixed-income workload (pricing, risk, curves, trades, positions) is the demo that proves the governance plumbing survives a non-trivial domain. Adopters fork the engine, swap the workload for their own (AP, treasury, KYC, customer support), and inherit the FINOS-aligned governance machinery.
+> **30-second pitch.** BondFoundry is a self-hosted AI assistant for buy-side fixed-income desks — Claude-backed pricing, risk, scenario analysis, curve ingestion, and HITL-gated trade booking over a real FIX 4.4 connection. It's also the working reference implementation of [FINOS AI Governance Framework v2.0](https://air-governance-framework.finos.org/): every gate decision, every audit row, every eval case carries a structured `framework_ref` pointing to the AIGF v2.0 risks + mitigations it satisfies. Two truths, one codebase — the bond desk gets a credible agent surface, the auditor gets a complete control mapping.
 
 ## Why this exists
+
+BondFoundry was built for the buy-side fixed-income desk first — the kind of team that already prices bonds in QuantLib, holds positions across USD / EUR / GBP / JPY books, and would like a Claude-backed analyst on the desk without handing the keys to a vendor SaaS. While building it we realised the governance machinery underneath was reusable and well-aligned with the FINOS AIGF v2.0 taxonomy, so we shipped it as the FINOS reference implementation too.
 
 [FINOS AIGF v2.0](https://www.finos.org/blog/finos-ai-governance-framework-v2.0-addressing-agentic-ai-risks-in-a-rapidly-evolving-landscape) shipped 23 risks + 23 mitigations as a Markdown taxonomy. The cost of that framework-agnostic format: no runnable artifact for new adopters to study, audit, or fork. [`finos/air-accelerator`](https://github.com/finos/air-accelerator) is the slot waiting to be filled.
 
 BondFoundry is that artifact. Every AIGF v2.0 risk has a mapped mitigation in code, every mitigation has at least one passing eval case, every audit row carries the framework reference an external auditor needs to verify coverage. The CI gate fails any PR that drops AIGF coverage below 85%.
 
-See [`FINOS.md`](FINOS.md) for the full positioning and reference-implementation status.
+See [`FINOS.md`](FINOS.md) for the full positioning and reference-implementation status. For the buy-side workflow walkthrough, start at [`documentation/for-buy-side/`](documentation/for-buy-side/).
 
 ## Pick your path
 
 <table>
 <tr>
 <td width="25%" align="center" valign="top">
-<h3>🏛️ FINOS / compliance</h3>
-<p>The reference implementation. Mapping, evidence pack, cross-framework alignment, submission status.</p>
-<a href="./documentation/for-finos/"><strong>For FINOS reviewers →</strong></a>
-</td>
-<td width="25%" align="center" valign="top">
-<h3>🧠 Quants & AI architects</h3>
-<p>Agent loop, MCP boundary, four-dimension eval, policy gate as a pure function you can embed.</p>
-<a href="./documentation/for-quants/"><strong>For quants →</strong></a>
+<h3>📈 Buy-side desk</h3>
+<p>Price, risk, scenarios, FIX-booked trades — with HITL above your materiality. The agent your PM, trader, and treasury team actually use.</p>
+<a href="./documentation/for-buy-side/"><strong>For the buy-side desk →</strong></a>
 </td>
 <td width="25%" align="center" valign="top">
 <h3>⚙️ CTOs & engineers</h3>
@@ -47,9 +44,14 @@ See [`FINOS.md`](FINOS.md) for the full positioning and reference-implementation
 <a href="./documentation/for-engineers/"><strong>For engineers →</strong></a>
 </td>
 <td width="25%" align="center" valign="top">
-<h3>📈 Buy-side desk</h3>
-<p>The fixed-income demo workload — pricing, risk, scenario analysis, HITL trade booking.</p>
-<a href="./documentation/for-buy-side/"><strong>Demo workload →</strong></a>
+<h3>🧠 Quants & AI architects</h3>
+<p>Agent loop, MCP boundary, four-dimension eval, policy gate as a pure function you can embed.</p>
+<a href="./documentation/for-quants/"><strong>For quants →</strong></a>
+</td>
+<td width="25%" align="center" valign="top">
+<h3>🏛️ FINOS / compliance</h3>
+<p>The reference implementation. Mapping, evidence pack, cross-framework alignment, submission status.</p>
+<a href="./documentation/for-finos/"><strong>For FINOS reviewers →</strong></a>
 </td>
 </tr>
 </table>
@@ -58,9 +60,9 @@ See [`FINOS.md`](FINOS.md) for the full positioning and reference-implementation
 
 ## What this is — and isn't
 
-**Is.** A complete, self-hostable reference for putting Claude-backed AI agents in front of governed financial workflows. Production-quality control plane (policy gate, append-only audit, HITL flows, eval harness, OIDC SSO). Forkable architecture: swap the workload for your own domain and inherit the governance machinery + the FINOS alignment.
+**Is.** A self-hostable AI assistant for the buy-side fixed-income desk — QuantLib pricing, KRD / DV01, scenario shocks, curve ingestion (ECB / UST / Bloomberg BVAL / Refinitiv / CSV), FIX 4.4 OMS connectivity, Slack + Teams approval notifications, an operator workspace with HITL queue, hash-chained audit trail. It's also a complete, self-hostable reference for putting Claude-backed AI agents in front of any governed financial workflow: forkable control plane (policy gate, append-only audit, HITL flows, eval harness, OIDC SSO) with every primitive mapped to FINOS AIGF v2.0.
 
-**Isn't.** A managed-service SaaS. A replacement for BlackRock Aladdin, SimCorp Dimension, Charles River, or Bloomberg AIM. A pricing engine for live trading (the fixed-income math is QuantLib-backed and accurate for vanilla bonds, but every adopter validates against their own benchmarks). A buy-side product per se — adopters who specifically want the fixed-income engine are welcome, but the headline is the governance pattern.
+**Isn't.** A pricing engine for live trading without your own validation — the QuantLib backend is parity-tested for vanilla bonds; callables / FRNs / inflation-linked are scaffolded but you bring the reference bonds. A managed-service SaaS. A replacement for BlackRock Aladdin, SimCorp Dimension, Charles River, or Bloomberg AIM (the goal is to sit alongside whatever OMS / book-of-record you already run, not replace it).
 
 ## The four pillars
 
