@@ -1,15 +1,88 @@
 # bondfoundry-policy
 
-The BondFoundry policy gate — the single pure-function chokepoint every state-changing tool call passes through.
+> Pure-function policy gate for AI agents — the single chokepoint every state-changing tool call passes through. Allow / RequireHumanApproval / Deny, with verbatim rule clauses and JSON-pointer source locations.
 
-`evaluate(action, op, actor, account_codes, rationale, config) -> Decision` returns one of:
+[![PyPI](https://img.shields.io/pypi/v/bondfoundry-policy.svg)](https://pypi.org/project/bondfoundry-policy/)
+[![Python](https://img.shields.io/pypi/pyversions/bondfoundry-policy.svg)](https://pypi.org/project/bondfoundry-policy/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![FINOS AIGF v2.0](https://img.shields.io/badge/FINOS-AIGF%20v2.0-blue)](https://air.finos.org/)
 
-- `Allow()` — the caller proceeds with the mutation
-- `RequireHumanApproval(clause)` — surface an approval envelope; LLM cannot proceed
-- `Deny(clause)` — hard block; write a `POLICY_VIOLATION` audit row
+**Docs**: <https://bondfoundry.dev> · **Source**: <https://github.com/Skelf-Research/bondfoundry> · **Issues**: <https://github.com/Skelf-Research/bondfoundry/issues>
 
-Every `clause` carries the verbatim rule text plus a JSON-pointer source location so auditors can replay any decision against the policy file.
+## What is this?
 
-Zero runtime dependencies beyond stdlib + `pyyaml` for the loader. Designed to be embedded into any workflow package that needs the same governance shape.
+`bondfoundry-policy` is the **governance chokepoint** for any AI agent that needs to take real-world action. It exposes one pure function — `evaluate(...) -> Decision` — that classifies a proposed tool call against a YAML policy and returns `Allow`, `RequireHumanApproval`, `RequireDualHumanApproval`, or `Deny`. Every decision carries the verbatim rule clause that fired and a JSON-pointer back to its source location, so auditors can replay any historical decision against the policy file as it was at the time.
 
-See [`/documentation/concepts/the-policy-gate.md`](../../documentation/concepts/the-policy-gate.md).
+The gate has **zero runtime dependencies** beyond the standard library and `pyyaml`. It is designed to be embedded into any workflow that needs the same governance shape: AP automation, customer support, KYC, treasury, model promotion — not just bond trading. Tiers (T0 read / T1 reversible / T2 above-materiality / T3 destructive), session-aggregate materiality ledgers, HMAC-signed approval envelopes, segregation-of-duties checks, and FINOS AIR framework references are all primitives shipped here.
+
+## Install
+
+```bash
+pip install bondfoundry-policy
+# or
+uv add bondfoundry-policy
+```
+
+## Quickstart
+
+```python
+from bondfoundry_policy import (
+    evaluate, OpContext, ActorContext, PolicyConfig, Tier, load_policy_config,
+)
+
+config = load_policy_config("config/policy.yaml")  # or use a default PolicyConfig
+
+decision = evaluate(
+    op=OpContext(tool="create_trade", tier=Tier.T2,
+                 portfolio_id="demo:treasury", notional_usd=2_000_000),
+    actor=ActorContext(id="human:alice", kind="human", tenant_id="demo",
+                       role_for_portfolio="trader"),
+    rationale="Cover EUR maturity 2026-06-15",
+    config=config,
+)
+
+match decision:
+    case Allow():                       proceed()
+    case RequireHumanApproval(clause):  surface_approval(clause)
+    case RequireDualHumanApproval(c):   surface_dual_approval(c)
+    case Deny(clause):                  log_violation(clause)
+```
+
+Every `clause` carries the verbatim rule text and a JSON-pointer into the source YAML — exactly what an auditor needs to replay a decision months later.
+
+## Use cases
+
+- **Wrap an LLM tool-call boundary** — call `evaluate(...)` before letting an agent execute any state-changing function, regardless of which agent framework you use (Claude, OpenAI, LangChain, MCP).
+- **Embed governance in non-AI workflows** — apply the same tier model to RPA bots, scheduled jobs, or human-only flows that need a uniform approval surface.
+- **Audit-traceable approvals** — every `RequireHumanApproval` produces an HMAC-signed envelope; `sign_envelope` / `verify_envelope` give you tamper-evident approval records.
+- **Materiality ledgers** — track session-aggregate notional across many small actions to enforce per-session caps without per-call thresholds.
+- **FINOS AIGF v2.0 mapping** — every Tier and tool exports a `FrameworkRef`, so coverage tooling (e.g. `bondfoundry-finos`) can map your code to AIR risks without extra wiring.
+
+## Decision types
+
+| Decision | When it fires | What the caller does |
+|---|---|---|
+| `Allow()` | Read-only (T0) or pre-approved low-risk (T1) | Execute the tool |
+| `RequireHumanApproval(clause)` | Above-materiality (T2) | Pause; surface envelope to a human approver |
+| `RequireDualHumanApproval(clause)` | Destructive (T3) | Require two distinct human approvers (segregation of duties) |
+| `Deny(clause)` | Policy hard-block | Refuse and emit a `POLICY_VIOLATION` audit row |
+
+## Frameworks
+
+Every clause carries a `FrameworkRef` keyed to FINOS AIR v2.0 (e.g. `AIR-OP-6`, `AIR-DET-21`). Adjacent obligations covered: NIST AI RMF, EU AI Act, ISO/IEC 42001, SR 11-7, MAR, FCA SYSC 19F.2, SEC Rule 17a-4, FFIEC IT Handbook, OWASP LLM Top-10 (2025).
+
+## Where it fits
+
+`bondfoundry-policy` has no runtime dependencies on other BondFoundry packages — it is the foundation. The engine ([`bondfoundry-engine`](https://pypi.org/project/bondfoundry-engine/)), the agent ([`bondfoundry-agent`](https://pypi.org/project/bondfoundry-agent/)), the FIX gateway ([`bondfoundry-fix`](https://pypi.org/project/bondfoundry-fix/)), and the compliance tooling ([`bondfoundry-finos`](https://pypi.org/project/bondfoundry-finos/)) all import from here.
+
+## Links
+
+- Documentation: <https://bondfoundry.dev>
+- Source: <https://github.com/Skelf-Research/bondfoundry>
+- Issues: <https://github.com/Skelf-Research/bondfoundry/issues>
+- Changelog: <https://github.com/Skelf-Research/bondfoundry/blob/main/ROADMAP.md>
+- FINOS AIR: <https://air.finos.org/>
+
+## License
+
+MIT — see [LICENSE](./LICENSE).

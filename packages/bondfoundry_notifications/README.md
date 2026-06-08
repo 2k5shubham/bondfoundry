@@ -1,38 +1,125 @@
 # bondfoundry-notifications
 
-Outbound notifications for governance-relevant audit events: HITL
-requests, policy violations, dual-approval second steps, rate-limit
-breaches, suspected prompt injection.
+> Per-tenant Slack & Microsoft Teams dispatcher for governance-relevant audit events — HITL requests, policy violations, dual-approval waits, rate-limit breaches, suspected prompt injection. Encrypted webhook storage, PII-guard by default.
 
-Why a separate package: adopters with strict data-egress rules
-(life sciences, defence, certain banks) cannot route trade-adjacent
-events through Slack or Teams at all. Making notifications opt-in
-keeps the engine package free of webhook dependencies and lets
-compliance approve / forbid each tenant individually.
+[![PyPI](https://img.shields.io/pypi/v/bondfoundry-notifications.svg)](https://pypi.org/project/bondfoundry-notifications/)
+[![Python](https://img.shields.io/pypi/pyversions/bondfoundry-notifications.svg)](https://pypi.org/project/bondfoundry-notifications/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-## What it sends
+**Docs**: <https://bondfoundry.dev> · **Source**: <https://github.com/Skelf-Research/bondfoundry> · **Issues**: <https://github.com/Skelf-Research/bondfoundry/issues>
 
-| Event type | Trigger |
+## What is this?
+
+`bondfoundry-notifications` is a **webhook dispatcher** that turns governance-relevant audit events into Slack Block Kit messages or Microsoft Teams Adaptive Cards. It subscribes to Postgres `LISTEN/NOTIFY` (`bondfoundry_audit_events`), fetches each emitted audit row, looks up per-tenant routing in `notification_channels`, and fires the right webhook with the right payload.
+
+It is shipped as a separate package because adopters with strict data-egress rules (life sciences, defence, certain banks) **cannot** route trade-adjacent events through Slack or Teams at all. Keeping the dispatcher opt-in keeps the engine package free of webhook dependencies, lets compliance approve or forbid per-tenant, and means a malicious agent that learns to call out cannot do so unless the dispatcher is intentionally deployed.
+
+## Events emitted
+
+| Kind | Trigger |
 |---|---|
-| `APPROVAL_REQUESTED` | Engine creates a `pending_approvals` row |
-| `POLICY_VIOLATION` | Gate denied an action (configurable severity) |
-| `T3_SECOND_APPROVAL` | Dual-HITL waiting for the second manager |
-| `RATE_LIMIT_EXCEEDED` | Per-actor or per-tenant cap hit |
-| `PROMPT_INJECTION_SUSPECTED` | Prompt firewall flagged a request |
+| `APPROVAL_REQUESTED` | Engine created a `pending_approvals` row. |
+| `POLICY_VIOLATION` | Policy gate denied an action (configurable severity). |
+| `T3_SECOND_APPROVAL` | Dual-HITL is waiting for the second manager. |
+| `RATE_LIMIT_EXCEEDED` | Per-actor or per-tenant cap hit. |
+| `PROMPT_INJECTION_SUSPECTED` | Prompt firewall flagged a request. |
 
-Per-tenant routing is held in `notification_channels(tenant_id, channel_type, webhook_url_encrypted, event_types[])`.
-URL secrets are encrypted at rest with `BONDFOUNDRY_NOTIFICATIONS_KEY`.
-
-## PII guard
-
-By default the notification body excludes the raw `request_payload`
-field. Set `BONDFOUNDRY_NOTIFICATIONS_INCLUDE_PAYLOAD=true` to include
-it (off by default to avoid leaking MNPI into Slack history).
-
-## Running
+## Install
 
 ```bash
-DATABASE_URL=postgresql://... \
-BONDFOUNDRY_NOTIFICATIONS_KEY=$(openssl rand -base64 32) \
-uv run bondfoundry-notifications
+pip install bondfoundry-notifications
+# or
+uv add bondfoundry-notifications
 ```
+
+## Quickstart
+
+```bash
+export DATABASE_URL=postgresql://...
+export BONDFOUNDRY_NOTIFICATIONS_KEY=$(openssl rand -base64 32)
+export BONDFOUNDRY_WORKSPACE_URL=https://bondfoundry.acme.com
+
+bondfoundry-notifications
+```
+
+Programmatically register a channel:
+
+```python
+from bondfoundry_notifications import (
+    ChannelConfig, ChannelType, EncryptedChannelStore,
+    NotificationEvent, NotificationKind, NotificationRouter,
+)
+
+store = EncryptedChannelStore(database_url="postgresql://...")
+store.upsert(ChannelConfig(
+    tenant_id="demo",
+    channel_type=ChannelType.SLACK,
+    webhook_url="https://hooks.slack.com/services/T.../B.../...",
+    event_types=frozenset({NotificationKind.APPROVAL_REQUESTED,
+                           NotificationKind.POLICY_VIOLATION}),
+))
+
+router = NotificationRouter(store=store)
+await router.dispatch(NotificationEvent(
+    kind=NotificationKind.APPROVAL_REQUESTED,
+    tenant_id="demo",
+    portfolio_id="demo:treasury",
+    actor_id="llm:sess-01J5...",
+    tool="create_trade",
+    approval_id="apr_01J5...",
+    notional_usd=2_500_000,
+    framework_ref={"finos": "AIR-DET-21"},
+))
+```
+
+## Use cases
+
+- **Stay informed about HITL queues** — Slack/Teams pings when an approval is waiting.
+- **Tenant-scoped routing** — different desks get different channels; compliance opts each tenant in.
+- **Encrypted webhook storage** — URL secrets are encrypted at rest with `BONDFOUNDRY_NOTIFICATIONS_KEY`.
+- **PII guard** — `request_payload` is excluded by default (toggle with `BONDFOUNDRY_NOTIFICATIONS_INCLUDE_PAYLOAD=true`) to avoid leaking MNPI into chat history.
+- **Deep links** — every message includes a link back to the approval UI under `BONDFOUNDRY_WORKSPACE_URL`.
+
+## CLI
+
+| Command | Purpose |
+|---|---|
+| `bondfoundry-notifications` | Dispatcher daemon — subscribes to Postgres NOTIFY and fires webhooks. |
+
+## Public API
+
+```python
+from bondfoundry_notifications import (
+    ChannelConfig, ChannelType, EncryptedChannelStore,
+    NotificationEvent, NotificationKind, NotificationRouter,
+    build_slack_block_kit, build_teams_adaptive_card,
+)
+```
+
+## Configuration
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Postgres URL (must match the engine's). |
+| `BONDFOUNDRY_NOTIFICATIONS_KEY` | Symmetric key for webhook-URL encryption at rest. |
+| `BONDFOUNDRY_NOTIFICATIONS_INCLUDE_PAYLOAD` | `true` to include raw request payload (off by default). |
+| `BONDFOUNDRY_WORKSPACE_URL` | Public base URL for approval / audit deep links. |
+
+## Where it fits
+
+`bondfoundry-notifications` has no Python dependency on the engine — it listens on the engine's Postgres and emits webhooks. It is opt-in by deployment. Pair with [`bondfoundry-engine`](https://pypi.org/project/bondfoundry-engine/) or any service that emits the same `bondfoundry_audit_events` NOTIFY shape.
+
+## Compliance
+
+PII guarding (MAR / MNPI), encrypted credential storage, per-tenant routing controls. Maps to FINOS AIGF v2.0 detective controls (AIR-DET-21 HITL surfacing).
+
+## Links
+
+- Documentation: <https://bondfoundry.dev>
+- Source: <https://github.com/Skelf-Research/bondfoundry>
+- Issues: <https://github.com/Skelf-Research/bondfoundry/issues>
+- Changelog: <https://github.com/Skelf-Research/bondfoundry/blob/main/ROADMAP.md>
+
+## License
+
+MIT — see [LICENSE](./LICENSE).

@@ -4,8 +4,24 @@ version = "0.3.0"
 description = "FINOS AI Governance Framework v2.0 tooling — coverage reporter, evidence-pack generator, mitigation submission renderer."
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "BondFoundry contributors" }]
+keywords = ["finos", "ai-governance", "aigf", "nist-ai-rmf", "eu-ai-act", "iso-42001", "compliance", "evidence-pack", "sr-11-7", "owasp-llm"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Legal Industry",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Software Development :: Documentation",
+    "Typing :: Typed",
+]
 dependencies = [
     "click>=8.1",
     "jinja2>=3.1",
@@ -13,12 +29,19 @@ dependencies = [
     "python-ulid>=2.7",
     "pyyaml>=6.0",
     "rich>=13.7",
-    "bondfoundry-policy",
+    "bondfoundry-policy>=0.3.0,<0.4.0",
 ]
 
+[project.urls]
+Homepage      = "https://bondfoundry.dev"
+Documentation = "https://bondfoundry.dev"
+Repository    = "https://github.com/Skelf-Research/bondfoundry"
+Issues        = "https://github.com/Skelf-Research/bondfoundry/issues"
+Changelog     = "https://github.com/Skelf-Research/bondfoundry/blob/main/ROADMAP.md"
+
 [project.optional-dependencies]
-engine = ["bondfoundry-engine"]
-eval = ["bondfoundry-eval"]
+engine = ["bondfoundry-engine>=0.3.0,<0.4.0"]
+eval = ["bondfoundry-eval>=0.3.0,<0.4.0"]
 
 [project.scripts]
 bondfoundry-finos = "bondfoundry_finos.cli:main"

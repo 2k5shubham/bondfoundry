@@ -1,11 +1,27 @@
 [project]
 name = "bondfoundry-agent"
-version = "0.2.0"
+version = "0.3.0"
 description = "BondFoundry agent service — Claude-backed quant analyst over the MCP engine boundary."
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "BondFoundry contributors" }]
+keywords = ["claude", "claude-agent-sdk", "mcp", "ai-agent", "fixed-income", "hitl", "governance", "anthropic", "fastapi", "buy-side"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Framework :: FastAPI",
+    "Topic :: Office/Business :: Financial :: Investment",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
 dependencies = [
     "anthropic>=0.40",
     "claude-agent-sdk>=0.1.4",
@@ -17,9 +33,16 @@ dependencies = [
     "pydantic-settings>=2.3",
     "python-ulid>=2.7",
     "mcp>=1.1",
-    "bondfoundry-authlib",
-    "bondfoundry-policy",
+    "bondfoundry-authlib>=0.3.0,<0.4.0",
+    "bondfoundry-policy>=0.3.0,<0.4.0",
 ]
+
+[project.urls]
+Homepage      = "https://bondfoundry.dev"
+Documentation = "https://bondfoundry.dev"
+Repository    = "https://github.com/Skelf-Research/bondfoundry"
+Issues        = "https://github.com/Skelf-Research/bondfoundry/issues"
+Changelog     = "https://github.com/Skelf-Research/bondfoundry/blob/main/ROADMAP.md"
 
 [project.scripts]
 bondfoundry-agent = "bondfoundry_agent.main:run"

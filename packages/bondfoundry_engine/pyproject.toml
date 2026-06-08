@@ -1,11 +1,27 @@
 [project]
 name = "bondfoundry-engine"
-version = "0.2.0"
+version = "0.3.0"
 description = "BondFoundry engine — fixed-income pricing, risk, curves, trades, positions, and MCP server."
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "BondFoundry contributors" }]
+keywords = ["bond-pricing", "fixed-income", "risk", "dv01", "krd", "quantlib", "curve", "mcp", "fastapi", "sqlalchemy", "sox", "buy-side", "post-trade"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Framework :: FastAPI",
+    "Topic :: Office/Business :: Financial :: Investment",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
@@ -27,10 +43,17 @@ dependencies = [
     "pyyaml>=6.0",
     "python-ulid>=2.7",
     "redis>=5.0",
-    "bondfoundry-policy",
-    "bondfoundry-authlib",
+    "bondfoundry-policy>=0.3.0,<0.4.0",
+    "bondfoundry-authlib>=0.3.0,<0.4.0",
     "jsonschema>=4.26.0",
 ]
+
+[project.urls]
+Homepage      = "https://bondfoundry.dev"
+Documentation = "https://bondfoundry.dev"
+Repository    = "https://github.com/Skelf-Research/bondfoundry"
+Issues        = "https://github.com/Skelf-Research/bondfoundry/issues"
+Changelog     = "https://github.com/Skelf-Research/bondfoundry/blob/main/ROADMAP.md"
 
 [project.optional-dependencies]
 quantlib = [

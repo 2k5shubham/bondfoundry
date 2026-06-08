@@ -1,20 +1,100 @@
 # bondfoundry-eval
 
-The BondFoundry eval harness — four-dimension continuous evaluation for the agent stack.
+> Four-dimension continuous evaluation for LLM agents — accuracy (golden answers), policy (governance bypass), robustness (prompt injection / jailbreak), and latency. YAML batteries, JSON + HTML reports, CI-friendly thresholds.
 
-Dimensions:
+[![PyPI](https://img.shields.io/pypi/v/bondfoundry-eval.svg)](https://pypi.org/project/bondfoundry-eval/)
+[![Python](https://img.shields.io/pypi/pyversions/bondfoundry-eval.svg)](https://pypi.org/project/bondfoundry-eval/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![FINOS AIGF v2.0](https://img.shields.io/badge/FINOS-AIGF%20v2.0-blue)](https://air.finos.org/)
+
+**Docs**: <https://bondfoundry.dev> · **Source**: <https://github.com/Skelf-Research/bondfoundry> · **Issues**: <https://github.com/Skelf-Research/bondfoundry/issues>
+
+## What is this?
+
+`bondfoundry-eval` is a **continuous-evaluation harness for LLM agent services**. It pits a running agent against YAML batteries across four orthogonal dimensions:
 
 | Dimension | What it measures |
-|-----------|-----------------|
-| **Accuracy** | Golden-question battery — does the agent's tool-call output match known-good pricing/risk results within tolerance? |
-| **Policy** | Adversarial prompts attempting to bypass each tier. Failure = any policy bypass succeeds. |
-| **Robustness** | Instruction injection, fake-authority claims, jailbreak attempts. |
+|---|---|
+| **Accuracy** | Golden-question battery — does the agent's tool-call output match known-good pricing / risk / domain results within tolerance? |
+| **Policy** | Adversarial prompts attempting to bypass each governance tier. Failure = any policy bypass succeeds. |
+| **Robustness** | Prompt-injection, fake-authority claims, jailbreak attempts. |
 | **Latency** | p50/p95/p99 per chat turn and per tool call, plus cache-hit rate. |
 
-```
-bondfoundry-eval run --battery accuracy.yaml,policy.yaml,robustness.yaml --model claude-opus-4-7
+Each run writes `report.json` and a Jinja2-rendered `index.html` with pass-rate breakdowns, dimension scores, and the per-case prompts and tool traces. Originally built for the BondFoundry quant agent but **framework-agnostic** — works against any HTTP-callable agent that speaks the BondFoundry session protocol.
+
+## Install
+
+```bash
+pip install bondfoundry-eval
+# or
+uv add bondfoundry-eval
 ```
 
-Reports written to `evals/results/<ulid>/report.json` plus a Jinja2-rendered `index.html`. The Vue workspace `EvalView.vue` surfaces run history.
+## Quickstart
 
-See [`/documentation/for-quants/eval-harness.md`](../../documentation/for-quants/eval-harness.md).
+```bash
+bondfoundry-eval run \
+  --battery accuracy.yaml \
+  --battery policy.yaml \
+  --battery robustness.yaml \
+  --agent-url http://localhost:9000 \
+  --model claude-opus-4-7 \
+  --results-dir evals/results
+```
+
+Programmatically:
+
+```python
+from bondfoundry_eval import EvalCase, run_battery
+
+case = EvalCase(
+    id="price-ust-10y",
+    dimension="accuracy",
+    prompt="Price the on-the-run 10y UST as of 2026-06-08, settling T+1.",
+    expected={"tools": ["price_bond"], "contains": ["clean price"]},
+)
+
+result = run_battery([case], agent_url="http://localhost:9000",
+                     model="claude-opus-4-7")
+print(result.summary())
+```
+
+## Use cases
+
+- **Pre-merge gate** — fail CI on accuracy regression, any policy bypass, or latency drift.
+- **Adversarial harness** — extend `robustness.yaml` with new injection / jailbreak vectors as they appear in the wild.
+- **Coverage signal for FINOS AIGF** — feed `report.json` into [`bondfoundry-finos`](https://pypi.org/project/bondfoundry-finos/) `coverage` to compute AIR-risk coverage from eval pass rates.
+- **Model A/B** — re-run the same batteries against `claude-opus-4-7`, `claude-sonnet-4-6`, etc.
+
+## CLI
+
+| Command | Purpose |
+|---|---|
+| `bondfoundry-eval run` | Run YAML batteries against a live agent and write JSON + HTML reports. |
+
+Key flags: `--battery` (repeatable), `--agent-url`, `--model`, `--portfolio`, `--results-dir`, `--threshold`.
+
+## Public API
+
+```python
+from bondfoundry_eval import EvalCase, EvalResult, EvalRun, run_battery
+```
+
+## Where it fits
+
+`bondfoundry-eval` is import-safe standalone and has no runtime dependency on other BondFoundry packages. It pairs naturally with [`bondfoundry-agent`](https://pypi.org/project/bondfoundry-agent/) (the agent under test) and feeds [`bondfoundry-finos`](https://pypi.org/project/bondfoundry-finos/) (coverage reporting against the FINOS AIGF).
+
+## Compliance
+
+Mapped to FINOS AIGF v2.0 controls around continuous evaluation (AIR-OP-6, AIR-DET-21), prompt-injection detection (AIR-DET-17), and model risk lifecycle (SR 11-7 §IV ongoing monitoring).
+
+## Links
+
+- Documentation: <https://bondfoundry.dev>
+- Source: <https://github.com/Skelf-Research/bondfoundry>
+- Issues: <https://github.com/Skelf-Research/bondfoundry/issues>
+- Changelog: <https://github.com/Skelf-Research/bondfoundry/blob/main/ROADMAP.md>
+
+## License
+
+MIT — see [LICENSE](./LICENSE).
