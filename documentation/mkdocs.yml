@@ -1,0 +1,59 @@
+site_name: Bondfoundry
+site_description: An AI assistant for the buy-side fixed-income desk.
+site_url: https://docs.neullabs.com/bondfoundry/
+
+docs_dir: docs
+site_dir: site
+
+repo_url: https://github.com/neul-labs/bondfoundry
+repo_name: neul-labs/bondfoundry
+edit_uri: edit/main/documentation/docs/
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: blue
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: blue
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Overview: index.md
+  - Architecture: architecture.md
+  - Four pillars: four-pillars.md
+  - Tool surface: tool-surface.md
+  - Quick start: quick-start.md
+  - Packages: packages.md
+  - Configuration: configuration.md
+  - Roadmap: roadmap.md
+  - Reference:
+    - Environment variables: reference/env-vars.md
