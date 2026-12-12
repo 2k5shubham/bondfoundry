@@ -18,9 +18,10 @@ from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack
 from typing import Any
 
-from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 from pydantic import AnyUrl
+
+from mcp import ClientSession
 
 log = logging.getLogger(__name__)
 
