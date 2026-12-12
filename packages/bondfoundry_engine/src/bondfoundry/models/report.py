@@ -6,10 +6,9 @@ from enum import Enum
 from typing import Any
 
 from sqlalchemy import JSON, Date, ForeignKey, Numeric, String, Text
-from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import Base
+from .base import Base, value_enum
 
 
 class ReportType(str, Enum):
@@ -42,11 +41,11 @@ class Report(Base):
         String(128), ForeignKey("portfolios.id"), nullable=False, index=True
     )
     as_of: Mapped[date] = mapped_column(Date, nullable=False, index=True)
-    type: Mapped[ReportType] = mapped_column(SQLEnum(ReportType), nullable=False)
+    type: Mapped[ReportType] = mapped_column(value_enum(ReportType), nullable=False)
 
     # Report metadata
     status: Mapped[ReportStatus] = mapped_column(
-        SQLEnum(ReportStatus), nullable=False, default=ReportStatus.PENDING
+        value_enum(ReportStatus), nullable=False, default=ReportStatus.PENDING
     )
     payload: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)

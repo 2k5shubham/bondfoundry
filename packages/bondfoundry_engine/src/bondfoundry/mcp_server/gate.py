@@ -63,8 +63,6 @@ async def _add_chained(session: AsyncSession, event: AuditEvent) -> None:
     Without this wrapper, a row added via ``session.add()`` would land
     in the DB but skip the hash chain — a silent control failure.
     """
-    session.add(event)
-    await session.flush()
     await insert_chained(session, event)
 
 

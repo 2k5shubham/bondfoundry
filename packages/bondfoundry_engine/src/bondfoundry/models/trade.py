@@ -8,7 +8,7 @@ from sqlalchemy import Date, ForeignKey, Numeric, String
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import Base
+from .base import Base, value_enum
 
 
 class TradeSide(str, Enum):
@@ -54,7 +54,7 @@ class Trade(Base):
     # Optional fields
     counterparty: Mapped[str | None] = mapped_column(String(100), nullable=True)
     source: Mapped[TradeSource] = mapped_column(
-        SQLEnum(TradeSource), nullable=False, default=TradeSource.API
+        value_enum(TradeSource), nullable=False, default=TradeSource.API
     )
 
     # Relationships

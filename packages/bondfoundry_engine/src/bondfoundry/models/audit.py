@@ -73,8 +73,8 @@ class AuditEvent(BaseNoTimestamps):
         JSONB, nullable=False, server_default=text("'{}'::jsonb"), default=dict
     )
     # AIR-DET-21 Tier 3: per-tenant hash chain. Populated by
-    # ``bondfoundry.audit.chain.insert_chained`` after the row gets its
-    # DB-assigned id. Walking the chain in id order detects DB-level
+    # ``bondfoundry.audit.chain.insert_chained`` before the INSERT (the
+    # table is append-only). Walking the chain in id order detects DB-level
     # tampering that bypasses the BEFORE UPDATE/DELETE triggers.
     prev_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     row_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)

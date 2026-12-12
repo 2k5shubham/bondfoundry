@@ -8,7 +8,7 @@ from sqlalchemy import Date, Numeric, String
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column
 
-from .base import Base
+from .base import Base, value_enum
 
 
 class CouponFrequency(str, Enum):
@@ -72,7 +72,7 @@ class Instrument(Base):
 
     # Instrument type (fixed, floating, zero coupon, inflation-linked)
     instrument_type: Mapped[InstrumentType] = mapped_column(
-        SQLEnum(InstrumentType), nullable=False, default=InstrumentType.FIXED
+        value_enum(InstrumentType), nullable=False, default=InstrumentType.FIXED
     )
 
     # Coupon details (for fixed rate bonds)
@@ -92,7 +92,7 @@ class Instrument(Base):
 
     # Inflation-linked bond fields
     inflation_index: Mapped[InflationIndex | None] = mapped_column(
-        SQLEnum(InflationIndex), nullable=True
+        value_enum(InflationIndex), nullable=True
     )  # Inflation index used for principal adjustment
     base_cpi: Mapped[Decimal | None] = mapped_column(
         Numeric(10, 4), nullable=True

@@ -28,11 +28,11 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import AuditEvent
@@ -66,6 +66,8 @@ def _serialize(value: Any) -> Any:
     if isinstance(value, Decimal):
         return str(value)
     if isinstance(value, datetime):
+        if value.tzinfo is not None:
+            value = value.astimezone(UTC)
         return value.replace(microsecond=0).isoformat().replace("+00:00", "Z")
     if hasattr(value, "value"):  # Enum
         return value.value
@@ -99,12 +101,46 @@ async def _latest_row_hash(session: AsyncSession, tenant_id: str) -> str:
 
 
 async def insert_chained(session: AsyncSession, row: AuditEvent) -> None:
-    """Stamp ``prev_hash`` + ``row_hash`` onto a pre-built AuditEvent.
+    """Insert ``row`` with ``prev_hash`` + ``row_hash`` already stamped.
 
-    Callers add ``row`` to the session beforehand and call ``flush`` so
-    the row gets its DB-assigned id; this helper then reads the tenant's
-    chain head, computes the hash, and writes both fields back.
+    ``audit_events`` is append-only (BEFORE UPDATE / DELETE triggers,
+    migration 004), so the hashes must be present in the INSERT itself.
+    Every hashed field is therefore fixed client-side first: ``ts`` is
+    set to the current UTC second, ``notional_usd`` is quantized to the
+    column scale (so the value read back hashes identically), and on
+    Postgres the ``id`` is drawn from the table sequence under a
+    per-tenant transaction advisory lock, so concurrent writers cannot
+    fork a tenant's chain.
+
+    On other dialects (SQLite in unit tests, no triggers) the row is
+    flushed to obtain its id and the hashes are written afterwards.
     """
+    if row.ts is None:
+        row.ts = datetime.now(UTC).replace(microsecond=0)
+    if row.notional_usd is not None:
+        row.notional_usd = Decimal(row.notional_usd).quantize(Decimal("0.0001"))
+    if row.framework_ref is None:
+        row.framework_ref = {}
+
+    if session.get_bind().dialect.name == "postgresql":
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:tenant))"),
+            {"tenant": row.tenant_id},
+        )
+        if row.id is None:
+            next_id = await session.execute(
+                text("SELECT nextval(pg_get_serial_sequence('audit_events', 'id'))")
+            )
+            row.id = int(next_id.scalar_one())
+        prev = await _latest_row_hash(session, row.tenant_id)
+        row.prev_hash = prev
+        row.row_hash = compute_row_hash(prev, row)
+        session.add(row)
+        await session.flush()
+        return
+
+    session.add(row)
+    await session.flush()
     prev = await _latest_row_hash(session, row.tenant_id)
     row.prev_hash = prev
     row.row_hash = compute_row_hash(prev, row)

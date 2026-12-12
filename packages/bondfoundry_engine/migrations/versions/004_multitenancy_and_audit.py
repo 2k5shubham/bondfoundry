@@ -49,7 +49,7 @@ def upgrade() -> None:
 
     # --- Actors ------------------------------------------------------
     actor_kind = postgresql.ENUM(
-        "human", "llm", "engine", name="actorkind", create_type=True
+        "human", "llm", "engine", name="actorkind", create_type=False
     )
     actor_kind.create(op.get_bind(), checkfirst=True)
     op.create_table(
@@ -96,7 +96,7 @@ def upgrade() -> None:
     op.create_index("ix_portfolios_tenant_id", "portfolios", ["tenant_id"])
 
     role = postgresql.ENUM(
-        "viewer", "trader", "manager", name="portfoliorole", create_type=True
+        "viewer", "trader", "manager", name="portfoliorole", create_type=False
     )
     role.create(op.get_bind(), checkfirst=True)
     op.create_table(
@@ -162,7 +162,7 @@ def upgrade() -> None:
         "APPROVAL_RESOLVED",
         "T3_SECOND_APPROVAL",
         name="auditeventtype",
-        create_type=True,
+        create_type=False,
     )
     event_type.create(op.get_bind(), checkfirst=True)
     op.create_table(

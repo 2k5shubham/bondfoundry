@@ -17,10 +17,9 @@ from datetime import datetime
 from enum import Enum
 
 from sqlalchemy import DateTime, ForeignKey, String, func
-from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import BaseNoTimestamps
+from .base import BaseNoTimestamps, value_enum
 
 
 class ActorKind(str, Enum):
@@ -33,7 +32,7 @@ class Actor(BaseNoTimestamps):
     __tablename__ = "actors"
 
     id: Mapped[str] = mapped_column(String(200), primary_key=True)
-    kind: Mapped[ActorKind] = mapped_column(SQLEnum(ActorKind), nullable=False, index=True)
+    kind: Mapped[ActorKind] = mapped_column(value_enum(ActorKind), nullable=False, index=True)
     display_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     tenant_id: Mapped[str] = mapped_column(
         String(64), ForeignKey("tenants.id"), nullable=False, index=True

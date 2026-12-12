@@ -12,10 +12,9 @@ from datetime import datetime
 from enum import Enum
 
 from sqlalchemy import CHAR, DateTime, ForeignKey, String, func
-from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import BaseNoTimestamps
+from .base import BaseNoTimestamps, value_enum
 
 
 class PortfolioRole(str, Enum):
@@ -56,7 +55,7 @@ class ActorPortfolioAccess(BaseNoTimestamps):
     portfolio_id: Mapped[str] = mapped_column(
         String(128), ForeignKey("portfolios.id"), primary_key=True
     )
-    role: Mapped[PortfolioRole] = mapped_column(SQLEnum(PortfolioRole), nullable=False)
+    role: Mapped[PortfolioRole] = mapped_column(value_enum(PortfolioRole), nullable=False)
     granted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

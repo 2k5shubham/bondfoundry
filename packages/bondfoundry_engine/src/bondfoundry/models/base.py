@@ -11,8 +11,10 @@ timestamp semantics are bespoke (e.g. append-only `ts` on audit events).
 from __future__ import annotations
 
 from datetime import datetime
+from enum import Enum
 
 from sqlalchemy import DateTime, MetaData, func
+from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 _shared_metadata = MetaData()
@@ -36,3 +38,13 @@ class BaseNoTimestamps(DeclarativeBase):
     """Control-plane base — shares metadata with Base but no inherited columns."""
 
     metadata = _shared_metadata
+
+
+def value_enum(enum_cls: type[Enum]) -> SQLEnum:
+    """Postgres ENUM column that stores the members' *values* (``"human"``), not names.
+
+    The Alembic migrations created several enum types from the lowercase
+    values; SQLAlchemy's default is to persist member names, which made
+    inserts fail with "invalid input value for enum".
+    """
+    return SQLEnum(enum_cls, values_callable=lambda cls: [m.value for m in cls])
