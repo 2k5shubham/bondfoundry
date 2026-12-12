@@ -209,7 +209,7 @@ def _print_table(title: str, rows: list[dict[str, Any]], columns: list[str]) -> 
     from rich.console import Console
     from rich.table import Table
 
-    t = Table(title=title, header_style="bold", title_justify="left")
+    t = Table(title=title, header_style="bold", title_justify="left", min_width=len(title) + 4)
     for c in columns:
         t.add_column(
             c, justify="left" if c in ("isin", "currency", "maturity_date", "error") else "right"
@@ -223,7 +223,7 @@ def _print_kv(title: str, data: dict[str, Any]) -> None:
     from rich.console import Console
     from rich.table import Table
 
-    t = Table(title=title, show_header=False, title_justify="left")
+    t = Table(title=title, show_header=False, title_justify="left", min_width=len(title) + 4)
     t.add_column("field", style="bold")
     t.add_column("value", overflow="fold")
     for k, v in data.items():

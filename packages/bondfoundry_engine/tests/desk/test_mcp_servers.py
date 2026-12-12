@@ -9,9 +9,10 @@ from pathlib import Path
 
 import pytest
 from bondfoundry.mcp_server.desk_server import build_desk_app
-from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.shared.memory import create_connected_server_and_client_session
+
+from mcp import ClientSession, StdioServerParameters
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 
@@ -128,6 +129,9 @@ async def test_desk_server_over_stdio_subprocess() -> None:
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
         init = await session.initialize()
         assert init.serverInfo.name == "bondfoundry-desk"
+        from bondfoundry import __version__
+
+        assert init.serverInfo.version == __version__
         tools = await session.list_tools()
         assert {t.name for t in tools.tools} == DESK_TOOLS
         res = await session.call_tool("list_governed_tools", {})

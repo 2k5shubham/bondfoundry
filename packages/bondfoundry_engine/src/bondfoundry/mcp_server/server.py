@@ -17,6 +17,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from .. import __version__
 from ..config import get_settings
 from .auth import install_actor_middleware
 from .resources import register_resources
@@ -50,6 +51,8 @@ def build_app(config: PolicyConfig | None = None) -> FastMCP:
         stateless_http=True,
         json_response=True,
     )
+    # Report the BondFoundry version in serverInfo (FastMCP defaults to the SDK's).
+    mcp._mcp_server.version = __version__
     register_tools(mcp, cfg)
     register_resources(mcp, cfg)
 

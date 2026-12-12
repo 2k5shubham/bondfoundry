@@ -30,6 +30,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
+from .. import __version__
 from ..desk import analytics, fix, governance
 from ..desk.analytics import BondTerms, CurveNode, MarketInput
 
@@ -92,6 +93,8 @@ def build_desk_app(
         json_response=True,
         log_level=log_level,
     )
+    # Report the BondFoundry version in serverInfo (FastMCP defaults to the SDK's).
+    mcp._mcp_server.version = __version__
 
     # ------------------------------------------------------------------
     # Bond analytics
