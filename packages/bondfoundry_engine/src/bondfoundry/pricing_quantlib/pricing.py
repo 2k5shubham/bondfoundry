@@ -60,7 +60,9 @@ class QuantLibBondPricingEngine:
         """
         ql = _import_quantlib()
         if ql is None:
-            raise RuntimeError("QuantLib is not installed; enable the [otel] extras")
+            raise RuntimeError(
+                "QuantLib is not installed; install the bondfoundry-engine[quantlib] extra"
+            )
 
         conv = convention_for_currency(currency, sector=sector)
         ql.Settings.instance().evaluationDate = _to_ql_date(ql, as_of)
@@ -102,7 +104,12 @@ class QuantLibBondPricingEngine:
         clean = Decimal(str(bond.cleanPrice()))
         dirty = Decimal(str(bond.dirtyPrice()))
         accrued = Decimal(str(bond.accruedAmount()))
-        ytm = Decimal(str(bond.bondYield(day_count, ql.Compounded, ql.Semiannual, 1e-8, 200, 0.05)))
+        # YTM compounded at the bond's own coupon frequency. QuantLib >= 1.3x
+        # dropped the ``guess`` positional from this overload.
+        ytm_frequency = _QL_FREQUENCY_BY_COUPONS.get(coupon_frequency, "Semiannual")
+        ytm = Decimal(
+            str(bond.bondYield(day_count, ql.Compounded, getattr(ql, ytm_frequency), 1e-8, 200))
+        )
         return {
             "clean": clean,
             "dirty": dirty,
@@ -110,6 +117,14 @@ class QuantLibBondPricingEngine:
             "ytm": ytm,
             "currency": currency,
         }
+
+
+_QL_FREQUENCY_BY_COUPONS: dict[int, str] = {
+    1: "Annual",
+    2: "Semiannual",
+    4: "Quarterly",
+    12: "Monthly",
+}
 
 
 def _to_ql_date(ql, py_date: date):
