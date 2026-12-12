@@ -4,7 +4,7 @@ description: Detailed control mapping — SOC 2 Common Criteria, SR 11-7, MAR, F
 
 # Control mapping (detailed)
 
-See [`COMPLIANCE.md`](../../COMPLIANCE.md) at the repo root for the headline table. This page expands each control to a specific BondFoundry primitive:
+See [`COMPLIANCE.md`](https://github.com/esploro-group/bondfoundry/blob/main/COMPLIANCE.md) at the repo root for the headline table. This page expands each control to a specific BondFoundry primitive:
 
 ## CC6.1 — Logical access
 `bondfoundry_authlib` enforces OIDC token validation or header-trust with a documented proxy contract. Sessions are signed cookies (`itsdangerous`) with rotate-to-invalidate semantics.

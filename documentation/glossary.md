@@ -16,7 +16,7 @@ description: BondFoundry glossary — terms used across the docs and the codebas
 
 **Fastworker.** The brokerless task queue BondFoundry uses for background work (curve ingestion, EOD valuation, scenario sweeps). No Redis broker; subworkers register with a control plane over NNG.
 
-**Header-trust.** An auth backend that trusts an upstream reverse proxy to inject `X-Actor-Id`. The default for `BONDFOUNDRY_AUTH_BACKEND`. Critically insecure when exposed to the open internet — see [SECURITY.md](../SECURITY.md).
+**Header-trust.** An auth backend that trusts an upstream reverse proxy to inject `X-Actor-Id`. The default for `BONDFOUNDRY_AUTH_BACKEND`. Critically insecure when exposed to the open internet — see [SECURITY.md](https://github.com/esploro-group/bondfoundry/blob/main/SECURITY.md).
 
 **HITL.** Human-in-the-loop. A workflow where the LLM proposes but a human (different actor identity) confirms.
 

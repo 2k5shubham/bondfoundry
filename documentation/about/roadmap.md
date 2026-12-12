@@ -4,7 +4,7 @@ description: BondFoundry milestone roadmap — what's shipped, what's in flight,
 
 # Roadmap
 
-The latest roadmap lives in [`ROADMAP.md`](../../ROADMAP.md) at the repo
+The latest roadmap lives in [`ROADMAP.md`](https://github.com/esploro-group/bondfoundry/blob/main/ROADMAP.md) at the repo
 root. This page summarises the current state for readers in the docs
 site.
 
