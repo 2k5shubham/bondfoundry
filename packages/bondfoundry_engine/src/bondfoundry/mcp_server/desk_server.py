@@ -75,7 +75,11 @@ def _market(curve: list[CurveNode] | None, flat_yield_pct: Decimal | None) -> Ma
     return MarketInput(curve=curve, flat_yield_pct=flat_yield_pct)
 
 
-def build_desk_app(host: str = "127.0.0.1", port: int = 8765) -> FastMCP:
+def build_desk_app(
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "WARNING",
+) -> FastMCP:
     """Construct the desk FastMCP app (tools, resources, prompts)."""
     mcp = FastMCP(
         name=SERVER_NAME,
@@ -86,6 +90,7 @@ def build_desk_app(host: str = "127.0.0.1", port: int = 8765) -> FastMCP:
         streamable_http_path="/mcp",
         stateless_http=True,
         json_response=True,
+        log_level=log_level,
     )
 
     # ------------------------------------------------------------------
