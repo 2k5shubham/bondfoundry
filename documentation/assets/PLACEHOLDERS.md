@@ -1,9 +1,9 @@
-# Asset placeholders
+# Brand assets
 
-The SVGs in this directory are workable but minimal. Replace with polished
-design exports (Figma → SVG) before launch:
+Esploro palette: ink `#14324f`, gold `#b79b52`, paper `#fbfaf7`.
 
-- `logo.svg` — full wordmark, 240×64
-- `logo-mark.svg` — square mark for favicons + thumbnails
-- `favicon.svg` — 16×16 / 32×32 safe
-- `hero-policy-gate.svg` — landing-page hero, 720×360
+- `logo.svg` — wordmark for light backgrounds (520×112)
+- `logo-dark.svg` — wordmark for dark backgrounds
+- `logo-mark.svg` — square mark (yield curve over coupon bars) for avatars, the MCP registry icon and the docs header
+- `favicon.svg` — copy of the mark
+- `hero-policy-gate.svg` — governed-action flow diagram
