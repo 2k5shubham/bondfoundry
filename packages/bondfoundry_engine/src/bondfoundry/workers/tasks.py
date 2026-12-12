@@ -118,9 +118,7 @@ def check_stale_curves_task(
     auto_refresh: bool = False,
     source: str = "mock",
 ) -> dict[str, Any]:
-    logger.info(
-        "Checking for stale curves", extra={"max_age_days": max_age_days}
-    )
+    logger.info("Checking for stale curves", extra={"max_age_days": max_age_days})
 
     async def _check() -> dict[str, Any]:
         from bondfoundry.database import get_db_session
@@ -171,9 +169,7 @@ def run_eod_task(
             result = await service.run_eod_valuation(
                 portfolio_id=portfolio_id,
                 as_of=date.fromisoformat(as_of_date),
-                position_date=(
-                    date.fromisoformat(position_date) if position_date else None
-                ),
+                position_date=(date.fromisoformat(position_date) if position_date else None),
                 force_recalculate=force_recalculate,
             )
             return {
@@ -229,7 +225,7 @@ def run_batch_eod_task(
                             "total_market_value": str(result.total_market_value),
                         }
                     )
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:
                     errors.append(f"{portfolio_id}: {exc}")
             return {
                 "as_of": as_of_date,
@@ -275,13 +271,9 @@ def run_scenario_task(
             result = await service.run_scenario_analysis(
                 portfolio_id=portfolio_id,
                 as_of=date.fromisoformat(as_of_date),
-                shift_type=cast(
-                    Literal["parallel", "twist", "butterfly", "custom"], shift_type
-                ),
+                shift_type=cast(Literal["parallel", "twist", "butterfly", "custom"], shift_type),
                 magnitude_bp=magnitude_bp,
-                position_date=(
-                    date.fromisoformat(position_date) if position_date else None
-                ),
+                position_date=(date.fromisoformat(position_date) if position_date else None),
             )
             return {
                 "report_id": result.report_id,
@@ -326,9 +318,7 @@ def run_shift_ladder_task(
                 portfolio_id=portfolio_id,
                 as_of=date.fromisoformat(as_of_date),
                 shifts_bp=shifts_bp,
-                position_date=(
-                    date.fromisoformat(position_date) if position_date else None
-                ),
+                position_date=(date.fromisoformat(position_date) if position_date else None),
             )
             return result
         raise RuntimeError("Database session not available")
@@ -375,9 +365,7 @@ def batch_pricing_task(
                     else:
                         db_curve = await curve_repo.get_latest_curve(instrument.currency)
                     if not db_curve:
-                        errors.append(
-                            f"{isin}: No curve found for {instrument.currency}"
-                        )
+                        errors.append(f"{isin}: No curve found for {instrument.currency}")
                         continue
                     domain_points = [
                         CurvePoint(term=p.term, rate=p.rate, maturity_date=p.maturity_date)
@@ -397,13 +385,11 @@ def batch_pricing_task(
                             "dirty_price": str(result.dirty_price),
                             "accrued_interest": str(result.accrued_interest),
                             "ytm": (
-                                str(result.yield_to_maturity)
-                                if result.yield_to_maturity
-                                else None
+                                str(result.yield_to_maturity) if result.yield_to_maturity else None
                             ),
                         }
                     )
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:
                     errors.append(f"{isin}: {exc}")
 
             return {
@@ -464,9 +450,7 @@ def calculate_portfolio_risk_task(
                         continue
                     db_curve = await curve_repo.get_latest_curve(instrument.currency)
                     if not db_curve:
-                        errors.append(
-                            f"{isin}: No curve found for {instrument.currency}"
-                        )
+                        errors.append(f"{isin}: No curve found for {instrument.currency}")
                         continue
                     domain_points = [
                         CurvePoint(term=p.term, rate=p.rate, maturity_date=p.maturity_date)
@@ -487,13 +471,11 @@ def calculate_portfolio_risk_task(
                             "position_size": str(position_size),
                             "dv01": str(measures.dv01),
                             "duration": str(measures.duration),
-                            "convexity": (
-                                str(measures.convexity) if measures.convexity else None
-                            ),
+                            "convexity": (str(measures.convexity) if measures.convexity else None),
                         }
                     )
                     total_dv01 += measures.dv01
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:
                     errors.append(f"{isin}: {exc}")
 
             return {

@@ -32,6 +32,7 @@ def is_quantlib_active() -> bool:
     if selected_backend() != "quantlib":
         return False
     from .pricing import QuantLibBondPricingEngine
+
     if not QuantLibBondPricingEngine.is_available():
         raise RuntimeError(
             "BONDFOUNDRY_PRICING_BACKEND=quantlib but the QuantLib wheel is not installed. "

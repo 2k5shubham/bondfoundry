@@ -21,22 +21,20 @@ class CurveRepository(BaseRepository[Curve]):
         super().__init__(session, Curve)
 
     async def get_curve_with_points(
-        self,
-        curve_date: date,
-        currency: str,
-        curve_type: str = "PAR",
-        source: str = "ecb"
+        self, curve_date: date, currency: str, curve_type: str = "PAR", source: str = "ecb"
     ) -> Curve | None:
         """Get curve with all points loaded."""
         result = await self.session.execute(
             select(self.model)
             .options(selectinload(self.model.points))
-            .where(and_(
-                self.model.date == curve_date,
-                self.model.currency == currency,
-                self.model.type == curve_type,
-                self.model.source == source
-            ))
+            .where(
+                and_(
+                    self.model.date == curve_date,
+                    self.model.currency == currency,
+                    self.model.type == curve_type,
+                    self.model.source == source,
+                )
+            )
         )
         return result.scalar_one_or_none()
 
@@ -45,13 +43,13 @@ class CurveRepository(BaseRepository[Curve]):
         currency: str,
         curve_type: str = "PAR",
         source: str = "ecb",
-        up_to_date: date | None = None
+        up_to_date: date | None = None,
     ) -> Curve | None:
         """Get the latest available curve for currency."""
         conditions = [
             self.model.currency == currency,
             self.model.type == curve_type,
-            self.model.source == source
+            self.model.source == source,
         ]
 
         if up_to_date:
@@ -72,14 +70,14 @@ class CurveRepository(BaseRepository[Curve]):
         end_date: date,
         currency: str | None = None,
         curve_type: str = "PAR",
-        source: str = "ecb"
+        source: str = "ecb",
     ) -> list[Curve]:
         """Get curves within a date range."""
         conditions = [
             self.model.date >= start_date,
             self.model.date <= end_date,
             self.model.type == curve_type,
-            self.model.source == source
+            self.model.source == source,
         ]
 
         if currency:
@@ -94,28 +92,17 @@ class CurveRepository(BaseRepository[Curve]):
         return list(result.scalars().all())
 
     async def create_curve_with_points(
-        self,
-        curve_date: date,
-        currency: str,
-        curve_type: str,
-        source: str,
-        points_data: list[dict]
+        self, curve_date: date, currency: str, curve_type: str, source: str, points_data: list[dict]
     ) -> Curve:
         """Create curve with points in a single transaction."""
         # Create curve header
         curve = await self.create(
-            date=curve_date,
-            currency=currency,
-            type=curve_type,
-            source=source
+            date=curve_date, currency=currency, type=curve_type, source=source
         )
 
         # Create points
         for point_data in points_data:
-            point = CurvePoint(
-                curve_id=curve.id,
-                **point_data
-            )
+            point = CurvePoint(curve_id=curve.id, **point_data)
             self.session.add(point)
 
         await self.session.flush()
@@ -138,27 +125,23 @@ class CurveRepository(BaseRepository[Curve]):
         """
         from sqlalchemy import delete as sa_delete
 
-        result = await self.session.execute(
-            sa_delete(self.model).where(self.model.id == curve_id)
-        )
+        result = await self.session.execute(sa_delete(self.model).where(self.model.id == curve_id))
         rowcount = result.rowcount  # type: ignore[attr-defined]
         return bool(rowcount and rowcount > 0)
 
     async def get_available_dates(
-        self,
-        currency: str,
-        curve_type: str = "PAR",
-        source: str = "ecb",
-        limit: int = 100
+        self, currency: str, curve_type: str = "PAR", source: str = "ecb", limit: int = 100
     ) -> list[date]:
         """Get available curve dates for a currency."""
         result = await self.session.execute(
             select(self.model.date)
-            .where(and_(
-                self.model.currency == currency,
-                self.model.type == curve_type,
-                self.model.source == source
-            ))
+            .where(
+                and_(
+                    self.model.currency == currency,
+                    self.model.type == curve_type,
+                    self.model.source == source,
+                )
+            )
             .order_by(desc(self.model.date))
             .limit(limit)
         )
@@ -189,10 +172,7 @@ class CurveRepository(BaseRepository[Curve]):
         result = await self.session.execute(
             select(self.model)
             .options(selectinload(self.model.points))
-            .where(and_(
-                self.model.date >= start_date,
-                self.model.date <= end_date
-            ))
+            .where(and_(self.model.date >= start_date, self.model.date <= end_date))
             .order_by(desc(self.model.date))
             .limit(limit)
         )
@@ -208,11 +188,13 @@ class CurveRepository(BaseRepository[Curve]):
         result = await self.session.execute(
             select(self.model)
             .options(selectinload(self.model.points))
-            .where(and_(
-                self.model.date == curve_date,
-                self.model.currency == currency,
-                self.model.source == source
-            ))
+            .where(
+                and_(
+                    self.model.date == curve_date,
+                    self.model.currency == currency,
+                    self.model.source == source,
+                )
+            )
         )
         return result.scalar_one_or_none()
 
@@ -243,8 +225,6 @@ class CurvePointRepository(BaseRepository[CurvePoint]):
     async def get_by_curve_id(self, curve_id: int) -> list[CurvePoint]:
         """Get all points for a curve."""
         result = await self.session.execute(
-            select(self.model)
-            .where(self.model.curve_id == curve_id)
-            .order_by(self.model.term)
+            select(self.model).where(self.model.curve_id == curve_id).order_by(self.model.term)
         )
         return list(result.scalars().all())

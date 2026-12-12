@@ -14,10 +14,7 @@ class Position(Base):
 
     __tablename__ = "positions"
     __table_args__ = (
-        UniqueConstraint(
-            "portfolio_id", "isin", "as_of",
-            name="uq_positions_portfolio_isin_date"
-        ),
+        UniqueConstraint("portfolio_id", "isin", "as_of", name="uq_positions_portfolio_isin_date"),
     )
 
     # Tenant + portfolio references (multi-tenant ACL)

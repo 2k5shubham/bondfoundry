@@ -28,10 +28,10 @@ from .conventions import (
     day_count_for,
     settlement_days_for,
 )
+from .fx import FXConverter, convert_to_usd
 from .pricing import QuantLibBondPricingEngine
 from .risk import QuantLibBondRiskEngine
 from .scenarios import nelson_siegel_shift, parallel_shift, twist_shift
-from .fx import FXConverter, convert_to_usd
 
 __all__ = [
     "DayCount",

@@ -6,7 +6,6 @@ from decimal import Decimal
 
 import pytest
 import simplefix
-
 from bondfoundry_fix.fields import (
     FixField,
     FixMsgType,

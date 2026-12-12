@@ -16,11 +16,7 @@ class JobRepository(BaseRepository[Job]):
     def __init__(self, session: AsyncSession):
         super().__init__(session, Job)
 
-    async def get_by_status(
-        self,
-        status: str,
-        limit: int = 100
-    ) -> list[Job]:
+    async def get_by_status(self, status: str, limit: int = 100) -> list[Job]:
         """Get jobs by status."""
         result = await self.session.execute(
             select(self.model)
@@ -30,11 +26,7 @@ class JobRepository(BaseRepository[Job]):
         )
         return list(result.scalars().all())
 
-    async def get_by_type(
-        self,
-        job_type: str,
-        limit: int = 100
-    ) -> list[Job]:
+    async def get_by_type(self, job_type: str, limit: int = 100) -> list[Job]:
         """Get jobs by type."""
         result = await self.session.execute(
             select(self.model)
@@ -44,11 +36,7 @@ class JobRepository(BaseRepository[Job]):
         )
         return list(result.scalars().all())
 
-    async def get_pending_jobs(
-        self,
-        job_type: str | None = None,
-        limit: int = 10
-    ) -> list[Job]:
+    async def get_pending_jobs(self, job_type: str | None = None, limit: int = 10) -> list[Job]:
         """Get pending jobs ordered by creation time."""
         conditions = [self.model.status == "pending"]
 
@@ -63,11 +51,7 @@ class JobRepository(BaseRepository[Job]):
         )
         return list(result.scalars().all())
 
-    async def get_running_jobs(
-        self,
-        worker_id: str | None = None,
-        limit: int = 50
-    ) -> list[Job]:
+    async def get_running_jobs(self, worker_id: str | None = None, limit: int = 50) -> list[Job]:
         """Get currently running jobs."""
         conditions = [self.model.status == "running"]
 
@@ -82,11 +66,7 @@ class JobRepository(BaseRepository[Job]):
         )
         return list(result.scalars().all())
 
-    async def get_recent_jobs(
-        self,
-        hours: int = 24,
-        limit: int = 100
-    ) -> list[Job]:
+    async def get_recent_jobs(self, hours: int = 24, limit: int = 100) -> list[Job]:
         """Get jobs from the last N hours."""
         since = datetime.utcnow() - timedelta(hours=hours)
 
@@ -98,11 +78,7 @@ class JobRepository(BaseRepository[Job]):
         )
         return list(result.scalars().all())
 
-    async def mark_as_running(
-        self,
-        job_id: int,
-        worker_id: str
-    ) -> Job | None:
+    async def mark_as_running(self, job_id: int, worker_id: str) -> Job | None:
         """Mark job as running with worker ID."""
         job = await self.get_by_id_admin(job_id)
         if job and job.status == JobStatus.PENDING:
@@ -113,11 +89,7 @@ class JobRepository(BaseRepository[Job]):
             await self.session.refresh(job)
         return job
 
-    async def mark_as_completed(
-        self,
-        job_id: int,
-        result: dict | None = None
-    ) -> Job | None:
+    async def mark_as_completed(self, job_id: int, result: dict | None = None) -> Job | None:
         """Mark job as completed with optional result."""
         job = await self.get_by_id_admin(job_id)
         if job and job.status == JobStatus.RUNNING:
@@ -129,11 +101,7 @@ class JobRepository(BaseRepository[Job]):
             await self.session.refresh(job)
         return job
 
-    async def mark_as_failed(
-        self,
-        job_id: int,
-        error_message: str
-    ) -> Job | None:
+    async def mark_as_failed(self, job_id: int, error_message: str) -> Job | None:
         """Mark job as failed with error message."""
         job = await self.get_by_id_admin(job_id)
         if job:
@@ -145,26 +113,17 @@ class JobRepository(BaseRepository[Job]):
             await self.session.refresh(job)
         return job
 
-    async def cleanup_old_jobs(
-        self,
-        older_than_days: int = 30,
-        keep_failed: bool = True
-    ) -> int:
+    async def cleanup_old_jobs(self, older_than_days: int = 30, keep_failed: bool = True) -> int:
         """Clean up old completed jobs."""
         from sqlalchemy import delete
 
         cutoff_date = datetime.utcnow() - timedelta(days=older_than_days)
 
-        conditions = [
-            self.model.completed_at < cutoff_date,
-            self.model.status.in_(["completed"])
-        ]
+        conditions = [self.model.completed_at < cutoff_date, self.model.status.in_(["completed"])]
 
         if not keep_failed:
             conditions[-1] = self.model.status.in_(["completed", "failed"])
 
-        result = await self.session.execute(
-            delete(self.model).where(and_(*conditions))
-        )
+        result = await self.session.execute(delete(self.model).where(and_(*conditions)))
         rowcount = result.rowcount  # type: ignore[attr-defined]
         return int(rowcount) if rowcount else 0

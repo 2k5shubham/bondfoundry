@@ -27,17 +27,10 @@ class ReportRepository(BaseRepository[Report]):
         return result.scalar_one_or_none()
 
     async def get_by_portfolio_and_date(
-        self,
-        portfolio_id: str,
-        as_of: date,
-        report_type: str | None = None,
-        limit: int = 10
+        self, portfolio_id: str, as_of: date, report_type: str | None = None, limit: int = 10
     ) -> list[Report]:
         """Get reports for a portfolio and date."""
-        conditions = [
-            self.model.portfolio_id == portfolio_id,
-            self.model.as_of == as_of
-        ]
+        conditions = [self.model.portfolio_id == portfolio_id, self.model.as_of == as_of]
 
         if report_type:
             conditions.append(self.model.type == report_type)
@@ -52,16 +45,13 @@ class ReportRepository(BaseRepository[Report]):
         return list(result.scalars().all())
 
     async def get_latest_report(
-        self,
-        portfolio_id: str,
-        report_type: str,
-        up_to_date: date | None = None
+        self, portfolio_id: str, report_type: str, up_to_date: date | None = None
     ) -> Report | None:
         """Get latest report of a specific type for a portfolio."""
         conditions = [
             self.model.portfolio_id == portfolio_id,
             self.model.type == report_type,
-            self.model.status == "completed"
+            self.model.status == "completed",
         ]
 
         if up_to_date:
@@ -76,11 +66,7 @@ class ReportRepository(BaseRepository[Report]):
         )
         return result.scalar_one_or_none()
 
-    async def get_reports_by_status(
-        self,
-        status: str,
-        limit: int = 100
-    ) -> list[Report]:
+    async def get_reports_by_status(self, status: str, limit: int = 100) -> list[Report]:
         """Get reports by status."""
         result = await self.session.execute(
             select(self.model)
@@ -96,23 +82,17 @@ class ReportRepository(BaseRepository[Report]):
         as_of: date,
         report_type: str,
         items_data: list[dict[str, Any]],
-        **kwargs: Any
+        **kwargs: Any,
     ) -> Report:
         """Create report with items in a single transaction."""
         # Create report header
         report = await self.create(
-            portfolio_id=portfolio_id,
-            as_of=as_of,
-            type=report_type,
-            **kwargs
+            portfolio_id=portfolio_id, as_of=as_of, type=report_type, **kwargs
         )
 
         # Create items
         for item_data in items_data:
-            item = ReportItem(
-                report_id=report.id,
-                **item_data
-            )
+            item = ReportItem(report_id=report.id, **item_data)
             self.session.add(item)
 
         await self.session.flush()
@@ -143,11 +123,7 @@ class ReportItemRepository(BaseRepository[ReportItem]):
         )
         return list(result.scalars().all())
 
-    async def get_by_isin(
-        self,
-        isin: str,
-        limit: int = 10
-    ) -> list[ReportItem]:
+    async def get_by_isin(self, isin: str, limit: int = 10) -> list[ReportItem]:
         """Get recent report items for an ISIN."""
         result = await self.session.execute(
             select(self.model)

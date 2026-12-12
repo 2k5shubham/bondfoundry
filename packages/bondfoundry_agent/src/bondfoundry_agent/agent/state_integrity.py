@@ -52,14 +52,31 @@ def compute_row_hash(prev_hash: str, row: sqlite3.Row, columns: tuple[str, ...])
 _CHAINED_TABLES = {
     "chat_messages": ("id", "session_id", "role", "content_json", "ts"),
     "agent_traces": (
-        "id", "session_id", "turn_number", "kind", "tool_name",
-        "latency_ms", "cache_read_tokens", "cache_creation_tokens",
-        "input_tokens", "output_tokens", "ts",
+        "id",
+        "session_id",
+        "turn_number",
+        "kind",
+        "tool_name",
+        "latency_ms",
+        "cache_read_tokens",
+        "cache_creation_tokens",
+        "input_tokens",
+        "output_tokens",
+        "ts",
     ),
     "pending_approvals": (
-        "id", "session_id", "tool", "portfolio_id", "reason",
-        "envelope_json", "tool_args_json", "requires_two_approvers",
-        "state", "resolved_action", "rationale", "created_at",
+        "id",
+        "session_id",
+        "tool",
+        "portfolio_id",
+        "reason",
+        "envelope_json",
+        "tool_args_json",
+        "requires_two_approvers",
+        "state",
+        "resolved_action",
+        "rationale",
+        "created_at",
     ),
 }
 
@@ -80,9 +97,14 @@ def verify_agent_chain(db_path: Path) -> list[AgentChainResult]:
                     f"SELECT *, prev_hash AS _ph, row_hash AS _rh FROM {table} ORDER BY id"
                 ).fetchall()
             except sqlite3.OperationalError:
-                results.append(AgentChainResult(
-                    table=table, rows=0, ok=True, head_hash=None,
-                ))
+                results.append(
+                    AgentChainResult(
+                        table=table,
+                        rows=0,
+                        ok=True,
+                        head_hash=None,
+                    )
+                )
                 continue
             prev = ZERO_HASH
             last_hash: str | None = None
@@ -96,16 +118,18 @@ def verify_agent_chain(db_path: Path) -> list[AgentChainResult]:
                     break
                 prev = row["_rh"]
                 last_hash = row["_rh"]
-            results.append(AgentChainResult(
-                table=table,
-                rows=len(rows),
-                ok=divergent is None,
-                head_hash=last_hash,
-                first_divergent_id=divergent,
-            ))
+            results.append(
+                AgentChainResult(
+                    table=table,
+                    rows=len(rows),
+                    ok=divergent is None,
+                    head_hash=last_hash,
+                    first_divergent_id=divergent,
+                )
+            )
     finally:
         cx.close()
     return results
 
 
-__all__ = ["AgentChainResult", "ZERO_HASH", "compute_row_hash", "verify_agent_chain"]
+__all__ = ["ZERO_HASH", "AgentChainResult", "compute_row_hash", "verify_agent_chain"]

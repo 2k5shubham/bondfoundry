@@ -45,6 +45,9 @@ from bondfoundry_policy.thresholds import (
 from bondfoundry_policy.tiers import TOOL_TIER, Tier, role_satisfies_tier, tier_for_tool
 
 __all__ = [
+    "GENERIC_REF",
+    "TOOL_FRAMEWORK_REF",
+    "TOOL_TIER",
     "AIRMitigationId",
     "AIRRiskId",
     "ActorContext",
@@ -54,7 +57,6 @@ __all__ = [
     "Deny",
     "EvidenceClass",
     "FrameworkRef",
-    "GENERIC_REF",
     "OpContext",
     "PolicyClause",
     "PolicyConfig",
@@ -62,8 +64,6 @@ __all__ = [
     "RequireDualHumanApproval",
     "RequireHumanApproval",
     "SessionAggregateLedger",
-    "TOOL_FRAMEWORK_REF",
-    "TOOL_TIER",
     "Tier",
     "all_mitigations",
     "all_risks",

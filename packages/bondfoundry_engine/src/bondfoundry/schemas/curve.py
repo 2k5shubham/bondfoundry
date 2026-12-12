@@ -41,11 +41,11 @@ class CurveResponse(BaseModel):
                     {"term": 2.0, "rate": 0.0450, "maturity_date": "2026-01-15"},
                     {"term": 5.0, "rate": 0.0430, "maturity_date": "2029-01-15"},
                     {"term": 10.0, "rate": 0.0445, "maturity_date": "2034-01-15"},
-                    {"term": 30.0, "rate": 0.0460, "maturity_date": "2054-01-15"}
+                    {"term": 30.0, "rate": 0.0460, "maturity_date": "2054-01-15"},
                 ],
-                "created_at": "2024-01-15"
+                "created_at": "2024-01-15",
             }
-        }
+        },
     )
 
     id: int = Field(description="Internal curve ID")
@@ -65,12 +65,8 @@ class CurveCreate(BaseModel):
     curve_type: Literal["PAR", "ZERO", "SPOT", "FORWARD"] = Field(
         default="PAR", alias="type", description="Curve type"
     )
-    source: Literal["ecb", "ust", "static_csv", "mock"] = Field(
-        description="Data source"
-    )
-    points: list["CurvePointCreate"] = Field(
-        min_length=1, description="Curve points"
-    )
+    source: Literal["ecb", "ust", "static_csv", "mock"] = Field(description="Data source")
+    points: list["CurvePointCreate"] = Field(min_length=1, description="Curve points")
 
 
 class CurvePointCreate(BaseModel):
@@ -109,9 +105,7 @@ class CurveIngestionRequest(BaseModel):
     request_date: datetime.date | None = Field(
         default=None, alias="date", description="Specific date (defaults to latest)"
     )
-    source: Literal["ecb", "mock"] = Field(
-        default="ecb", description="Data source to use"
-    )
+    source: Literal["ecb", "mock"] = Field(default="ecb", description="Data source to use")
 
 
 class CurveIngestionResponse(BaseModel):

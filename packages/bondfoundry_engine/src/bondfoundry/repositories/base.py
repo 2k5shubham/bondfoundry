@@ -93,9 +93,7 @@ class BaseRepository(Generic[T]):
         Use sparingly. Every call should be auditable; prefer
         :meth:`get_by_id_scoped` whenever a tenant is in scope.
         """
-        result = await self.session.execute(
-            select(self.model).where(self.model.id == entity_id)
-        )
+        result = await self.session.execute(select(self.model).where(self.model.id == entity_id))
         return result.scalar_one_or_none()
 
     async def get_all_scoped(

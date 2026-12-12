@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import base64
-import os
 from datetime import datetime
 from decimal import Decimal
 
 import httpx
 import pytest
-
 from bondfoundry_notifications.channels import (
     ChannelConfig,
     ChannelType,
@@ -27,7 +25,9 @@ def _set_key(monkeypatch):
     )
 
 
-def _event(kind: NotificationKind = NotificationKind.APPROVAL_REQUESTED, include_payload: bool = False) -> NotificationEvent:
+def _event(
+    kind: NotificationKind = NotificationKind.APPROVAL_REQUESTED, include_payload: bool = False
+) -> NotificationEvent:
     return NotificationEvent(
         kind=kind,
         tenant_id="demo",
@@ -53,12 +53,14 @@ async def test_dispatch_fires_to_subscribed_slack_only():
         return httpx.Response(200)
 
     store = EncryptedChannelStore()
-    store.upsert(ChannelConfig(
-        tenant_id="demo",
-        channel_type=ChannelType.SLACK,
-        webhook_url="https://hooks.slack.test/AAA",
-        event_types=frozenset({NotificationKind.APPROVAL_REQUESTED}),
-    ))
+    store.upsert(
+        ChannelConfig(
+            tenant_id="demo",
+            channel_type=ChannelType.SLACK,
+            webhook_url="https://hooks.slack.test/AAA",
+            event_types=frozenset({NotificationKind.APPROVAL_REQUESTED}),
+        )
+    )
     client = httpx.AsyncClient(transport=httpx.MockTransport(respond))
     router = NotificationRouter(store, client=client)
     try:
@@ -79,13 +81,17 @@ async def test_dispatch_skips_event_kinds_not_subscribed():
         return httpx.Response(200)
 
     store = EncryptedChannelStore()
-    store.upsert(ChannelConfig(
-        tenant_id="demo",
-        channel_type=ChannelType.SLACK,
-        webhook_url="https://hooks.slack.test/AAA",
-        event_types=frozenset({NotificationKind.POLICY_VIOLATION}),
-    ))
-    router = NotificationRouter(store, client=httpx.AsyncClient(transport=httpx.MockTransport(respond)))
+    store.upsert(
+        ChannelConfig(
+            tenant_id="demo",
+            channel_type=ChannelType.SLACK,
+            webhook_url="https://hooks.slack.test/AAA",
+            event_types=frozenset({NotificationKind.POLICY_VIOLATION}),
+        )
+    )
+    router = NotificationRouter(
+        store, client=httpx.AsyncClient(transport=httpx.MockTransport(respond))
+    )
     try:
         results = await router.dispatch(_event(NotificationKind.APPROVAL_REQUESTED))
     finally:
@@ -103,17 +109,23 @@ async def test_dispatch_fans_out_to_slack_and_teams_in_parallel():
         return httpx.Response(200)
 
     store = EncryptedChannelStore()
-    store.upsert(ChannelConfig(
-        tenant_id="demo",
-        channel_type=ChannelType.SLACK,
-        webhook_url="https://hooks.slack.test/AAA",
-    ))
-    store.upsert(ChannelConfig(
-        tenant_id="demo",
-        channel_type=ChannelType.TEAMS,
-        webhook_url="https://outlook.teams.test/webhookb2/BBB",
-    ))
-    router = NotificationRouter(store, client=httpx.AsyncClient(transport=httpx.MockTransport(respond)))
+    store.upsert(
+        ChannelConfig(
+            tenant_id="demo",
+            channel_type=ChannelType.SLACK,
+            webhook_url="https://hooks.slack.test/AAA",
+        )
+    )
+    store.upsert(
+        ChannelConfig(
+            tenant_id="demo",
+            channel_type=ChannelType.TEAMS,
+            webhook_url="https://outlook.teams.test/webhookb2/BBB",
+        )
+    )
+    router = NotificationRouter(
+        store, client=httpx.AsyncClient(transport=httpx.MockTransport(respond))
+    )
     try:
         results = await router.dispatch(_event())
     finally:
@@ -131,13 +143,17 @@ async def test_pii_guard_strips_raw_payload_unless_channel_opts_in():
         return httpx.Response(200)
 
     store = EncryptedChannelStore()
-    store.upsert(ChannelConfig(
-        tenant_id="demo",
-        channel_type=ChannelType.SLACK,
-        webhook_url="https://hooks.slack.test/AAA",
-        include_payload=False,
-    ))
-    router = NotificationRouter(store, client=httpx.AsyncClient(transport=httpx.MockTransport(respond)))
+    store.upsert(
+        ChannelConfig(
+            tenant_id="demo",
+            channel_type=ChannelType.SLACK,
+            webhook_url="https://hooks.slack.test/AAA",
+            include_payload=False,
+        )
+    )
+    router = NotificationRouter(
+        store, client=httpx.AsyncClient(transport=httpx.MockTransport(respond))
+    )
     try:
         await router.dispatch(_event(include_payload=False))
     finally:
@@ -151,12 +167,16 @@ async def test_webhook_failure_recorded_but_does_not_raise():
         raise httpx.ConnectError("boom", request=request)
 
     store = EncryptedChannelStore()
-    store.upsert(ChannelConfig(
-        tenant_id="demo",
-        channel_type=ChannelType.SLACK,
-        webhook_url="https://hooks.slack.test/AAA",
-    ))
-    router = NotificationRouter(store, client=httpx.AsyncClient(transport=httpx.MockTransport(respond)))
+    store.upsert(
+        ChannelConfig(
+            tenant_id="demo",
+            channel_type=ChannelType.SLACK,
+            webhook_url="https://hooks.slack.test/AAA",
+        )
+    )
+    router = NotificationRouter(
+        store, client=httpx.AsyncClient(transport=httpx.MockTransport(respond))
+    )
     try:
         results = await router.dispatch(_event())
     finally:
@@ -169,11 +189,13 @@ async def test_webhook_failure_recorded_but_does_not_raise():
 
 async def test_channel_store_encrypts_url_at_rest():
     store = EncryptedChannelStore()
-    store.upsert(ChannelConfig(
-        tenant_id="demo",
-        channel_type=ChannelType.SLACK,
-        webhook_url="https://hooks.slack.test/SECRET-TOKEN-12345",
-    ))
+    store.upsert(
+        ChannelConfig(
+            tenant_id="demo",
+            channel_type=ChannelType.SLACK,
+            webhook_url="https://hooks.slack.test/SECRET-TOKEN-12345",
+        )
+    )
     # The masked config should never expose the URL outside resolve()
     masked_repr = repr(store.__dict__)
     assert "SECRET-TOKEN-12345" not in masked_repr

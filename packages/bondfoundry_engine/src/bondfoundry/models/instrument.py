@@ -13,6 +13,7 @@ from .base import Base
 
 class CouponFrequency(str, Enum):
     """Coupon payment frequency."""
+
     ANNUAL = "annual"
     SEMIANNUAL = "semiannual"
     QUARTERLY = "quarterly"
@@ -21,6 +22,7 @@ class CouponFrequency(str, Enum):
 
 class DayCountConvention(str, Enum):
     """Day count conventions for bond calculations."""
+
     ACT_ACT = "ACT/ACT"
     ACT_360 = "ACT/360"
     ACT_365 = "ACT/365"
@@ -30,6 +32,7 @@ class DayCountConvention(str, Enum):
 
 class InstrumentType(str, Enum):
     """Type of fixed-income instrument."""
+
     FIXED = "fixed"  # Fixed coupon bond
     FLOATING = "floating"  # Floating rate note (FRN)
     ZERO_COUPON = "zero_coupon"  # Zero coupon bond
@@ -38,6 +41,7 @@ class InstrumentType(str, Enum):
 
 class ReferenceRate(str, Enum):
     """Reference rates for floating rate instruments."""
+
     SOFR = "SOFR"  # Secured Overnight Financing Rate
     EURIBOR = "EURIBOR"  # Euro Interbank Offered Rate
     SONIA = "SONIA"  # Sterling Overnight Index Average
@@ -47,6 +51,7 @@ class ReferenceRate(str, Enum):
 
 class InflationIndex(str, Enum):
     """Inflation indices for inflation-linked bonds."""
+
     CPI_U = "CPI-U"  # US Consumer Price Index for All Urban Consumers
     HICP = "HICP"  # Eurozone Harmonized Index of Consumer Prices
     RPI = "RPI"  # UK Retail Price Index
@@ -72,9 +77,7 @@ class Instrument(Base):
 
     # Coupon details (for fixed rate bonds)
     coupon: Mapped[Decimal] = mapped_column(Numeric(10, 6), nullable=False)
-    frequency: Mapped[CouponFrequency] = mapped_column(
-        SQLEnum(CouponFrequency), nullable=False
-    )
+    frequency: Mapped[CouponFrequency] = mapped_column(SQLEnum(CouponFrequency), nullable=False)
     day_count: Mapped[DayCountConvention] = mapped_column(
         SQLEnum(DayCountConvention), nullable=False
     )
@@ -106,9 +109,7 @@ class Instrument(Base):
     maturity_date: Mapped[date] = mapped_column(Date, nullable=False)
 
     # Financial details
-    face_value: Mapped[Decimal] = mapped_column(
-        Numeric(15, 2), nullable=False, default=100
-    )
+    face_value: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=100)
 
     # Optional fields
     calendar: Mapped[str | None] = mapped_column(String(50), nullable=True)

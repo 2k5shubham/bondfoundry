@@ -10,9 +10,9 @@ from .rate_limits import RateLimitExceeded, TokenBucket
 from .secret_scrubber import SCRUB_PATTERNS, scrub
 
 __all__ = [
+    "SCRUB_PATTERNS",
     "CitationViolation",
     "RateLimitExceeded",
-    "SCRUB_PATTERNS",
     "TokenBucket",
     "ensure_citations",
     "resolve_model_descriptor",

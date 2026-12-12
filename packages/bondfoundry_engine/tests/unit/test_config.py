@@ -1,38 +1,39 @@
 """Tests for configuration module."""
 
 import pytest
-
 from bondfoundry.config import Settings, get_settings
 
 
 class TestSettings:
     """Tests for Settings class."""
 
-    def test_default_values(self):
+    def test_default_values(self, monkeypatch):
         """Test default configuration values."""
-        settings = Settings()
+        monkeypatch.delenv("BONDFOUNDRY_ENV", raising=False)
+        monkeypatch.delenv("BONDFOUNDRY_ENGINE_REST_PORT", raising=False)
+        settings = Settings(_env_file=None)
 
-        assert settings.environment == "development"
+        assert settings.environment == "dev"
         assert settings.log_level == "INFO"
         assert settings.api_port == 8000
-        assert settings.auth_enabled is False
+        assert settings.mcp_port == 8001
         assert settings.rate_limit_enabled is False
         assert settings.metrics_enabled is True
 
-    def test_api_key_list_empty(self):
-        """Test API key list when no keys configured."""
-        settings = Settings(api_keys=None)
-        assert settings.api_key_list == []
+    def test_materiality_defaults(self, monkeypatch):
+        """Global materiality defaults match .env.example."""
+        monkeypatch.delenv("BONDFOUNDRY_MATERIALITY_USD", raising=False)
+        monkeypatch.delenv("BONDFOUNDRY_REQUIRE_RATIONALE_USD", raising=False)
+        settings = Settings(_env_file=None)
+        assert settings.materiality_usd == "1000000"
+        assert settings.require_rationale_usd == "250000"
 
-    def test_api_key_list_parsing(self):
-        """Test API key list parsing from comma-separated string."""
-        settings = Settings(api_keys="key1,key2,key3")
-        assert settings.api_key_list == ["key1", "key2", "key3"]
-
-    def test_api_key_list_strips_whitespace(self):
-        """Test API key list strips whitespace."""
-        settings = Settings(api_keys="key1 , key2 , key3 ")
-        assert settings.api_key_list == ["key1", "key2", "key3"]
+    def test_production_requires_session_secret(self, monkeypatch):
+        """Production refuses to start without a 32-byte+ session secret."""
+        monkeypatch.setenv("BONDFOUNDRY_ENV", "prod")
+        monkeypatch.setenv("BONDFOUNDRY_SESSION_SECRET", "too-short")
+        with pytest.raises(ValueError, match="BONDFOUNDRY_SESSION_SECRET"):
+            Settings(_env_file=None, cors_origins="https://app.example.com")
 
     def test_cors_origin_list_wildcard(self):
         """Test CORS origins with wildcard."""
@@ -52,26 +53,13 @@ class TestSettings:
         settings = Settings(environment="development")
         assert settings.is_production is False
 
-    def test_is_production_true(self):
-        """Test is_production returns True for production."""
-        # Production settings require proper configuration
-        settings = Settings(
-            environment="production",
-            secret_key="a-proper-secret-key-for-production-testing",
-            cors_origins="https://app.example.com",
-            auth_enabled=True,
-            api_keys="test-api-key-1,test-api-key-2",
-        )
-        assert settings.is_production is True
-
-        settings_prod = Settings(
-            environment="prod",
-            secret_key="another-proper-secret-key-for-testing",
-            cors_origins="https://app.example.com",
-            auth_enabled=True,
-            api_keys="test-api-key",
-        )
-        assert settings_prod.is_production is True
+    def test_is_production_true(self, monkeypatch):
+        """Test is_production returns True for production aliases."""
+        monkeypatch.setenv("BONDFOUNDRY_SESSION_SECRET", "x" * 64)
+        for env in ("production", "prod"):
+            monkeypatch.setenv("BONDFOUNDRY_ENV", env)
+            settings = Settings(_env_file=None, cors_origins="https://app.example.com")
+            assert settings.is_production is True
 
     def test_database_settings(self):
         """Test database configuration."""

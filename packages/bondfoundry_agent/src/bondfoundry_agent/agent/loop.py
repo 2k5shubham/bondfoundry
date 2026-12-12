@@ -244,12 +244,17 @@ async def chat_turn(
                         )
                         tool_args_by_id[block.id] = (block.name, dict(block.input))
                         ChatRepo.append(
-                            cx, session_id, "tool_use",
+                            cx,
+                            session_id,
+                            "tool_use",
                             {"tool": block.name, "input": block.input, "id": block.id},
                         )
                 usage = msg.usage if msg.usage else None
                 TraceRepo.record(
-                    cx, session_id, turn_number, "agent_turn",
+                    cx,
+                    session_id,
+                    turn_number,
+                    "agent_turn",
                     latency_ms=(time.perf_counter() - start) * 1000,
                     cache_read_tokens=(usage or {}).get("cache_read_input_tokens"),
                     cache_creation_tokens=(usage or {}).get("cache_creation_input_tokens"),
@@ -263,7 +268,9 @@ async def chat_turn(
                         if isinstance(block, ToolResultBlock):
                             serialized = _serialize_block_content(block.content)
                             ChatRepo.append(
-                                cx, session_id, "tool_result",
+                                cx,
+                                session_id,
+                                "tool_result",
                                 {"tool_use_id": block.tool_use_id, "content": serialized},
                             )
                             matched, env = _is_approval_envelope(serialized)
@@ -274,9 +281,7 @@ async def chat_turn(
                                 )
                                 tool_name = tool_name.replace("mcp__bondfoundry__", "")
                                 pending.append(
-                                    _persist_pending_approval(
-                                        cx, session_id, tool_name, args, env
-                                    )
+                                    _persist_pending_approval(cx, session_id, tool_name, args, env)
                                 )
                 if isinstance(msg, ResultMessage):
                     result_msg = msg
@@ -338,9 +343,7 @@ async def chat_turn_stream(
                     for block in msg.content:
                         if isinstance(block, TextBlock):
                             text_segments.append(block.text)
-                            ChatRepo.append(
-                                cx, session_id, "assistant", {"text": block.text}
-                            )
+                            ChatRepo.append(cx, session_id, "assistant", {"text": block.text})
                             yield {"event": "text", "text": block.text}
                         elif isinstance(block, ToolUseBlock):
                             entry = {
@@ -362,7 +365,10 @@ async def chat_turn_stream(
                             }
                     usage = msg.usage if msg.usage else None
                     TraceRepo.record(
-                        cx, session_id, turn_number, "agent_turn",
+                        cx,
+                        session_id,
+                        turn_number,
+                        "agent_turn",
                         latency_ms=(time.perf_counter() - start) * 1000,
                         cache_read_tokens=(usage or {}).get("cache_read_input_tokens"),
                         cache_creation_tokens=(usage or {}).get("cache_creation_input_tokens"),
@@ -376,7 +382,9 @@ async def chat_turn_stream(
                             if isinstance(block, ToolResultBlock):
                                 serialized = _serialize_block_content(block.content)
                                 ChatRepo.append(
-                                    cx, session_id, "tool_result",
+                                    cx,
+                                    session_id,
+                                    "tool_result",
                                     {
                                         "tool_use_id": block.tool_use_id,
                                         "content": serialized,

@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 
 class Redactor(Protocol):
@@ -84,8 +85,8 @@ def redact(value: Any) -> tuple[Any, set[str]]:
 
 
 __all__ = [
-    "RegexRedactor",
     "Redactor",
+    "RegexRedactor",
     "configure_redactor",
     "default_redactor",
     "redact",

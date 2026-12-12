@@ -78,7 +78,8 @@ class OrderRouter:
                 "price": str(order.price) if order.price is not None else None,
                 "trade_date": order.transact_time[:10] if order.transact_time else "",
                 "client_order_id": order.cl_ord_id,
-                "rationale": rationale or f"FIX order {order.cl_ord_id} from {session.sender_comp_id}",
+                "rationale": rationale
+                or f"FIX order {order.cl_ord_id} from {session.sender_comp_id}",
                 "citations": citations or [f"fix://oms/{session.sender_comp_id}/{order.cl_ord_id}"],
             },
         }
@@ -113,10 +114,7 @@ class OrderRouter:
                     raw_response=body,
                 )
             if decision_type == "Allow":
-                trade_id = (
-                    body.get("trade_id")
-                    or body.get("result", {}).get("trade_id")
-                )
+                trade_id = body.get("trade_id") or body.get("result", {}).get("trade_id")
                 return RouterDecision(
                     accepted=True,
                     pending=False,

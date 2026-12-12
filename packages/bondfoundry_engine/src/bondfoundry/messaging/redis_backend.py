@@ -98,9 +98,7 @@ class RedisMessageBroker(MessageBroker):
 
         # Create consumer group if it doesn't exist
         try:
-            await self._client.xgroup_create(
-                topic, self.consumer_group, id="0", mkstream=True
-            )
+            await self._client.xgroup_create(topic, self.consumer_group, id="0", mkstream=True)
             logger.info(f"Created consumer group {self.consumer_group} for {topic}")
         except redis.ResponseError as e:
             if "BUSYGROUP" not in str(e):
@@ -164,9 +162,7 @@ class RedisMessageBroker(MessageBroker):
                             message.status = MessageStatus.PROCESSING
 
                             # Call handler
-                            await asyncio.get_event_loop().run_in_executor(
-                                None, handler, message
-                            )
+                            await asyncio.get_event_loop().run_in_executor(None, handler, message)
 
                             # Acknowledge on success
                             await self.acknowledge(message)
@@ -189,7 +185,7 @@ class RedisMessageBroker(MessageBroker):
             return
 
         # ACK the message in all subscribed streams
-        for topic in self._handlers.keys():
+        for topic in self._handlers:
             try:
                 await self._client.xack(topic, self.consumer_group, message.id)
             except Exception:

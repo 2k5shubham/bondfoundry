@@ -57,7 +57,7 @@ class A2APeer:
     async def receive_one(self, timeout: float | None = None) -> A2AMessage | None:
         try:
             return await asyncio.wait_for(self._queue.get(), timeout=timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return None
 
     def pending(self) -> int:

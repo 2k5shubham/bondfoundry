@@ -5,7 +5,7 @@ from .pricing import BondPricingEngine
 from .risk import BondRiskEngine
 
 __all__ = [
-    "CashflowEngine",
     "BondPricingEngine",
     "BondRiskEngine",
+    "CashflowEngine",
 ]

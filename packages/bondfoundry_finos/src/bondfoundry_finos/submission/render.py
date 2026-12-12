@@ -316,9 +316,7 @@ MITIGATIONS: list[Mitigation] = [
             "generator is the same shape across adopters; an auditor who "
             "has reviewed one BondFoundry pack knows how to read the next."
         ),
-        implementation=(
-            "`packages/bondfoundry_finos/src/bondfoundry_finos/cli.py:evidence_pack`."
-        ),
+        implementation=("`packages/bondfoundry_finos/src/bondfoundry_finos/cli.py:evidence_pack`."),
         evidence="CI job `evidence-pack-smoke` uploads the pack per PR.",
         cross_refs={
             "EU-AI-ACT": ["Art-12", "Art-17"],

@@ -1,10 +1,7 @@
 """Unit tests for messaging module."""
 
 import pytest
-from datetime import datetime
-from decimal import Decimal
-
-from bondfoundry.messaging.base import Message, MessageStatus, MessageBroker
+from bondfoundry.messaging.base import Message, MessageBroker, MessageStatus
 from bondfoundry.messaging.factory import BrokerType, get_broker
 
 

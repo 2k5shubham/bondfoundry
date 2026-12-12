@@ -1,20 +1,20 @@
 """Unit tests for pricing and risk engines."""
 
-import pytest
 from datetime import date
 from decimal import Decimal
 
-from bondfoundry.engines import CashflowEngine, BondPricingEngine, BondRiskEngine
+import pytest
 from bondfoundry.domain.entities import (
     CashflowType,
     CurvePoint,
-    YieldCurve,
     ScenarioShift,
+    YieldCurve,
 )
+from bondfoundry.engines import BondPricingEngine, BondRiskEngine, CashflowEngine
 from bondfoundry.models.instrument import (
-    Instrument,
     CouponFrequency,
     DayCountConvention,
+    Instrument,
     InstrumentType,
     ReferenceRate,
 )
@@ -118,7 +118,7 @@ class TestCashflowEngine:
         as_of = date(2024, 1, 15)
 
         cashflows = engine.generate_cashflows(sample_bond, as_of)
-        principal_cf = [cf for cf in cashflows if cf.type == CashflowType.PRINCIPAL][0]
+        principal_cf = next(cf for cf in cashflows if cf.type == CashflowType.PRINCIPAL)
 
         assert principal_cf.payment_date == sample_bond.maturity_date
         assert principal_cf.amount == sample_bond.face_value
@@ -509,7 +509,7 @@ class TestScenarioShifts:
             shift_type="custom",
             magnitude=Decimal("0"),  # Not used for custom
             term_structure={
-                Decimal("1"): Decimal("10"),   # +10bp at 1Y
+                Decimal("1"): Decimal("10"),  # +10bp at 1Y
                 Decimal("5"): Decimal("-20"),  # -20bp at 5Y
             },
         )
@@ -601,9 +601,7 @@ class TestFloatingRateNotes:
         settlement_date = date(2024, 3, 15)
         reference_rate = Decimal("0.05")
 
-        accrued = engine.calculate_accrued_interest(
-            sample_frn, settlement_date, reference_rate
-        )
+        accrued = engine.calculate_accrued_interest(sample_frn, settlement_date, reference_rate)
 
         # Should have some accrued interest
         assert accrued > Decimal("0")
@@ -650,12 +648,8 @@ class TestSpreadDV01:
         engine = BondRiskEngine()
         as_of = date(2024, 1, 15)
 
-        spread_dv01_1 = engine.calculate_spread_dv01(
-            sample_bond, flat_curve, as_of, Decimal("1")
-        )
-        spread_dv01_10 = engine.calculate_spread_dv01(
-            sample_bond, flat_curve, as_of, Decimal("10")
-        )
+        spread_dv01_1 = engine.calculate_spread_dv01(sample_bond, flat_curve, as_of, Decimal("1"))
+        spread_dv01_10 = engine.calculate_spread_dv01(sample_bond, flat_curve, as_of, Decimal("10"))
 
         assert abs(spread_dv01_10 - spread_dv01_1 * Decimal("10")) < Decimal("0.01")
 
@@ -841,6 +835,7 @@ class TestInflationLinkedBonds:
     def sample_linker(self):
         """Create a sample inflation-linked bond for testing."""
         from bondfoundry.models.instrument import InflationIndex
+
         return Instrument(
             id=1,
             isin="US912810TH21",
@@ -896,6 +891,7 @@ class TestInflationLinkedBonds:
     def test_inflation_linked_no_floor(self):
         """Test inflation-linked bond without deflation floor."""
         from bondfoundry.models.instrument import InflationIndex
+
         linker_no_floor = Instrument(
             id=2,
             isin="LINKER123456",
@@ -954,6 +950,7 @@ class TestInflationLinkedBonds:
     def test_index_ratio_calculation(self):
         """Test index ratio calculation."""
         from bondfoundry.models.instrument import InflationIndex
+
         engine = CashflowEngine()
 
         # Create a linker with known base CPI
@@ -977,4 +974,6 @@ class TestInflationLinkedBonds:
         # Test various CPI scenarios
         assert engine._calculate_index_ratio(linker, Decimal("250.0")) == Decimal("1")
         assert engine._calculate_index_ratio(linker, Decimal("275.0")) == Decimal("1.1")
-        assert engine._calculate_index_ratio(linker, Decimal("225.0")) == Decimal("1")  # Floor applied
+        assert engine._calculate_index_ratio(linker, Decimal("225.0")) == Decimal(
+            "1"
+        )  # Floor applied

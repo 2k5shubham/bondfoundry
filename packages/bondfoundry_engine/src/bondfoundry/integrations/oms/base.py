@@ -144,9 +144,7 @@ class Order:
             time_in_force=TimeInForce(data.get("time_in_force", "day")),
             status=OrderStatus(data.get("status", "pending")),
             filled_quantity=Decimal(data.get("filled_quantity", "0")),
-            average_price=Decimal(data["average_price"])
-            if data.get("average_price")
-            else None,
+            average_price=Decimal(data["average_price"]) if data.get("average_price") else None,
             created_at=datetime.fromisoformat(data["created_at"])
             if "created_at" in data
             else datetime.utcnow(),

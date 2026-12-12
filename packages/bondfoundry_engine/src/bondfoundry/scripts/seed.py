@@ -34,58 +34,55 @@ async def _seed() -> None:
     actor_id = os.environ.get("BONDFOUNDRY_DEMO_HUMAN_ACTOR", "human:demo-user")
     portfolio_id = f"{tenant_id}:treasury"
 
-    async with Session() as session:
-        async with session.begin():
-            tenant = (
-                await session.execute(select(Tenant).where(Tenant.id == tenant_id))
-            ).scalar_one_or_none()
-            if tenant is None:
-                session.add(Tenant(id=tenant_id, name=f"{tenant_id.title()} Tenant"))
+    async with Session() as session, session.begin():
+        tenant = (
+            await session.execute(select(Tenant).where(Tenant.id == tenant_id))
+        ).scalar_one_or_none()
+        if tenant is None:
+            session.add(Tenant(id=tenant_id, name=f"{tenant_id.title()} Tenant"))
 
-            actor = (
-                await session.execute(select(Actor).where(Actor.id == actor_id))
-            ).scalar_one_or_none()
-            if actor is None:
-                session.add(
-                    Actor(
-                        id=actor_id,
-                        kind=ActorKind.HUMAN,
-                        display_name="Demo User",
-                        tenant_id=tenant_id,
-                    )
+        actor = (
+            await session.execute(select(Actor).where(Actor.id == actor_id))
+        ).scalar_one_or_none()
+        if actor is None:
+            session.add(
+                Actor(
+                    id=actor_id,
+                    kind=ActorKind.HUMAN,
+                    display_name="Demo User",
+                    tenant_id=tenant_id,
                 )
+            )
 
-            portfolio = (
-                await session.execute(
-                    select(Portfolio).where(Portfolio.id == portfolio_id)
+        portfolio = (
+            await session.execute(select(Portfolio).where(Portfolio.id == portfolio_id))
+        ).scalar_one_or_none()
+        if portfolio is None:
+            session.add(
+                Portfolio(
+                    id=portfolio_id,
+                    tenant_id=tenant_id,
+                    name="Demo Treasury Book",
+                    base_ccy="USD",
                 )
-            ).scalar_one_or_none()
-            if portfolio is None:
-                session.add(
-                    Portfolio(
-                        id=portfolio_id,
-                        tenant_id=tenant_id,
-                        name="Demo Treasury Book",
-                        base_ccy="USD",
-                    )
-                )
+            )
 
-            access = (
-                await session.execute(
-                    select(ActorPortfolioAccess).where(
-                        ActorPortfolioAccess.actor_id == actor_id,
-                        ActorPortfolioAccess.portfolio_id == portfolio_id,
-                    )
+        access = (
+            await session.execute(
+                select(ActorPortfolioAccess).where(
+                    ActorPortfolioAccess.actor_id == actor_id,
+                    ActorPortfolioAccess.portfolio_id == portfolio_id,
                 )
-            ).scalar_one_or_none()
-            if access is None:
-                session.add(
-                    ActorPortfolioAccess(
-                        actor_id=actor_id,
-                        portfolio_id=portfolio_id,
-                        role=PortfolioRole.MANAGER,
-                    )
+            )
+        ).scalar_one_or_none()
+        if access is None:
+            session.add(
+                ActorPortfolioAccess(
+                    actor_id=actor_id,
+                    portfolio_id=portfolio_id,
+                    role=PortfolioRole.MANAGER,
                 )
+            )
 
     logger.info(
         "Seeded demo data",

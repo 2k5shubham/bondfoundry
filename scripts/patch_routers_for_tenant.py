@@ -8,6 +8,7 @@ every ``get_by_isin`` / ``get_all`` / ``count`` call carries the
 tenant explicitly. The unscoped paths on ``BaseRepository`` no longer
 exist, so the type checker would catch a missed migration.
 """
+
 from __future__ import annotations
 
 import re
@@ -18,15 +19,43 @@ ROUTERS = ROOT / "packages/bondfoundry_engine/src/bondfoundry/api/routers"
 
 PATCHES: list[tuple[str, str]] = [
     # ----- get_by_isin: thread tenant_id ------------------------------
-    (r"\bawait\s+(\w+)\.get_by_isin\(([^)]+?)\)\s*\n", lambda m: f"await {m.group(1)}.get_by_isin({m.group(2)}, tenant_id=actor.tenant_id)\n"),
+    (
+        r"\bawait\s+(\w+)\.get_by_isin\(([^)]+?)\)\s*\n",
+        lambda m: f"await {m.group(1)}.get_by_isin({m.group(2)}, tenant_id=actor.tenant_id)\n",
+    ),
     # ----- get_all → list_all -----------------------------------------
-    (r"\bawait\s+(repository|instrument_repository)\.get_all\(([^)]*?)\)", lambda m: f"await {m.group(1)}.list_all(tenant_id=actor.tenant_id, {m.group(2)})" if m.group(2).strip() else f"await {m.group(1)}.list_all(tenant_id=actor.tenant_id)"),
+    (
+        r"\bawait\s+(repository|instrument_repository)\.get_all\(([^)]*?)\)",
+        lambda m: (
+            f"await {m.group(1)}.list_all(tenant_id=actor.tenant_id, {m.group(2)})"
+            if m.group(2).strip()
+            else f"await {m.group(1)}.list_all(tenant_id=actor.tenant_id)"
+        ),
+    ),
     # ----- count() → count_scoped() -----------------------------------
-    (r"\bawait\s+(repository|instrument_repository)\.count\(\)", lambda m: f"await {m.group(1)}.count_scoped(tenant_id=actor.tenant_id)"),
+    (
+        r"\bawait\s+(repository|instrument_repository)\.count\(\)",
+        lambda m: f"await {m.group(1)}.count_scoped(tenant_id=actor.tenant_id)",
+    ),
     # ----- get_by_currency / get_by_issuer / search add tenant --------
-    (r"\bawait\s+(\w+)\.get_by_currency\(([^,)]+),\s*limit=([^)]+)\)", lambda m: f"await {m.group(1)}.get_by_currency({m.group(2)}, tenant_id=actor.tenant_id, limit={m.group(3)})"),
-    (r"\bawait\s+(\w+)\.get_by_issuer\(([^,)]+),\s*limit=([^)]+)\)", lambda m: f"await {m.group(1)}.get_by_issuer({m.group(2)}, tenant_id=actor.tenant_id, limit={m.group(3)})"),
-    (r"\bawait\s+(\w+)\.search\(([^,)]+),\s*limit=([^)]+)\)", lambda m: f"await {m.group(1)}.search({m.group(2)}, tenant_id=actor.tenant_id, limit={m.group(3)})"),
+    (
+        r"\bawait\s+(\w+)\.get_by_currency\(([^,)]+),\s*limit=([^)]+)\)",
+        lambda m: (
+            f"await {m.group(1)}.get_by_currency({m.group(2)}, tenant_id=actor.tenant_id, limit={m.group(3)})"
+        ),
+    ),
+    (
+        r"\bawait\s+(\w+)\.get_by_issuer\(([^,)]+),\s*limit=([^)]+)\)",
+        lambda m: (
+            f"await {m.group(1)}.get_by_issuer({m.group(2)}, tenant_id=actor.tenant_id, limit={m.group(3)})"
+        ),
+    ),
+    (
+        r"\bawait\s+(\w+)\.search\(([^,)]+),\s*limit=([^)]+)\)",
+        lambda m: (
+            f"await {m.group(1)}.search({m.group(2)}, tenant_id=actor.tenant_id, limit={m.group(3)})"
+        ),
+    ),
 ]
 
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from bondfoundry_policy.envelope import (
     is_signed_approval_envelope,
     sign_envelope,

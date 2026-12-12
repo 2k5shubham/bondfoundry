@@ -238,8 +238,18 @@ wheels = [
 
 [[package]]
 name = "bondfoundry"
-version = "0.2.0"
-source = { virtual = "." }
+version = "0.3.0"
+source = { editable = "." }
+dependencies = [
+    { name = "bondfoundry-agent" },
+    { name = "bondfoundry-authlib" },
+    { name = "bondfoundry-engine" },
+    { name = "bondfoundry-eval" },
+    { name = "bondfoundry-finos" },
+    { name = "bondfoundry-fix" },
+    { name = "bondfoundry-notifications" },
+    { name = "bondfoundry-policy" },
+]
 
 [package.optional-dependencies]
 dev = [
@@ -267,6 +277,14 @@ docs = [
 
 [package.metadata]
 requires-dist = [
+    { name = "bondfoundry-agent", editable = "packages/bondfoundry_agent" },
+    { name = "bondfoundry-authlib", editable = "packages/bondfoundry_authlib" },
+    { name = "bondfoundry-engine", editable = "packages/bondfoundry_engine" },
+    { name = "bondfoundry-eval", editable = "packages/bondfoundry_eval" },
+    { name = "bondfoundry-finos", editable = "packages/bondfoundry_finos" },
+    { name = "bondfoundry-fix", editable = "packages/bondfoundry_fix" },
+    { name = "bondfoundry-notifications", editable = "packages/bondfoundry_notifications" },
+    { name = "bondfoundry-policy", editable = "packages/bondfoundry_policy" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.11" },
     { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=3.8" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.3" },
@@ -292,7 +310,7 @@ docs = [
 
 [[package]]
 name = "bondfoundry-agent"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/bondfoundry_agent" }
 dependencies = [
     { name = "anthropic" },
@@ -327,13 +345,19 @@ requires-dist = [
 
 [[package]]
 name = "bondfoundry-authlib"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/bondfoundry_authlib" }
 dependencies = [
     { name = "authlib" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "itsdangerous" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
     { name = "respx" },
 ]
 
@@ -343,12 +367,18 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "itsdangerous", specifier = ">=2.2" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=8.3" },
+    { name = "pytest-asyncio", specifier = ">=0.24" },
     { name = "respx", specifier = ">=0.23.1" },
 ]
 
 [[package]]
 name = "bondfoundry-engine"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/bondfoundry_engine" }
 dependencies = [
     { name = "alembic" },
@@ -426,7 +456,7 @@ provides-extras = ["quantlib", "otel"]
 
 [[package]]
 name = "bondfoundry-eval"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/bondfoundry_eval" }
 dependencies = [
     { name = "click" },
@@ -551,7 +581,7 @@ dev = [
 
 [[package]]
 name = "bondfoundry-policy"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/bondfoundry_policy" }
 dependencies = [
     { name = "pyyaml" },

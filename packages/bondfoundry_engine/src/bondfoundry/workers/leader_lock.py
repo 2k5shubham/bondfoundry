@@ -22,7 +22,7 @@ logger = logging.getLogger("bondfoundry.workers.leader_lock")
 # Adopters running multiple BondFoundry deployments against the same
 # Postgres set BONDFOUNDRY_LEADER_LOCK_KEY to a per-deployment value
 # so the leader-election scopes are independent.
-DEFAULT_LOCK_KEY = 0xfa57
+DEFAULT_LOCK_KEY = 0xFA57
 
 
 def acquire_leader_lock(database_url: str, key: int | None = None) -> None:
@@ -34,7 +34,9 @@ def acquire_leader_lock(database_url: str, key: int | None = None) -> None:
     """
     import psycopg2  # local import — only needed in this path
 
-    lock_key = int(key if key is not None else os.environ.get("BONDFOUNDRY_LEADER_LOCK_KEY", DEFAULT_LOCK_KEY))
+    lock_key = int(
+        key if key is not None else os.environ.get("BONDFOUNDRY_LEADER_LOCK_KEY", DEFAULT_LOCK_KEY)
+    )
     conn = psycopg2.connect(_to_psycopg2_url(database_url))
     conn.autocommit = True
     cur = conn.cursor()

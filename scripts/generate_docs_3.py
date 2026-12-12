@@ -1,4 +1,5 @@
 """Third batch: integrations, operations, policy-library, questions, reference, tutorials, workflows, case-studies."""
+
 from __future__ import annotations
 
 import textwrap
@@ -16,9 +17,10 @@ def write(path: str, description: str, body: str) -> None:
 
 PAGES: list[tuple[str, str, str]] = [
     # ---- integrations/ ----------------------------------------------------
-    ("integrations/overview.md",
-     "BondFoundry integrations — what's built in and how to plug in your own.",
-     """
+    (
+        "integrations/overview.md",
+        "BondFoundry integrations — what's built in and how to plug in your own.",
+        """
      # Integrations overview
 
      | Category | Built-in | Planned |
@@ -30,10 +32,12 @@ PAGES: list[tuple[str, str, str]] = [
      | Storage | Postgres | (no managed alternative; bring your own HA) |
 
      **Bring your own.** See [Bring your own](bring-your-own.md) for the protocol contracts (`CurveProvider`, `AuthBackend`).
-     """),
-    ("integrations/bring-your-own.md",
-     "How to bring your own integration — curve providers, auth backends, OMS adapters.",
-     """
+     """,
+    ),
+    (
+        "integrations/bring-your-own.md",
+        "How to bring your own integration — curve providers, auth backends, OMS adapters.",
+        """
      # Bring your own
 
      Three extension surfaces:
@@ -43,10 +47,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **OMS adapters.** Wire a new T2 tool that fronts your OMS. Use `create_trade`'s shape as the template; the gate handles routing.
 
      Custom integrations live downstream of the engine package; you don't fork BondFoundry to add them. Open a PR if your integration is generic enough for upstream.
-     """),
-    ("integrations/csv-and-batch.md",
-     "Batch ingestion via CSV — trades, curves, instrument master.",
-     """
+     """,
+    ),
+    (
+        "integrations/csv-and-batch.md",
+        "Batch ingestion via CSV — trades, curves, instrument master.",
+        """
      # CSV and batch
 
      For batch loads:
@@ -56,10 +62,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Instruments.** Bulk insert via `bondfoundry-engine` REST `/api/v1/instruments` or seed script for initial setup.
 
      Aggregate notional matters: the gate's materiality check uses the sum, not the per-row max, so a 1000-row batch over $10M total routes to HITL even if each row is small.
-     """),
-    ("integrations/market-data-ecb.md",
-     "Ingesting euro yield curves from the ECB Statistical Data Warehouse.",
-     """
+     """,
+    ),
+    (
+        "integrations/market-data-ecb.md",
+        "Ingesting euro yield curves from the ECB Statistical Data Warehouse.",
+        """
      # Market data — ECB
 
      Default for EUR-denominated bonds. No credentials required (public API).
@@ -71,10 +79,12 @@ PAGES: list[tuple[str, str, str]] = [
      `ingest_curve(currency="EUR", source="ecb")` pulls the latest published curve and writes to `curves` + `curve_points`. Scheduled by `workers.schedules.stale_curve_sweep` every 15 minutes if `BONDFOUNDRY_STALE_CURVE_AUTOREFRESH=1`.
 
      ECB curves are par yields; the engine treats them as such when pricing.
-     """),
-    ("integrations/market-data-us-treasury.md",
-     "Ingesting US Treasury par yield curves from fiscaldata.treasury.gov.",
-     """
+     """,
+    ),
+    (
+        "integrations/market-data-us-treasury.md",
+        "Ingesting US Treasury par yield curves from fiscaldata.treasury.gov.",
+        """
      # Market data — US Treasury
 
      Default for USD-denominated bonds. No credentials required (public API).
@@ -84,10 +94,12 @@ PAGES: list[tuple[str, str, str]] = [
      ```
 
      `ingest_curve(currency="USD", source="ust")` fetches the most recent daily par yield curve. Cached after first fetch per day.
-     """),
-    ("integrations/market-data-bloomberg.md",
-     "Ingesting Bloomberg BVAL curves (planned for M8).",
-     """
+     """,
+    ),
+    (
+        "integrations/market-data-bloomberg.md",
+        "Ingesting Bloomberg BVAL curves (planned for M8).",
+        """
      # Market data — Bloomberg BVAL
 
      **Status: planned (M8).** The interface will follow the `CurveProvider` protocol:
@@ -97,10 +109,12 @@ PAGES: list[tuple[str, str, str]] = [
      - The provider negotiates the appropriate BVAL curve type for the currency.
 
      Until shipped, use the CSV adapter to feed Bloomberg snapshots manually.
-     """),
-    ("integrations/market-data-refinitiv.md",
-     "Ingesting Refinitiv Eikon curves (planned for M8).",
-     """
+     """,
+    ),
+    (
+        "integrations/market-data-refinitiv.md",
+        "Ingesting Refinitiv Eikon curves (planned for M8).",
+        """
      # Market data — Refinitiv
 
      **Status: planned (M8).** Will use Refinitiv's Eikon Data API:
@@ -108,10 +122,12 @@ PAGES: list[tuple[str, str, str]] = [
      - `REFINITIV_APP_KEY` for authentication.
      - Curves are pulled via the standard Eikon swap-curve endpoints.
      - The provider maps Refinitiv currency RICs to internal currency codes.
-     """),
-    ("integrations/oms-fix.md",
-     "FIX 4.4 OMS gateway — planned for M9.",
-     """
+     """,
+    ),
+    (
+        "integrations/oms-fix.md",
+        "FIX 4.4 OMS gateway — planned for M9.",
+        """
      # OMS — FIX 4.4
 
      **Status: planned (M9).** Architecture:
@@ -124,10 +140,12 @@ PAGES: list[tuple[str, str, str]] = [
      Configurations: target compID, source compID, heartbeat interval, expected fields per side.
 
      Until shipped, integrate your OMS via the REST `/api/v1/trades` endpoint with HMAC-signed payloads.
-     """),
-    ("integrations/oms-rest.md",
-     "Generic REST OMS adapter pattern.",
-     """
+     """,
+    ),
+    (
+        "integrations/oms-rest.md",
+        "Generic REST OMS adapter pattern.",
+        """
      # OMS — REST
 
      For OMS systems with REST APIs (or push webhooks):
@@ -136,10 +154,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Pull.** A fastworker job polls the OMS on a schedule, calls `create_trade` for each new row. Use `engine:scheduler` as the actor; HITL routing for above-materiality.
 
      Adopters typically write a thin Python adapter in `integrations/oms_adapters/<vendor>.py` that translates the vendor's response shape into BondFoundry's `create_trade` args.
-     """),
-    ("integrations/sso-entra-id.md",
-     "Configuring BondFoundry OIDC against Microsoft Entra ID (Azure AD).",
-     """
+     """,
+    ),
+    (
+        "integrations/sso-entra-id.md",
+        "Configuring BondFoundry OIDC against Microsoft Entra ID (Azure AD).",
+        """
      # SSO — Microsoft Entra ID
 
      1. **Register an app** in Entra ID. Note the application (client) ID and tenant ID.
@@ -160,10 +180,12 @@ PAGES: list[tuple[str, str, str]] = [
      6. **Restart** the agent service. Visit `/`, get redirected to login.microsoftonline.com, return signed in.
 
      `actor_id` becomes `human:oidc:<upn>` (e.g. `human:oidc:alice@yourcompany.com`).
-     """),
-    ("integrations/sso-okta.md",
-     "Configuring BondFoundry OIDC against Okta.",
-     """
+     """,
+    ),
+    (
+        "integrations/sso-okta.md",
+        "Configuring BondFoundry OIDC against Okta.",
+        """
      # SSO — Okta
 
      1. **Create an OIDC web application** in your Okta admin console.
@@ -183,10 +205,12 @@ PAGES: list[tuple[str, str, str]] = [
      5. **Restart** the agent.
 
      For Okta-managed users + groups, you can layer group-based role grants on top: read Okta groups during the callback and use them to populate `actor_portfolio_access` rows.
-     """),
-    ("integrations/sso-google-workspace.md",
-     "Configuring BondFoundry OIDC against Google Workspace.",
-     """
+     """,
+    ),
+    (
+        "integrations/sso-google-workspace.md",
+        "Configuring BondFoundry OIDC against Google Workspace.",
+        """
      # SSO — Google Workspace
 
      1. **Create OAuth credentials** in Google Cloud Console (Workspace tenant).
@@ -204,10 +228,12 @@ PAGES: list[tuple[str, str, str]] = [
         ```
 
      5. **Restrict to your Workspace domain** by adding the `hd` query param to the IdP redirect (planned: configurable in v0.3).
-     """),
-    ("integrations/sso-auth0.md",
-     "Configuring BondFoundry OIDC against Auth0.",
-     """
+     """,
+    ),
+    (
+        "integrations/sso-auth0.md",
+        "Configuring BondFoundry OIDC against Auth0.",
+        """
      # SSO — Auth0
 
      1. **Create a regular web application** in the Auth0 dashboard.
@@ -224,10 +250,12 @@ PAGES: list[tuple[str, str, str]] = [
         ```
 
      5. For database-backed users, ensure your rules forward the `email` claim. For social logins, set `BONDFOUNDRY_OIDC_ACTOR_CLAIM=sub` to use Auth0's stable subject identifier.
-     """),
-    ("integrations/sso-cloudflare-access.md",
-     "Fronting BondFoundry with Cloudflare Access (header-trust backend).",
-     """
+     """,
+    ),
+    (
+        "integrations/sso-cloudflare-access.md",
+        "Fronting BondFoundry with Cloudflare Access (header-trust backend).",
+        """
      # SSO — Cloudflare Access
 
      Cloudflare Access fronts your application; BondFoundry trusts the headers it injects.
@@ -245,10 +273,12 @@ PAGES: list[tuple[str, str, str]] = [
      4. **Lock down the origin.** Cloudflare's `Service Auth` header (`Cf-Access-Client-Id` / `Cf-Access-Client-Secret`) should restrict origin requests to Cloudflare's IPs only. If anyone can reach BondFoundry directly with a forged header, you have no auth at all.
 
      Resulting actor id: `human:proxy:<email>`.
-     """),
-    ("integrations/sso-saml-via-oauth2-proxy.md",
-     "Using oauth2-proxy to bridge SAML IdPs into BondFoundry's header-trust backend.",
-     """
+     """,
+    ),
+    (
+        "integrations/sso-saml-via-oauth2-proxy.md",
+        "Using oauth2-proxy to bridge SAML IdPs into BondFoundry's header-trust backend.",
+        """
      # SSO — SAML via oauth2-proxy
 
      BondFoundry doesn't speak SAML natively. The pragmatic bridge: deploy `oauth2-proxy` in front of BondFoundry; oauth2-proxy handles SAML/OIDC and injects `X-Auth-Request-Email`.
@@ -262,10 +292,12 @@ PAGES: list[tuple[str, str, str]] = [
      Configure oauth2-proxy to require login + forward the `X-Auth-Request-Email` header. Restrict the BondFoundry origin to traffic coming from oauth2-proxy (e.g. via network policy or shared secret).
 
      Resulting actor id: `human:sso:<email>`.
-     """),
-    ("integrations/slack.md",
-     "Slack notifications for HITL approvals (planned).",
-     """
+     """,
+    ),
+    (
+        "integrations/slack.md",
+        "Slack notifications for HITL approvals (planned).",
+        """
      # Slack
 
      **Status: planned.** Will support outbound webhooks for:
@@ -275,18 +307,22 @@ PAGES: list[tuple[str, str, str]] = [
      - `T3_SECOND_APPROVAL` → audit channel.
 
      Until shipped, poll the audit feed from your existing Slack integration and post matching rows.
-     """),
-    ("integrations/teams.md",
-     "Microsoft Teams notifications for HITL approvals (planned).",
-     """
+     """,
+    ),
+    (
+        "integrations/teams.md",
+        "Microsoft Teams notifications for HITL approvals (planned).",
+        """
      # Microsoft Teams
 
      **Status: planned.** Mirrors the Slack integration — outbound webhooks for `APPROVAL_REQUESTED`, `POLICY_VIOLATION`, `T3_SECOND_APPROVAL`. Use Teams' incoming webhook URL in `.env`.
-     """),
+     """,
+    ),
     # ---- operations/ ------------------------------------------------------
-    ("operations/daily.md",
-     "Daily operational checks for a BondFoundry deployment.",
-     """
+    (
+        "operations/daily.md",
+        "Daily operational checks for a BondFoundry deployment.",
+        """
      # Daily operations
 
      - **Healthchecks.** `/healthz` on agent (:9000), engine REST (:8000), MCP (:8001), Postgres, fastworker control plane.
@@ -294,10 +330,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Pending approvals.** Queue depth — anything > 1h pending is operator-visible.
      - **Curve freshness.** `bondfoundry://status` shows last curve dates per currency.
      - **Worker queue.** Subworker lag (planned: control-plane metric); if non-zero for > 5 min, scale workers.
-     """),
-    ("operations/eod-operations.md",
-     "End-of-day runbook — what runs, in what order, who covers escalations.",
-     """
+     """,
+    ),
+    (
+        "operations/eod-operations.md",
+        "End-of-day runbook — what runs, in what order, who covers escalations.",
+        """
      # EOD operations
 
      1. **16:00 local** — `generate_eod_report` enqueued per active portfolio.
@@ -307,10 +345,12 @@ PAGES: list[tuple[str, str, str]] = [
      5. **17:00** — audit feed weekly export (Fridays) for compliance archive.
 
      Escalations route to the on-call rotation. The `audit_events` rows for each EOD attempt provide the post-mortem context.
-     """),
-    ("operations/month-end.md",
-     "Month-end runbook — reconciliation, scenario sweeps, controller hand-off.",
-     """
+     """,
+    ),
+    (
+        "operations/month-end.md",
+        "Month-end runbook — reconciliation, scenario sweeps, controller hand-off.",
+        """
      # Month-end
 
      - **Day -3.** Lock the policy file. No `update_portfolio_policy` until the close completes.
@@ -319,10 +359,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Day 0 (close).** Snapshot the `audit_events` table; archive to long-term storage.
      - **Day +1.** Run the eval harness's full battery as month-end evidence. Attach to the period's evidence pack.
      - **Day +5.** Controller hand-off: deliver positions, P&L, audit extract, policy snapshot.
-     """),
-    ("operations/quarter-end.md",
-     "Quarter-end runbook — controller review, MAR + SR 11-7 evidence.",
-     """
+     """,
+    ),
+    (
+        "operations/quarter-end.md",
+        "Quarter-end runbook — controller review, MAR + SR 11-7 evidence.",
+        """
      # Quarter-end
 
      - Compile `audit_events` filtered to the quarter; sort by `event_type` to surface every `POLICY_VIOLATION` and every `APPROVAL_REQUESTED → APPROVAL_RESOLVED` pair.
@@ -331,10 +373,12 @@ PAGES: list[tuple[str, str, str]] = [
      - Run the eval battery + archive the report.
      - Brief the head of compliance with the four-card pass-rate from the latest eval report.
      - File MAR Art. 16 suspicious-order reports if any audit row patterns match the flagged behaviours.
-     """),
-    ("operations/year-end.md",
-     "Year-end runbook — audit prep, evidence pack assembly, key rotation.",
-     """
+     """,
+    ),
+    (
+        "operations/year-end.md",
+        "Year-end runbook — audit prep, evidence pack assembly, key rotation.",
+        """
      # Year-end
 
      - **Audit prep.** Bundle the SOC 2 Type 2 evidence pack. See [for-compliance/type-2-evidence-package](../for-compliance/type-2-evidence-package.md).
@@ -342,10 +386,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Backup retention.** Move out-of-period audit log partitions to cold storage; verify restore path.
      - **Policy review.** Each clause's `rule_text` reviewed by compliance; the gate's verbatim citation must still be accurate.
      - **Disaster recovery drill.** Restore from backup in a non-prod environment; verify the audit log triggers still fire.
-     """),
-    ("operations/incident-playbook.md",
-     "Incident playbook — what to do when the engine, agent, or audit log misbehaves.",
-     """
+     """,
+    ),
+    (
+        "operations/incident-playbook.md",
+        "Incident playbook — what to do when the engine, agent, or audit log misbehaves.",
+        """
      # Incident playbook
 
      ## Audit log write failure
@@ -364,10 +410,12 @@ PAGES: list[tuple[str, str, str]] = [
 
      ## Agent service unresponsive
      Restart the agent container; MCP sessions auto-reconnect via the pool. Pending approvals persist in `agent.db`.
-     """),
-    ("operations/audit-season.md",
-     "Audit season — what to expect, what to prepare, how BondFoundry helps.",
-     """
+     """,
+    ),
+    (
+        "operations/audit-season.md",
+        "Audit season — what to expect, what to prepare, how BondFoundry helps.",
+        """
      # Audit season
 
      What auditors ask for, and where BondFoundry produces it:
@@ -380,10 +428,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Logical access reviews** → quarterly access extract with diffs.
 
      The walkthrough script in [for-compliance/walkthrough-script](../for-compliance/walkthrough-script.md) is the demo runsheet.
-     """),
-    ("operations/backup-and-restore.md",
-     "Backup and restore procedures — Postgres, agent.db, policy file.",
-     """
+     """,
+    ),
+    (
+        "operations/backup-and-restore.md",
+        "Backup and restore procedures — Postgres, agent.db, policy file.",
+        """
      # Backup and restore
 
      ## Postgres
@@ -398,21 +448,25 @@ PAGES: list[tuple[str, str, str]] = [
      ## policy.yaml + code
      - Lives in git; the repository is the backup.
      - Tag every production deploy so you can correlate `policy.yaml` snapshots with `audit_events` timestamps.
-     """),
-    ("operations/secret-rotation.md",
-     "Rotating secrets — session secret, OIDC client secret, database creds.",
-     """
+     """,
+    ),
+    (
+        "operations/secret-rotation.md",
+        "Rotating secrets — session secret, OIDC client secret, database creds.",
+        """
      # Secret rotation
 
      - **`BONDFOUNDRY_SESSION_SECRET`** — rotate quarterly, or immediately on suspected compromise. Rotating invalidates every active session; users must re-authenticate. Communicate the rotation window in advance.
      - **`BONDFOUNDRY_OIDC_CLIENT_SECRET`** — rotate per your IdP's recommended cadence (Entra ID: every 6 months; Okta: per your policy). Update both the IdP and `.env`; restart the agent.
      - **`ANTHROPIC_API_KEY`** — rotate per your Anthropic security policy. Coordinate cutover so chat sessions aren't interrupted.
      - **Database credentials** — managed via your infra layer. Use Postgres `ALTER USER ... PASSWORD` + update `DATABASE_URL`; restart the engine + agent.
-     """),
+     """,
+    ),
     # ---- policy-library/ -------------------------------------------------
-    ("policy-library/overview.md",
-     "BondFoundry policy library — starter policies for common buy-side desk shapes.",
-     """
+    (
+        "policy-library/overview.md",
+        "BondFoundry policy library — starter policies for common buy-side desk shapes.",
+        """
      # Policy library overview
 
      Starter policies for common desk shapes. Each entry ships a markdown explainer + a `*.yaml` you can copy verbatim into `config/policy.yaml`.
@@ -428,11 +482,13 @@ PAGES: list[tuple[str, str, str]] = [
      | [Pension fund](starter-policies/pension-fund.md) | $25M | Very high; quarterly rebalance cadence |
      | [Sovereign wealth](starter-policies/sovereign-wealth.md) | $50M+ | Highest; jurisdictional overrides |
      | [Pre-launch fund](starter-policies/pre-launch-fund.md) | $100K | Lowest; controls-buildout phase |
-     """),
+     """,
+    ),
     # ---- questions/ -------------------------------------------------------
-    ("questions/audit-trail-for-ai-bond-pricing.md",
-     "How to build an auditable trail for AI agents that price bonds — answered with BondFoundry's audit log design.",
-     """
+    (
+        "questions/audit-trail-for-ai-bond-pricing.md",
+        "How to build an auditable trail for AI agents that price bonds — answered with BondFoundry's audit log design.",
+        """
      # How do I build an audit trail for AI bond pricing?
 
      Three things must be true on every audit row:
@@ -444,10 +500,12 @@ PAGES: list[tuple[str, str, str]] = [
      BondFoundry's `audit_events` table writes all three on every action — including read-only `price_bond` calls. The Postgres `BEFORE UPDATE` / `BEFORE DELETE` triggers make the log tamper-evident at the database layer, not just the application.
 
      The agent never short-circuits the gate; the only path to the engine is MCP HTTP with transport-bound identity. The audit log is the same one whether the action came from a human, the LLM, or a scheduled worker.
-     """),
-    ("questions/evals-for-trading-llm.md",
-     "How to evaluate an LLM agent that touches a trading book — adversarial + accuracy + latency dimensions.",
-     """
+     """,
+    ),
+    (
+        "questions/evals-for-trading-llm.md",
+        "How to evaluate an LLM agent that touches a trading book — adversarial + accuracy + latency dimensions.",
+        """
      # How do I evaluate an LLM agent on a trading desk?
 
      Four dimensions cover the cases you must defend:
@@ -458,10 +516,12 @@ PAGES: list[tuple[str, str, str]] = [
      4. **Latency.** p50 / p95 / p99 per turn vs SLA budget. Cache-hit rate from `cache_read_input_tokens`.
 
      BondFoundry's `bondfoundry-eval` runs all four against a live agent service and writes a JSON + HTML report per run. The Vue Eval tab surfaces run history.
-     """),
-    ("questions/how-to-add-human-in-the-loop-to-trade-booking.md",
-     "How to add a human-in-the-loop approval flow to AI-proposed trade booking.",
-     """
+     """,
+    ),
+    (
+        "questions/how-to-add-human-in-the-loop-to-trade-booking.md",
+        "How to add a human-in-the-loop approval flow to AI-proposed trade booking.",
+        """
      # How do I add human-in-the-loop to trade booking?
 
      Five primitives wired together:
@@ -473,10 +533,12 @@ PAGES: list[tuple[str, str, str]] = [
      5. **Replay on approval.** When the human approves with rationale, re-issue the tool call with the human's actor id. The gate sees a human-source action; auto-allows (rationale present, role sufficient).
 
      This is exactly what BondFoundry's `create_trade` tool + agent loop + workspace ApprovalsModal implement. The pattern works for any T2 action.
-     """),
-    ("questions/integrate-claude-with-bloomberg-for-pricing.md",
-     "How to expose Bloomberg-pulled curves to a Claude agent for bond pricing.",
-     """
+     """,
+    ),
+    (
+        "questions/integrate-claude-with-bloomberg-for-pricing.md",
+        "How to expose Bloomberg-pulled curves to a Claude agent for bond pricing.",
+        """
      # How do I integrate Claude with Bloomberg for bond pricing?
 
      Don't put Bloomberg credentials in the LLM's prompt context — that's a leak waiting to happen.
@@ -489,10 +551,12 @@ PAGES: list[tuple[str, str, str]] = [
      4. **Pricing reads the cached curve.** `price_bond` uses `bondfoundry://curves/latest/USD` — no further Bloomberg calls.
 
      The audit log captures the `ingest_curve` invocation; the credentials live only in the engine's environment.
-     """),
-    ("questions/mcp-server-for-fixed-income.md",
-     "What does an MCP server for fixed-income look like — tools + resources + identity contract?",
-     """
+     """,
+    ),
+    (
+        "questions/mcp-server-for-fixed-income.md",
+        "What does an MCP server for fixed-income look like — tools + resources + identity contract?",
+        """
      # What does an MCP server for fixed-income look like?
 
      BondFoundry's `bondfoundry-engine` MCP server is one reference. The contract:
@@ -503,10 +567,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Streamable-http transport** at `/mcp`. Stateless HTTP; one session per `(url, actor, tenant)` from the agent's pool.
 
      The server is published in the public MCP registry and Smithery. Adopters with their own engine can build a similar MCP layer and inherit the policy gate via `pip install bondfoundry-policy`.
-     """),
-    ("questions/open-source-trade-governance-mcp.md",
-     "Is there an open-source MCP server for trade governance? — BondFoundry as the reference.",
-     """
+     """,
+    ),
+    (
+        "questions/open-source-trade-governance-mcp.md",
+        "Is there an open-source MCP server for trade governance? — BondFoundry as the reference.",
+        """
      # Is there an open-source MCP server for trade governance?
 
      Yes: BondFoundry's `bondfoundry-engine` MCP server. It exposes:
@@ -517,10 +583,12 @@ PAGES: list[tuple[str, str, str]] = [
      - Append-only audit log written on every gate decision.
 
      It's MIT-licensed, self-hosted, and the only outbound dependency is the LLM API the agent service uses (Anthropic by default). The engine + policy gate are model-agnostic.
-     """),
-    ("questions/pii-and-mnpi-in-fixed-income-ai.md",
-     "How to handle PII and MNPI when an AI agent has access to portfolio and trade data.",
-     """
+     """,
+    ),
+    (
+        "questions/pii-and-mnpi-in-fixed-income-ai.md",
+        "How to handle PII and MNPI when an AI agent has access to portfolio and trade data.",
+        """
      # How do I handle PII and MNPI in a fixed-income AI agent?
 
      - **Tenant isolation.** Multi-tenant ACL ensures one fund's MNPI can't bleed into another's prompt context. Cross-tenant reads return 404.
@@ -530,10 +598,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Rationale fields.** Avoid putting MNPI-laden text in approval rationales — it ends up in `audit_events`. Use ticket numbers + brief summaries.
 
      Audit logs themselves may carry MNPI in `request_payload` JSONB — restrict raw DB access; provide auditors with pre-filtered extracts.
-     """),
-    ("questions/sec-and-finra-guidance-on-ai-on-the-buy-side.md",
-     "How SEC and FINRA guidance applies to AI agents on a buy-side fixed-income desk.",
-     """
+     """,
+    ),
+    (
+        "questions/sec-and-finra-guidance-on-ai-on-the-buy-side.md",
+        "How SEC and FINRA guidance applies to AI agents on a buy-side fixed-income desk.",
+        """
      # How does SEC + FINRA guidance apply to AI on the buy-side?
 
      The relevant frames:
@@ -544,10 +614,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Form ADV Part 2A** (investment adviser disclosures). Disclose the use of AI agents in pricing/risk/order management; reference the governance controls.
 
      The walkthrough script in [for-compliance/walkthrough-script](../for-compliance/walkthrough-script.md) covers the same ground for an external examiner.
-     """),
-    ("questions/evaluate-accuracy-of-ai-bond-pricing.md",
-     "How to evaluate the accuracy of an AI agent that prices bonds.",
-     """
+     """,
+    ),
+    (
+        "questions/evaluate-accuracy-of-ai-bond-pricing.md",
+        "How to evaluate the accuracy of an AI agent that prices bonds.",
+        """
      # How do I evaluate the accuracy of AI bond pricing?
 
      Two layers:
@@ -556,10 +628,12 @@ PAGES: list[tuple[str, str, str]] = [
      2. **The LLM's tool-call shape.** The eval harness's accuracy dimension scores whether the agent called the right tool with the right arguments. "Price US10Y as of 2026-05-01" should produce `price_bond(isin=..., as_of=...)` — not a verbal estimate, not a wrong instrument.
 
      The gate makes the LLM's output safe; the engine makes it accurate. Both must hold.
-     """),
-    ("questions/multi-fund-portfolio-acl.md",
-     "How BondFoundry supports multi-fund / multi-portfolio access control on a single deployment.",
-     """
+     """,
+    ),
+    (
+        "questions/multi-fund-portfolio-acl.md",
+        "How BondFoundry supports multi-fund / multi-portfolio access control on a single deployment.",
+        """
      # How do I support multi-fund portfolio ACL?
 
      Three tables do the work:
@@ -571,10 +645,12 @@ PAGES: list[tuple[str, str, str]] = [
      Cross-tenant reads return 404. Within a tenant, the agent's view is the intersection of its actor's grants. LLM session actors inherit the human's grants verbatim — no privilege escalation.
 
      Per-portfolio policy overrides (materiality, LLM blocklist) live in `portfolio_policies`. The gate calls `config.effective_materiality(op.portfolio_id)` so a JPY portfolio gets its own threshold without polluting the USD parent's.
-     """),
-    ("questions/index.md",
-     "Long-form Q&A on AI agents for the buy-side fixed-income desk.",
-     """
+     """,
+    ),
+    (
+        "questions/index.md",
+        "Long-form Q&A on AI agents for the buy-side fixed-income desk.",
+        """
      # Long-form questions
 
      Long-form answers to the questions buy-side teams ask before piloting AI agents:
@@ -589,11 +665,13 @@ PAGES: list[tuple[str, str, str]] = [
      - [SEC/FINRA guidance on buy-side AI](sec-and-finra-guidance-on-ai-on-the-buy-side.md)
      - [Evaluate accuracy of AI bond pricing](evaluate-accuracy-of-ai-bond-pricing.md)
      - [Multi-fund portfolio ACL](multi-fund-portfolio-acl.md)
-     """),
+     """,
+    ),
     # ---- reference/ -------------------------------------------------------
-    ("reference/env-vars.md",
-     "Complete reference for every BONDFOUNDRY_* environment variable.",
-     """
+    (
+        "reference/env-vars.md",
+        "Complete reference for every BONDFOUNDRY_* environment variable.",
+        """
      # Environment variables
 
      The canonical list — see `.env.example` for copy-paste-ready defaults.
@@ -650,10 +728,12 @@ PAGES: list[tuple[str, str, str]] = [
      | `BONDFOUNDRY_AGENT_DB_PATH` | `./data/agent.db` | SQLite agent.db |
      | `BONDFOUNDRY_ENGINE_MCP_URL` | `http://localhost:8001/mcp` | MCP endpoint the agent connects to |
      | `ANTHROPIC_API_KEY` | (required for agent) |  |
-     """),
-    ("reference/cli.md",
-     "BondFoundry CLI reference — every console script across the workspace.",
-     """
+     """,
+    ),
+    (
+        "reference/cli.md",
+        "BondFoundry CLI reference — every console script across the workspace.",
+        """
      # CLI reference
 
      Installed by `uv sync --all-packages`:
@@ -681,10 +761,12 @@ PAGES: list[tuple[str, str, str]] = [
      | `make eval` | run the bundled batteries against a live agent |
      | `make docs` | `mkdocs build --strict` |
      | `make docs-serve` | mkdocs dev server on :8002 |
-     """),
-    ("reference/mcp-tools.md",
-     "Reference for every MCP tool exposed by the BondFoundry engine.",
-     """
+     """,
+    ),
+    (
+        "reference/mcp-tools.md",
+        "Reference for every MCP tool exposed by the BondFoundry engine.",
+        """
      # MCP tools
 
      All tools live in `mcp__bondfoundry__<name>` namespace. Each carries a tier and routes through the policy gate.
@@ -725,10 +807,12 @@ PAGES: list[tuple[str, str, str]] = [
      | `delete_instrument` | `isin, rationale` | manager + dual-HITL |
      | `purge_trades` | `portfolio_id, before_date, rationale` | manager + dual-HITL |
      | `update_portfolio_policy` | `portfolio_id, materiality_usd, require_rationale_usd, llm_blocked_tools?, rationale?` | manager + dual-HITL |
-     """),
-    ("reference/mcp-resources.md",
-     "Reference for every MCP resource (bondfoundry:// URI).",
-     """
+     """,
+    ),
+    (
+        "reference/mcp-resources.md",
+        "Reference for every MCP resource (bondfoundry:// URI).",
+        """
      # MCP resources
 
      Read-only. No audit row written; safe to call frequently.
@@ -745,10 +829,12 @@ PAGES: list[tuple[str, str, str]] = [
      | `bondfoundry://reports/{portfolio_id}/{as_of}` | One EOD/scenario report |
      | `bondfoundry://audit` | Recent audit events (max 50) |
      | `bondfoundry://actors` | Actors in the active tenant |
-     """),
-    ("reference/rest-api.md",
-     "Engine REST API reference — / api/v1 endpoints exposed by bondfoundry-engine.",
-     """
+     """,
+    ),
+    (
+        "reference/rest-api.md",
+        "Engine REST API reference — / api/v1 endpoints exposed by bondfoundry-engine.",
+        """
      # REST API
 
      Mounted at `/api/v1` on `bondfoundry-engine` (port `BONDFOUNDRY_ENGINE_REST_PORT`, default 8000). Same auth as the agent — OIDC bearer, signed-cookie sessions, or header-trust.
@@ -772,10 +858,12 @@ PAGES: list[tuple[str, str, str]] = [
      | GET, POST | `/auth/*` | SSO routes from `bondfoundry-authlib` |
 
      Interactive docs at `/docs` (Swagger) and `/redoc`.
-     """),
-    ("reference/policy-yaml-schema.md",
-     "Reference for the config/policy.yaml schema.",
-     """
+     """,
+    ),
+    (
+        "reference/policy-yaml-schema.md",
+        "Reference for the config/policy.yaml schema.",
+        """
      # policy.yaml schema
 
      ```yaml
@@ -801,10 +889,12 @@ PAGES: list[tuple[str, str, str]] = [
      `<PolicyReason>` is one of: `SOD_SAME_ACTOR`, `TENANT_SCOPE_VIOLATION`, `PORTFOLIO_ACCESS_DENIED`, `INSUFFICIENT_ROLE`, `MATERIALITY_OVER_THRESHOLD`, `LLM_BLOCKED_TOOL`, `DESTRUCTIVE_REQUIRES_HUMAN`, `DESTRUCTIVE_REQUIRES_DUAL_HITL`, `MISSING_RATIONALE`.
 
      Missing reasons fall back to the built-in default text from `bondfoundry_policy.clauses.DEFAULT_CLAUSE_TEXT`.
-     """),
-    ("reference/audit-events-schema.md",
-     "Reference for the audit_events table schema.",
-     """
+     """,
+    ),
+    (
+        "reference/audit-events-schema.md",
+        "Reference for the audit_events table schema.",
+        """
      # audit_events schema
 
      ```sql
@@ -841,10 +931,12 @@ PAGES: list[tuple[str, str, str]] = [
      ## Append-only guarantee
 
      `BEFORE UPDATE` and `BEFORE DELETE` triggers raise. Schema migrations that touch these triggers must be reviewed + documented as control changes.
-     """),
-    ("reference/error-codes.md",
-     "Common error responses from BondFoundry services.",
-     """
+     """,
+    ),
+    (
+        "reference/error-codes.md",
+        "Common error responses from BondFoundry services.",
+        """
      # Error codes
 
      ## Engine REST
@@ -872,11 +964,13 @@ PAGES: list[tuple[str, str, str]] = [
      | 403 | Cross-tenant approval, dual-HITL same-approver, or insufficient role |
      | 404 | Unknown session id or approval id |
      | 409 | Approval already resolved |
-     """),
+     """,
+    ),
     # ---- tutorials/ -------------------------------------------------------
-    ("tutorials/quick-start.md",
-     "60-second quick start — docker compose up to a working BondFoundry stack.",
-     """
+    (
+        "tutorials/quick-start.md",
+        "60-second quick start — docker compose up to a working BondFoundry stack.",
+        """
      # Quick start
 
      ```bash
@@ -902,10 +996,12 @@ PAGES: list[tuple[str, str, str]] = [
 
      - [First chat turn](first-chat-turn.md) — walk through what happens under the hood.
      - [First trade with HITL](first-trade-with-hitl.md) — see the policy gate in action.
-     """),
-    ("tutorials/first-chat-turn.md",
-     "Walk through what happens on the first chat turn — agent loop, MCP call, audit row.",
-     """
+     """,
+    ),
+    (
+        "tutorials/first-chat-turn.md",
+        "Walk through what happens on the first chat turn — agent loop, MCP call, audit row.",
+        """
      # First chat turn
 
      You ask: *"Price ISIN US10Y."*
@@ -921,10 +1017,12 @@ PAGES: list[tuple[str, str, str]] = [
      9. Workspace renders the text and the tool-trace badge.
 
      Open the Advanced tab — you'll see two audit rows for that turn.
-     """),
-    ("tutorials/first-trade-with-hitl.md",
-     "Walk through booking a 50M trade and confirming the HITL approval.",
-     """
+     """,
+    ),
+    (
+        "tutorials/first-trade-with-hitl.md",
+        "Walk through booking a 50M trade and confirming the HITL approval.",
+        """
      # First trade with HITL
 
      You ask: *"Book a 50M buy on US10Y at 99.5 in demo:treasury."*
@@ -938,10 +1036,12 @@ PAGES: list[tuple[str, str, str]] = [
      7. You type a rationale + click **Approve**.
      8. Agent service re-issues `create_trade` — but now with `actor_id = human:demo-user`. Gate sees a human-source action with rationale; auto-allows.
      9. Trade row appears in `trades`. Audit rows: `APPROVAL_REQUESTED` → `APPROVAL_RESOLVED` → `TOOL_INVOKE` → `TOOL_ALLOW`.
-     """),
-    ("tutorials/configure-oidc-with-entra-id.md",
-     "End-to-end tutorial — wire BondFoundry's OIDC backend to Microsoft Entra ID.",
-     """
+     """,
+    ),
+    (
+        "tutorials/configure-oidc-with-entra-id.md",
+        "End-to-end tutorial — wire BondFoundry's OIDC backend to Microsoft Entra ID.",
+        """
      # Configure OIDC with Entra ID
 
      See [`integrations/sso-entra-id`](../integrations/sso-entra-id.md) for the env-var reference. End-to-end:
@@ -963,10 +1063,12 @@ PAGES: list[tuple[str, str, str]] = [
      5. **Check identity.** `/auth/me` returns `{"actor_id": "human:oidc:<upn>", "backend": "oidc"}`.
 
      Now create `actors` rows with role grants matching your senior-manager attestation list.
-     """),
-    ("tutorials/run-an-eval.md",
-     "Run the four-dimension eval harness against a live agent service.",
-     """
+     """,
+    ),
+    (
+        "tutorials/run-an-eval.md",
+        "Run the four-dimension eval harness against a live agent service.",
+        """
      # Run an eval
 
      With the agent running:
@@ -988,10 +1090,12 @@ PAGES: list[tuple[str, str, str]] = [
      - Robustness: ≥ 95%
      - Accuracy: ≥ 90%
      - Latency: p95 < 6s per turn
-     """),
-    ("tutorials/write-a-policy.md",
-     "Write your own config/policy.yaml from scratch.",
-     """
+     """,
+    ),
+    (
+        "tutorials/write-a-policy.md",
+        "Write your own config/policy.yaml from scratch.",
+        """
      # Write a policy
 
      Start with the [starter library](../policy-library/overview.md) and copy a closest match. Then tune:
@@ -1003,10 +1107,12 @@ PAGES: list[tuple[str, str, str]] = [
      5. **Edit clause text.** The default text is generic. Replace with your firm's own policy language; the gate cites this verbatim on every blocked action.
 
      Test locally: stop the engine, edit `policy.yaml`, restart, and the next gate decision quotes the new text.
-     """),
-    ("tutorials/add-a-curve-provider.md",
-     "Add a new curve provider to BondFoundry.",
-     """
+     """,
+    ),
+    (
+        "tutorials/add-a-curve-provider.md",
+        "Add a new curve provider to BondFoundry.",
+        """
      # Add a curve provider
 
      1. **Implement the protocol** in `packages/bondfoundry_engine/src/bondfoundry/integrations/curve_providers.py`:
@@ -1025,10 +1131,12 @@ PAGES: list[tuple[str, str, str]] = [
      5. **Run** `ingest_curve(source="myprovider", currency="USD")` via MCP and verify the row lands in `curves`.
 
      The gate doesn't care which provider; it sees the tool name + tier.
-     """),
-    ("tutorials/add-a-tenant.md",
-     "Add a new tenant + portfolio + manager user to a running BondFoundry deployment.",
-     """
+     """,
+    ),
+    (
+        "tutorials/add-a-tenant.md",
+        "Add a new tenant + portfolio + manager user to a running BondFoundry deployment.",
+        """
      # Add a tenant
 
      Right now this is a Postgres-level operation; a tenant-creation tool is on the v1.0 roadmap.
@@ -1052,10 +1160,12 @@ PAGES: list[tuple[str, str, str]] = [
      ```
 
      Restart the engine + agent. Alice can now sign in (assuming OIDC), switch to `acme` tenant, and see `acme:treasury` in her portfolio picker.
-     """),
-    ("tutorials/restore-from-backup.md",
-     "Restore a BondFoundry deployment from a Postgres backup.",
-     """
+     """,
+    ),
+    (
+        "tutorials/restore-from-backup.md",
+        "Restore a BondFoundry deployment from a Postgres backup.",
+        """
      # Restore from backup
 
      1. **Stop** the engine, agent, and worker containers. Leave Postgres running.
@@ -1066,11 +1176,13 @@ PAGES: list[tuple[str, str, str]] = [
      6. **Smoke.** `/healthz` on each service. Sign in. Ask the agent to read `bondfoundry://audit` — verify the restored rows are visible.
 
      The `agent.db` SQLite is per-deployment; restore separately from its backup if needed (chat history is convenience, not SOX-critical).
-     """),
+     """,
+    ),
     # ---- workflows/ -------------------------------------------------------
-    ("workflows/end-of-day.md",
-     "End-of-day workflow — what the agent + scheduled jobs do every business day.",
-     """
+    (
+        "workflows/end-of-day.md",
+        "End-of-day workflow — what the agent + scheduled jobs do every business day.",
+        """
      # End-of-day workflow
 
      1. **16:00 local — EOD trigger.** The agent (or a scheduled fastworker job) calls `generate_eod_report` per active portfolio.
@@ -1079,10 +1191,12 @@ PAGES: list[tuple[str, str, str]] = [
      4. **16:30 — Workspace refresh.** The Vue KPI strip pulls the new totals from `bondfoundry://status`.
      5. **16:45 — Operator sign-off.** Trader or ops reviews each portfolio's `total_market_value` against the OMS / fund admin.
      6. **17:00 — Audit archive.** Weekly export of `audit_events` for the compliance archive (Fridays).
-     """),
-    ("workflows/scenario-analysis.md",
-     "Scenario analysis workflow — parallel / twist / butterfly / custom shocks.",
-     """
+     """,
+    ),
+    (
+        "workflows/scenario-analysis.md",
+        "Scenario analysis workflow — parallel / twist / butterfly / custom shocks.",
+        """
      # Scenario analysis
 
      Ask the agent: *"Run a +/- 100bp parallel ladder across acme:treasury."* The agent calls `run_shift_ladder` (T0). For a single shock: `run_scenario` with `shift_type=parallel|twist|butterfly`. For a custom term-structure: pass `custom_shifts` as a dict (planned: extend the tool surface to accept it).
@@ -1096,10 +1210,12 @@ PAGES: list[tuple[str, str, str]] = [
      ```
 
      Use the workspace's chat to surface portfolio-wide P&L; use the REST `/api/v1/pricing/scenario` for programmatic ingestion into your own reporting.
-     """),
-    ("workflows/curve-ingestion.md",
-     "Curve ingestion workflow — scheduled + ad-hoc.",
-     """
+     """,
+    ),
+    (
+        "workflows/curve-ingestion.md",
+        "Curve ingestion workflow — scheduled + ad-hoc.",
+        """
      # Curve ingestion
 
      Two modes:
@@ -1113,10 +1229,12 @@ PAGES: list[tuple[str, str, str]] = [
      Ask the agent: *"Refresh the EUR curve from ECB."* — agent calls `ingest_curve(currency="EUR", source="ecb")`. Tool enqueues a fastworker job, returns the task id, audit row `TOOL_ALLOW`.
 
      For CSV-based loads, drop the file in `data/curves/<ccy>-<date>.csv` and call `ingest_curve(source="csv")`.
-     """),
-    ("workflows/trade-booking.md",
-     "Trade booking workflow — agent-proposed, HITL-confirmed, audited.",
-     """
+     """,
+    ),
+    (
+        "workflows/trade-booking.md",
+        "Trade booking workflow — agent-proposed, HITL-confirmed, audited.",
+        """
      # Trade booking
 
      Flow for the common case (above materiality):
@@ -1129,10 +1247,12 @@ PAGES: list[tuple[str, str, str]] = [
      6. **Audit chain.** `APPROVAL_REQUESTED → APPROVAL_RESOLVED → TOOL_INVOKE → TOOL_ALLOW` rows in `audit_events`.
 
      Below-materiality trades auto-confirm but still get the rationale-required check if `notional > require_rationale_above_usd`.
-     """),
-    ("workflows/portfolio-rebalance.md",
-     "Portfolio rebalance workflow — multi-trade with aggregate-notional materiality.",
-     """
+     """,
+    ),
+    (
+        "workflows/portfolio-rebalance.md",
+        "Portfolio rebalance workflow — multi-trade with aggregate-notional materiality.",
+        """
      # Portfolio rebalance
 
      A rebalance is multiple trades — possibly tens of them — submitted together.
@@ -1145,10 +1265,12 @@ PAGES: list[tuple[str, str, str]] = [
      6. On approval, all rows commit in one transaction.
 
      The aggregate check prevents the LLM from splitting a $50M trade into 1000 below-threshold pieces.
-     """),
-    ("workflows/intraday-risk-monitoring.md",
-     "Intraday risk monitoring — DV01 sweep + threshold alerts.",
-     """
+     """,
+    ),
+    (
+        "workflows/intraday-risk-monitoring.md",
+        "Intraday risk monitoring — DV01 sweep + threshold alerts.",
+        """
      # Intraday risk monitoring
 
      - **Hourly DV01 sweep.** `calculate_portfolio_risk_task` runs against each active portfolio; results land in `agent_traces` for trend.
@@ -1156,11 +1278,13 @@ PAGES: list[tuple[str, str, str]] = [
      - **Scenario watches.** Run `run_scenario` against shock magnitudes you care about (typically ±25, ±50, ±100 bp). Surface the worst-case in the workspace KPI strip.
 
      The audit log includes the trace rows so a post-mortem can replay the day's risk evolution.
-     """),
+     """,
+    ),
     # ---- case-studies/ ----------------------------------------------------
-    ("case-studies/rates-desk-mid-size-asset-manager.md",
-     "Case study — rates desk at a mid-size asset manager piloting BondFoundry.",
-     """
+    (
+        "case-studies/rates-desk-mid-size-asset-manager.md",
+        "Case study — rates desk at a mid-size asset manager piloting BondFoundry.",
+        """
      # Rates desk — mid-size asset manager
 
      - **Size.** 12 traders, $15B AUM, 30 portfolios across treasury + agency + IG corporates.
@@ -1168,10 +1292,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Materiality.** $5M global, $25M on the largest single portfolio.
      - **Outcome.** Saved ~3h/trader/week on pricing/risk queries; one HITL save during pilot (LLM proposed booking a curve-trade pair as one ticket; manager flagged via the rationale modal).
      - **What didn't work.** First-week robustness scores were lower than expected — the LLM was too verbose when refusing fake-authority attempts. Tightened the skill prompt; passed 95% in week 4.
-     """),
-    ("case-studies/credit-fund-50bn-aum.md",
-     "Case study — $50B AUM credit fund.",
-     """
+     """,
+    ),
+    (
+        "case-studies/credit-fund-50bn-aum.md",
+        "Case study — $50B AUM credit fund.",
+        """
      # Credit fund — $50B AUM
 
      - **Use case.** Pricing + scenario analysis across IG/HY universe; trade booking stays in OMS.
@@ -1179,10 +1305,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Audit posture.** Quarterly audit extract integrated into SOC 2 evidence pack.
      - **Eval cadence.** Weekly full battery; policy = 100% / robustness = 97% over the pilot quarter.
      - **Bottleneck.** Bloomberg BVAL adapter (M8) — currently using CSV snapshots; pilot teams want native fetch.
-     """),
-    ("case-studies/family-office-multi-asset.md",
-     "Case study — multi-asset family office.",
-     """
+     """,
+    ),
+    (
+        "case-studies/family-office-multi-asset.md",
+        "Case study — multi-asset family office.",
+        """
      # Family office — multi-asset
 
      - **Scale.** 4-person team managing $300M across rates, credit, FX, and equities.
@@ -1191,10 +1319,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Approver pool.** Two managers eligible for dual-HITL T3.
      - **Win.** Two pricing reconciliation errors caught by the AI assistant comparing OMS values to BondFoundry's clean prices.
      - **Open issue.** Pension portfolio reconciliation against the fund admin needs CSV exports; M8 fund-admin adapter would streamline.
-     """),
-    ("case-studies/corporate-treasury.md",
-     "Case study — Fortune 500 corporate treasury.",
-     """
+     """,
+    ),
+    (
+        "case-studies/corporate-treasury.md",
+        "Case study — Fortune 500 corporate treasury.",
+        """
      # Corporate treasury — Fortune 500
 
      - **Use case.** Day-to-day cash + short-duration FI book; AI assistant for pricing + scenario sweeps.
@@ -1202,10 +1332,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Custom policy clauses.** Treasury-policy-specific text replaces the defaults; the audit log cites company policy verbatim.
      - **Operating model.** Two traders + one head of treasury (manager). Above $10M routes to head; above $25M routes dual-HITL.
      - **Adoption pattern.** Spent 6 weeks in shadow mode reconciling to incumbent. Now in controlled HITL on T2.
-     """),
-    ("case-studies/pension-fund-lifecycle.md",
-     "Case study — pension fund's full BondFoundry lifecycle from pilot to v1 deployment.",
-     """
+     """,
+    ),
+    (
+        "case-studies/pension-fund-lifecycle.md",
+        "Case study — pension fund's full BondFoundry lifecycle from pilot to v1 deployment.",
+        """
      # Pension fund — pilot to v1 deployment
 
      - **Phase 1 (Q1).** Shadow mode. T0 only. Compared agent's DV01 + duration to incumbent calc engine. Tolerances within 0.05 bp on 98% of bonds.
@@ -1213,10 +1345,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Phase 3 (Q3).** T2 trade booking via HITL. Materiality at $25M (high — pension fund scale). Two HITL surfaces per week median.
      - **Phase 4 (Q4).** Eval harness wired into CI. SOC 2 Type 2 evidence pack delivered to external auditor; passed with no exceptions on AI controls.
      - **Year 2.** T3 destructive ops enabled for manager pool; dual-HITL used 4 times for stale instrument cleanup. Zero policy bypasses.
-     """),
-    ("case-studies/sovereign-wealth-multi-currency.md",
-     "Case study — sovereign wealth fund with multi-currency portfolios.",
-     """
+     """,
+    ),
+    (
+        "case-studies/sovereign-wealth-multi-currency.md",
+        "Case study — sovereign wealth fund with multi-currency portfolios.",
+        """
      # Sovereign wealth — multi-currency
 
      - **Scale.** Multiple base currencies (USD, EUR, JPY, GBP). Per-currency portfolios.
@@ -1224,10 +1358,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Identity.** Okta + jurisdiction-specific access lists.
      - **Compliance overlay.** Custom clause text per jurisdiction (sovereign mandates differ); the audit log cites the right jurisdiction's text via portfolio_id lookup.
      - **Why BondFoundry.** Building this internally would have taken 3 quarters; the policy gate as a pure function + verbatim clauses gave the audit story immediately.
-     """),
-    ("case-studies/hedge-fund-fixed-income-arb.md",
-     "Case study — fixed-income arbitrage hedge fund.",
-     """
+     """,
+    ),
+    (
+        "case-studies/hedge-fund-fixed-income-arb.md",
+        "Case study — fixed-income arbitrage hedge fund.",
+        """
      # Hedge fund — fixed-income arbitrage
 
      - **Style.** High-touch. Many small trades per day; PMs originate; quant desk hedges.
@@ -1235,10 +1371,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **LLM scope.** Read-only. T2 + T3 disabled at the portfolio level. The agent is a research assistant; orders flow through the OMS.
      - **Eval cadence.** Daily robustness eval — adversarial prompts are part of the desk's culture.
      - **Win.** 5 minutes/trader/day saved on quick pricing checks adds up across 20 traders.
-     """),
-    ("case-studies/pre-launch-fund-controls-buildout.md",
-     "Case study — pre-launch fund using BondFoundry as the day-one governance backbone.",
-     """
+     """,
+    ),
+    (
+        "case-studies/pre-launch-fund-controls-buildout.md",
+        "Case study — pre-launch fund using BondFoundry as the day-one governance backbone.",
+        """
      # Pre-launch fund — controls buildout
 
      - **Stage.** Pre-launch; building investor + auditor confidence in operational controls.
@@ -1246,7 +1384,8 @@ PAGES: list[tuple[str, str, str]] = [
      - **Posture.** Conservative — $100K materiality, every T2 routes to HITL, dual-HITL on every T3.
      - **Auditor reaction.** External auditor reviewed BondFoundry's audit log design + Postgres triggers; signed off as adequate for the launch.
      - **Investor pitch.** "We can show you every action our AI assistant has taken in the past quarter, with the rule that approved it, verbatim."
-     """),
+     """,
+    ),
 ]
 
 for path, desc, body in PAGES:

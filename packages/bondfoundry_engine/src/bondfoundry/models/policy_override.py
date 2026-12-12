@@ -36,6 +36,4 @@ class PortfolioPolicy(BaseNoTimestamps):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
-    updated_by: Mapped[str] = mapped_column(
-        String(200), ForeignKey("actors.id"), nullable=False
-    )
+    updated_by: Mapped[str] = mapped_column(String(200), ForeignKey("actors.id"), nullable=False)

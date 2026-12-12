@@ -3,14 +3,11 @@
 from __future__ import annotations
 
 import time
-from unittest.mock import patch
 
+import httpx
 import pytest
 import respx
-import httpx
-
 from bondfoundry_authlib.jwks import JWKSCache
-
 
 _FAKE_JWKS = {
     "keys": [

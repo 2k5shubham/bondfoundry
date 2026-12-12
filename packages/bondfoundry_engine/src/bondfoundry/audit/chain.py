@@ -41,10 +41,24 @@ ZERO_HASH = "0" * 64
 
 
 _CANONICAL_KEYS = (
-    "id", "ts", "tenant_id", "actor_id", "actor_kind", "portfolio_id",
-    "tool", "tier", "event_type", "notional_usd",
-    "request_payload", "result", "rule_text", "rule_source", "rationale",
-    "correlation_id", "approval_id", "framework_ref",
+    "id",
+    "ts",
+    "tenant_id",
+    "actor_id",
+    "actor_kind",
+    "portfolio_id",
+    "tool",
+    "tier",
+    "event_type",
+    "notional_usd",
+    "request_payload",
+    "result",
+    "rule_text",
+    "rule_source",
+    "rationale",
+    "correlation_id",
+    "approval_id",
+    "framework_ref",
 )
 
 
@@ -119,11 +133,7 @@ class HashChainResult:
 
 async def verify_chain(session: AsyncSession, tenant_id: str) -> HashChainResult:
     """Walk a tenant's chain head-to-tail. O(n) in row count."""
-    stmt = (
-        select(AuditEvent)
-        .where(AuditEvent.tenant_id == tenant_id)
-        .order_by(AuditEvent.id.asc())
-    )
+    stmt = select(AuditEvent).where(AuditEvent.tenant_id == tenant_id).order_by(AuditEvent.id.asc())
     result = await session.execute(stmt)
     prev = ZERO_HASH
     count = 0
@@ -155,9 +165,7 @@ async def verify_chain(session: AsyncSession, tenant_id: str) -> HashChainResult
             )
         prev = row.row_hash
         last_hash = row.row_hash
-    return HashChainResult(
-        tenant_id=tenant_id, rows=count, ok=True, head_hash=last_hash
-    )
+    return HashChainResult(tenant_id=tenant_id, rows=count, ok=True, head_hash=last_hash)
 
 
 async def backfill_chain(session: AsyncSession, tenant_id: str) -> int:
@@ -166,11 +174,7 @@ async def backfill_chain(session: AsyncSession, tenant_id: str) -> int:
     Returns the number of rows updated. Idempotent — already-chained
     rows keep their existing hashes (we trust the prior verification).
     """
-    stmt = (
-        select(AuditEvent)
-        .where(AuditEvent.tenant_id == tenant_id)
-        .order_by(AuditEvent.id.asc())
-    )
+    stmt = select(AuditEvent).where(AuditEvent.tenant_id == tenant_id).order_by(AuditEvent.id.asc())
     result = await session.execute(stmt)
     prev = ZERO_HASH
     updated = 0
@@ -188,8 +192,8 @@ async def backfill_chain(session: AsyncSession, tenant_id: str) -> int:
 
 
 __all__ = [
-    "HashChainResult",
     "ZERO_HASH",
+    "HashChainResult",
     "backfill_chain",
     "canonical_row_json",
     "compute_row_hash",

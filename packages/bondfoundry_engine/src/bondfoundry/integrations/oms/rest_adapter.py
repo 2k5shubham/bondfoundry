@@ -248,10 +248,7 @@ class RESTOrderAdapter(OrderAdapter):
         response.raise_for_status()
 
         data = response.json()
-        return {
-            pos["instrument_id"]: Decimal(pos["quantity"])
-            for pos in data.get("positions", [])
-        }
+        return {pos["instrument_id"]: Decimal(pos["quantity"]) for pos in data.get("positions", [])}
 
     async def subscribe_executions(self) -> None:
         """Subscribe to execution reports via SSE or WebSocket.
@@ -275,9 +272,7 @@ class RESTOrderAdapter(OrderAdapter):
             fill_price=Decimal(data["fill_price"]) if data.get("fill_price") else None,
             cumulative_quantity=Decimal(data.get("cumulative_quantity", "0")),
             leaves_quantity=Decimal(data.get("leaves_quantity", "0")),
-            average_price=Decimal(data["average_price"])
-            if data.get("average_price")
-            else None,
+            average_price=Decimal(data["average_price"]) if data.get("average_price") else None,
             text=data.get("text"),
         )
 

@@ -74,7 +74,9 @@ class EncryptedChannelStore:
             include_payload=config.include_payload,
         )
 
-    def resolve(self, tenant_id: str, channel_type: ChannelType) -> tuple[ChannelConfig, str] | None:
+    def resolve(
+        self, tenant_id: str, channel_type: ChannelType
+    ) -> tuple[ChannelConfig, str] | None:
         key = (tenant_id, channel_type)
         cfg = self._configs.get(key)
         ciphertext = self._channels.get(key)

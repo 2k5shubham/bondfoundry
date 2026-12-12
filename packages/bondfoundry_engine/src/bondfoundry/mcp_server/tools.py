@@ -13,7 +13,7 @@ one of three shapes from each tool:
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
+from datetime import UTC, date, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -26,23 +26,16 @@ from ..domain.entities import CurvePoint, ScenarioShift, YieldCurve
 from ..engines import BondPricingEngine, BondRiskEngine, CashflowEngine
 from ..models import (
     AuditEvent,
-    AuditEventType,
-    Curve,
     Instrument,
-    Portfolio,
     Position,
-    Report,
     Trade,
 )
 from ..models.trade import TradeSide
 from ..repositories import (
     CurveRepository,
     InstrumentRepository,
-    PositionRepository,
-    ReportRepository,
-    TradeRepository,
 )
-from .gate import GateOutcome, PolicyViolation, enforce, record_tool_allow
+from .gate import enforce, record_tool_allow
 
 logger = logging.getLogger("bondfoundry.mcp_server.tools")
 
@@ -59,9 +52,7 @@ def _session_factory():
 
 async def _curve_for(session, currency: str, curve_id: int | None) -> YieldCurve:
     repo = CurveRepository(session)
-    db_curve = (
-        await repo.get_by_id(curve_id) if curve_id else await repo.get_latest_curve(currency)
-    )
+    db_curve = await repo.get_by_id(curve_id) if curve_id else await repo.get_latest_curve(currency)
     if db_curve is None:
         raise ValueError(f"no curve available for currency {currency!r}")
     return YieldCurve(
@@ -101,7 +92,9 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
                 portfolio_id=portfolio_id,
                 request_payload={"isin": isin, "as_of": as_of},
             )
-            inst = await InstrumentRepository(session).get_by_isin(isin, tenant_id=outcome.tenant_id)
+            inst = await InstrumentRepository(session).get_by_isin(
+                isin, tenant_id=outcome.tenant_id
+            )
             if inst is None:
                 raise ValueError(f"instrument {isin!r} not found")
             curve = await _curve_for(session, inst.currency, curve_id)
@@ -145,13 +138,18 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
                 portfolio_id=portfolio_id,
                 request_payload={"isin": isin, "as_of": as_of},
             )
-            inst = await InstrumentRepository(session).get_by_isin(isin, tenant_id=outcome.tenant_id)
+            inst = await InstrumentRepository(session).get_by_isin(
+                isin, tenant_id=outcome.tenant_id
+            )
             if inst is None:
                 raise ValueError(f"instrument {isin!r} not found")
             curve = await _curve_for(session, inst.currency, curve_id)
             valuation = date.fromisoformat(as_of)
             measures = _risk_engine.calculate_risk_measures(
-                inst, curve, valuation, Decimal(position_size),
+                inst,
+                curve,
+                valuation,
+                Decimal(position_size),
                 include_key_rate_durations=include_key_rate_durations,
             )
             payload = {
@@ -201,7 +199,9 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
                 portfolio_id=portfolio_id,
                 request_payload={"isin": isin, "shift_type": shift_type, "bp": magnitude_bp},
             )
-            inst = await InstrumentRepository(session).get_by_isin(isin, tenant_id=outcome.tenant_id)
+            inst = await InstrumentRepository(session).get_by_isin(
+                isin, tenant_id=outcome.tenant_id
+            )
             if inst is None:
                 raise ValueError(f"instrument {isin!r} not found")
             curve = await _curve_for(session, inst.currency, curve_id)
@@ -211,9 +211,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
                 shift_type=shift_type,  # type: ignore[arg-type]
                 magnitude=Decimal(magnitude_bp),
             )
-            pnl = _risk_engine.run_scenario(
-                inst, curve, shift, valuation, Decimal(position_size)
-            )
+            pnl = _risk_engine.run_scenario(inst, curve, shift, valuation, Decimal(position_size))
             payload = {
                 "isin": isin,
                 "as_of": valuation.isoformat(),
@@ -250,7 +248,9 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
                 portfolio_id=portfolio_id,
                 request_payload={"isin": isin, "shifts_bp": shifts_bp},
             )
-            inst = await InstrumentRepository(session).get_by_isin(isin, tenant_id=outcome.tenant_id)
+            inst = await InstrumentRepository(session).get_by_isin(
+                isin, tenant_id=outcome.tenant_id
+            )
             if inst is None:
                 raise ValueError(f"instrument {isin!r} not found")
             curve = await _curve_for(session, inst.currency, curve_id)
@@ -308,23 +308,37 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
                             "ytm": _decimalize(result.yield_to_maturity),
                         }
                     )
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:
                     errors.append(f"{isin}: {exc}")
-            payload = {"successful": len(results), "failed": len(errors), "results": results, "errors": errors}
+            payload = {
+                "successful": len(results),
+                "failed": len(errors),
+                "results": results,
+                "errors": errors,
+            }
             await record_tool_allow(
-                session, outcome=outcome, tool="batch_price",
-                portfolio_id=portfolio_id, notional_usd=None, result={"summary": payload["successful"]},
+                session,
+                outcome=outcome,
+                tool="batch_price",
+                portfolio_id=portfolio_id,
+                notional_usd=None,
+                result={"summary": payload["successful"]},
             )
             await session.commit()
             return payload
 
     @mcp.tool(name="interpolate_curve")
-    async def interpolate_curve(currency: str, tenor: str, portfolio_id: str | None = None) -> dict[str, Any]:
+    async def interpolate_curve(
+        currency: str, tenor: str, portfolio_id: str | None = None
+    ) -> dict[str, Any]:
         """Interpolated zero rate for a tenor (e.g. ``2Y``, ``10Y``)."""
         async with Session() as session:
             outcome = await enforce(
-                session, tool="interpolate_curve", config=config,
-                portfolio_id=portfolio_id, request_payload={"ccy": currency, "tenor": tenor},
+                session,
+                tool="interpolate_curve",
+                config=config,
+                portfolio_id=portfolio_id,
+                request_payload={"ccy": currency, "tenor": tenor},
             )
             repo = CurveRepository(session)
             curve = await repo.get_latest_curve(currency)
@@ -335,8 +349,12 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             nearest = min(curve.points, key=lambda p: abs(p.term - target))
             payload = {"currency": currency, "tenor": tenor, "rate": str(nearest.rate)}
             await record_tool_allow(
-                session, outcome=outcome, tool="interpolate_curve",
-                portfolio_id=portfolio_id, notional_usd=None, result=payload,
+                session,
+                outcome=outcome,
+                tool="interpolate_curve",
+                portfolio_id=portfolio_id,
+                notional_usd=None,
+                result=payload,
             )
             await session.commit()
             return payload
@@ -345,20 +363,32 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
     async def list_instruments(limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
         async with Session() as session:
             outcome = await enforce(
-                session, tool="list_instruments", config=config,
+                session,
+                tool="list_instruments",
+                config=config,
                 request_payload={"limit": limit, "offset": offset},
             )
-            rows = await InstrumentRepository(session).list_all(tenant_id=outcome.tenant_id, limit=limit, offset=offset)
+            rows = await InstrumentRepository(session).list_all(
+                tenant_id=outcome.tenant_id, limit=limit, offset=offset
+            )
             payload = [
                 {
-                    "isin": i.isin, "issuer": i.issuer, "currency": i.currency,
-                    "coupon": str(i.coupon), "maturity_date": i.maturity_date.isoformat(),
+                    "isin": i.isin,
+                    "issuer": i.issuer,
+                    "currency": i.currency,
+                    "coupon": str(i.coupon),
+                    "maturity_date": i.maturity_date.isoformat(),
                 }
                 for i in rows
             ]
-            await record_tool_allow(session, outcome=outcome, tool="list_instruments",
-                                     portfolio_id=None, notional_usd=None,
-                                     result={"count": len(payload)})
+            await record_tool_allow(
+                session,
+                outcome=outcome,
+                tool="list_instruments",
+                portfolio_id=None,
+                notional_usd=None,
+                result={"count": len(payload)},
+            )
             await session.commit()
             return payload
 
@@ -366,22 +396,35 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
     async def get_instrument(isin: str) -> dict[str, Any] | None:
         async with Session() as session:
             outcome = await enforce(
-                session, tool="get_instrument", config=config, request_payload={"isin": isin},
+                session,
+                tool="get_instrument",
+                config=config,
+                request_payload={"isin": isin},
             )
-            inst = await InstrumentRepository(session).get_by_isin(isin, tenant_id=outcome.tenant_id)
+            inst = await InstrumentRepository(session).get_by_isin(
+                isin, tenant_id=outcome.tenant_id
+            )
             if inst is None:
                 return None
             payload = {
-                "isin": inst.isin, "issuer": inst.issuer, "currency": inst.currency,
-                "coupon": str(inst.coupon), "frequency": inst.frequency.value,
+                "isin": inst.isin,
+                "issuer": inst.issuer,
+                "currency": inst.currency,
+                "coupon": str(inst.coupon),
+                "frequency": inst.frequency.value,
                 "day_count": inst.day_count.value,
                 "issue_date": inst.issue_date.isoformat(),
                 "maturity_date": inst.maturity_date.isoformat(),
                 "face_value": str(inst.face_value),
             }
-            await record_tool_allow(session, outcome=outcome, tool="get_instrument",
-                                     portfolio_id=None, notional_usd=None,
-                                     result={"isin": isin})
+            await record_tool_allow(
+                session,
+                outcome=outcome,
+                tool="get_instrument",
+                portfolio_id=None,
+                notional_usd=None,
+                result={"isin": isin},
+            )
             await session.commit()
             return payload
 
@@ -389,7 +432,10 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
     async def list_positions(portfolio_id: str, as_of: str | None = None) -> list[dict[str, Any]]:
         async with Session() as session:
             outcome = await enforce(
-                session, tool="list_positions", config=config, portfolio_id=portfolio_id,
+                session,
+                tool="list_positions",
+                config=config,
+                portfolio_id=portfolio_id,
                 request_payload={"portfolio_id": portfolio_id, "as_of": as_of},
             )
             stmt = select(Position).where(
@@ -403,17 +449,27 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
                 {"isin": p.isin, "quantity": str(p.quantity), "as_of": p.as_of.isoformat()}
                 for p in rows
             ]
-            await record_tool_allow(session, outcome=outcome, tool="list_positions",
-                                     portfolio_id=portfolio_id, notional_usd=None,
-                                     result={"count": len(payload)})
+            await record_tool_allow(
+                session,
+                outcome=outcome,
+                tool="list_positions",
+                portfolio_id=portfolio_id,
+                notional_usd=None,
+                result={"count": len(payload)},
+            )
             await session.commit()
             return payload
 
     @mcp.tool(name="list_trades")
-    async def list_trades(portfolio_id: str, since: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+    async def list_trades(
+        portfolio_id: str, since: str | None = None, limit: int = 100
+    ) -> list[dict[str, Any]]:
         async with Session() as session:
             outcome = await enforce(
-                session, tool="list_trades", config=config, portfolio_id=portfolio_id,
+                session,
+                tool="list_trades",
+                config=config,
+                portfolio_id=portfolio_id,
                 request_payload={"portfolio_id": portfolio_id, "since": since, "limit": limit},
             )
             stmt = select(Trade).where(
@@ -426,15 +482,24 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             rows = (await session.execute(stmt)).scalars().all()
             payload = [
                 {
-                    "id": t.id, "isin": t.isin, "side": t.side.value,
-                    "quantity": str(t.quantity), "price": str(t.price),
-                    "trade_date": t.trade_date.isoformat(), "currency": t.currency,
+                    "id": t.id,
+                    "isin": t.isin,
+                    "side": t.side.value,
+                    "quantity": str(t.quantity),
+                    "price": str(t.price),
+                    "trade_date": t.trade_date.isoformat(),
+                    "currency": t.currency,
                 }
                 for t in rows
             ]
-            await record_tool_allow(session, outcome=outcome, tool="list_trades",
-                                     portfolio_id=portfolio_id, notional_usd=None,
-                                     result={"count": len(payload)})
+            await record_tool_allow(
+                session,
+                outcome=outcome,
+                tool="list_trades",
+                portfolio_id=portfolio_id,
+                notional_usd=None,
+                result={"count": len(payload)},
+            )
             await session.commit()
             return payload
 
@@ -448,14 +513,21 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
         """Tenant-scoped audit feed with optional filters."""
         async with Session() as session:
             outcome = await enforce(
-                session, tool="query_audit", config=config,
-                request_payload={"since": since, "actor_id": actor_id,
-                                 "tool": tool_name, "limit": limit},
+                session,
+                tool="query_audit",
+                config=config,
+                request_payload={
+                    "since": since,
+                    "actor_id": actor_id,
+                    "tool": tool_name,
+                    "limit": limit,
+                },
             )
             stmt = select(AuditEvent).where(AuditEvent.tenant_id == outcome.tenant_id)
             if since:
-                from datetime import datetime as _dt, timezone as _tz
-                stmt = stmt.where(AuditEvent.ts >= _dt.fromisoformat(since).replace(tzinfo=_tz.utc))
+                from datetime import datetime as _dt
+
+                stmt = stmt.where(AuditEvent.ts >= _dt.fromisoformat(since).replace(tzinfo=UTC))
             if actor_id:
                 stmt = stmt.where(AuditEvent.actor_id == actor_id)
             if tool_name:
@@ -464,9 +536,14 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             rows = (await session.execute(stmt)).scalars().all()
             payload = [
                 {
-                    "id": r.id, "ts": r.ts.isoformat(), "actor_id": r.actor_id,
-                    "tool": r.tool, "tier": r.tier, "event_type": r.event_type.value,
-                    "portfolio_id": r.portfolio_id, "rule_text": r.rule_text,
+                    "id": r.id,
+                    "ts": r.ts.isoformat(),
+                    "actor_id": r.actor_id,
+                    "tool": r.tool,
+                    "tier": r.tier,
+                    "event_type": r.event_type.value,
+                    "portfolio_id": r.portfolio_id,
+                    "rule_text": r.rule_text,
                     "rule_source": r.rule_source,
                 }
                 for r in rows
@@ -488,7 +565,10 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
         """Enqueue a curve ingestion job. Returns the task id."""
         async with Session() as session:
             outcome = await enforce(
-                session, tool="ingest_curve", config=config, portfolio_id=portfolio_id,
+                session,
+                tool="ingest_curve",
+                config=config,
+                portfolio_id=portfolio_id,
                 request_payload={"currency": currency, "source": source, "force": force_update},
             )
             from bondfoundry.workers.client import get_client
@@ -496,13 +576,19 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             client = await get_client()
             task_id = await client.delay(
                 "ingest_curve_task",
-                currency=currency, curve_date=curve_date, source=source,
+                currency=currency,
+                curve_date=curve_date,
+                source=source,
                 force_update=force_update,
             )
             payload = {"task_id": task_id, "currency": currency, "status": "queued"}
             await record_tool_allow(
-                session, outcome=outcome, tool="ingest_curve",
-                portfolio_id=portfolio_id, notional_usd=None, result=payload,
+                session,
+                outcome=outcome,
+                tool="ingest_curve",
+                portfolio_id=portfolio_id,
+                notional_usd=None,
+                result=payload,
             )
             await session.commit()
             return payload
@@ -514,7 +600,9 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
         """Enqueue an EOD valuation for the given portfolio + date."""
         async with Session() as session:
             outcome = await enforce(
-                session, tool="generate_eod_report", config=config,
+                session,
+                tool="generate_eod_report",
+                config=config,
                 portfolio_id=portfolio_id,
                 request_payload={"portfolio_id": portfolio_id, "as_of": as_of},
             )
@@ -522,14 +610,24 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
 
             client = await get_client()
             task_id = await client.delay(
-                "run_eod_task", portfolio_id=portfolio_id,
-                as_of_date=as_of, force_recalculate=force_recalculate,
+                "run_eod_task",
+                portfolio_id=portfolio_id,
+                as_of_date=as_of,
+                force_recalculate=force_recalculate,
             )
-            payload = {"task_id": task_id, "portfolio_id": portfolio_id,
-                       "as_of": as_of, "status": "queued"}
+            payload = {
+                "task_id": task_id,
+                "portfolio_id": portfolio_id,
+                "as_of": as_of,
+                "status": "queued",
+            }
             await record_tool_allow(
-                session, outcome=outcome, tool="generate_eod_report",
-                portfolio_id=portfolio_id, notional_usd=None, result=payload,
+                session,
+                outcome=outcome,
+                tool="generate_eod_report",
+                portfolio_id=portfolio_id,
+                notional_usd=None,
+                result=payload,
             )
             await session.commit()
             return payload
@@ -553,19 +651,23 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
     ) -> dict[str, Any]:
         async with Session() as session:
             outcome = await enforce(
-                session, tool="create_instrument", config=config,
+                session,
+                tool="create_instrument",
+                config=config,
                 rationale=rationale,
                 request_payload={"isin": isin, "issuer": issuer, "currency": currency},
             )
             if outcome.envelope is not None:
                 return outcome.envelope
-            repo = InstrumentRepository(session)
             from bondfoundry.models.instrument import CouponFrequency, DayCountConvention
 
             inst = Instrument(
-                isin=isin, issuer=issuer, currency=currency, coupon=Decimal(coupon),
-                frequency=CouponFrequency(frequency.upper()),
-                day_count=DayCountConvention[day_count.upper()],
+                isin=isin,
+                issuer=issuer,
+                currency=currency,
+                coupon=Decimal(coupon),
+                frequency=CouponFrequency(frequency.lower()),
+                day_count=DayCountConvention(day_count.upper()),
                 issue_date=date.fromisoformat(issue_date),
                 maturity_date=date.fromisoformat(maturity_date),
                 face_value=Decimal(face_value),
@@ -574,8 +676,12 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.flush()
             payload = {"isin": inst.isin, "id": inst.id, "currency": inst.currency}
             await record_tool_allow(
-                session, outcome=outcome, tool="create_instrument",
-                portfolio_id=None, notional_usd=None, result=payload,
+                session,
+                outcome=outcome,
+                tool="create_instrument",
+                portfolio_id=None,
+                notional_usd=None,
+                result=payload,
             )
             await session.commit()
             return payload
@@ -596,8 +702,12 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
         async with Session() as session:
             notional = Decimal(quantity) * Decimal(price) / Decimal("100")
             outcome = await enforce(
-                session, tool="create_trade", config=config,
-                portfolio_id=portfolio_id, notional_usd=notional, rationale=rationale,
+                session,
+                tool="create_trade",
+                config=config,
+                portfolio_id=portfolio_id,
+                notional_usd=notional,
+                rationale=rationale,
                 request_payload={"isin": isin, "side": side, "qty": quantity},
             )
             if outcome.envelope is not None:
@@ -623,12 +733,19 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             session.add(trade)
             await session.flush()
             payload = {
-                "id": trade.id, "isin": trade.isin, "portfolio_id": portfolio_id,
-                "notional_usd": str(notional), "side": side,
+                "id": trade.id,
+                "isin": trade.isin,
+                "portfolio_id": portfolio_id,
+                "notional_usd": str(notional),
+                "side": side,
             }
             await record_tool_allow(
-                session, outcome=outcome, tool="create_trade",
-                portfolio_id=portfolio_id, notional_usd=notional, result=payload,
+                session,
+                outcome=outcome,
+                tool="create_trade",
+                portfolio_id=portfolio_id,
+                notional_usd=notional,
+                result=payload,
             )
             await session.commit()
             return payload
@@ -639,12 +756,20 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
     ) -> dict[str, Any]:
         async with Session() as session:
             notional = sum(
-                (Decimal(str(r.get("quantity", "0"))) * Decimal(str(r.get("price", "0"))) / Decimal("100"))
+                (
+                    Decimal(str(r.get("quantity", "0")))
+                    * Decimal(str(r.get("price", "0")))
+                    / Decimal("100")
+                )
                 for r in rows
             )
             outcome = await enforce(
-                session, tool="upload_trades_csv", config=config,
-                portfolio_id=portfolio_id, notional_usd=notional, rationale=rationale,
+                session,
+                tool="upload_trades_csv",
+                config=config,
+                portfolio_id=portfolio_id,
+                notional_usd=notional,
+                rationale=rationale,
                 request_payload={"row_count": len(rows)},
             )
             if outcome.envelope is not None:
@@ -657,9 +782,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
                     portfolio_id=portfolio_id,
                     isin=r["isin"],
                     trade_date=date.fromisoformat(r["trade_date"]),
-                    settle_date=date.fromisoformat(
-                        r.get("settle_date") or r["trade_date"]
-                    ),
+                    settle_date=date.fromisoformat(r.get("settle_date") or r["trade_date"]),
                     side=TradeSide(r["side"].upper()),
                     quantity=Decimal(str(r["quantity"])),
                     price=Decimal(str(r["price"])),
@@ -671,8 +794,12 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
                 created.append(trade.id)
             payload = {"created": len(created), "ids": created, "notional_usd": str(notional)}
             await record_tool_allow(
-                session, outcome=outcome, tool="upload_trades_csv",
-                portfolio_id=portfolio_id, notional_usd=notional, result={"count": len(created)},
+                session,
+                outcome=outcome,
+                tool="upload_trades_csv",
+                portfolio_id=portfolio_id,
+                notional_usd=notional,
+                result={"count": len(created)},
             )
             await session.commit()
             return payload
@@ -685,7 +812,10 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
     async def delete_instrument(isin: str, rationale: str) -> dict[str, Any]:
         async with Session() as session:
             outcome = await enforce(
-                session, tool="delete_instrument", config=config, rationale=rationale,
+                session,
+                tool="delete_instrument",
+                config=config,
+                rationale=rationale,
                 request_payload={"isin": isin},
             )
             if outcome.envelope is not None:
@@ -693,25 +823,32 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             # If we reach here, the gate returned Allow — but T3 always returns
             # RequireDualHumanApproval for humans, so this path is rare. It's
             # reached only after both approvals resolve via the agent service.
-            inst = await InstrumentRepository(session).get_by_isin(isin, tenant_id=outcome.tenant_id)
+            inst = await InstrumentRepository(session).get_by_isin(
+                isin, tenant_id=outcome.tenant_id
+            )
             if inst is None:
                 raise ValueError(f"instrument {isin!r} not found")
             await session.delete(inst)
             payload = {"deleted_isin": isin}
             await record_tool_allow(
-                session, outcome=outcome, tool="delete_instrument",
-                portfolio_id=None, notional_usd=None, result=payload,
+                session,
+                outcome=outcome,
+                tool="delete_instrument",
+                portfolio_id=None,
+                notional_usd=None,
+                result=payload,
             )
             await session.commit()
             return payload
 
     @mcp.tool(name="purge_trades")
-    async def purge_trades(
-        portfolio_id: str, before_date: str, rationale: str
-    ) -> dict[str, Any]:
+    async def purge_trades(portfolio_id: str, before_date: str, rationale: str) -> dict[str, Any]:
         async with Session() as session:
             outcome = await enforce(
-                session, tool="purge_trades", config=config, portfolio_id=portfolio_id,
+                session,
+                tool="purge_trades",
+                config=config,
+                portfolio_id=portfolio_id,
                 rationale=rationale,
                 request_payload={"portfolio_id": portfolio_id, "before": before_date},
             )
@@ -728,8 +865,12 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             count = result.rowcount or 0  # type: ignore[attr-defined]
             payload = {"deleted": count, "portfolio_id": portfolio_id}
             await record_tool_allow(
-                session, outcome=outcome, tool="purge_trades",
-                portfolio_id=portfolio_id, notional_usd=None, result=payload,
+                session,
+                outcome=outcome,
+                tool="purge_trades",
+                portfolio_id=portfolio_id,
+                notional_usd=None,
+                result=payload,
             )
             await session.commit()
             return payload
@@ -744,10 +885,12 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
     ) -> dict[str, Any]:
         async with Session() as session:
             outcome = await enforce(
-                session, tool="update_portfolio_policy", config=config,
-                portfolio_id=portfolio_id, rationale=rationale,
-                request_payload={"portfolio_id": portfolio_id,
-                                 "materiality_usd": materiality_usd},
+                session,
+                tool="update_portfolio_policy",
+                config=config,
+                portfolio_id=portfolio_id,
+                rationale=rationale,
+                request_payload={"portfolio_id": portfolio_id, "materiality_usd": materiality_usd},
             )
             if outcome.envelope is not None:
                 return outcome.envelope
@@ -755,9 +898,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
 
             existing = (
                 await session.execute(
-                    select(PortfolioPolicy).where(
-                        PortfolioPolicy.portfolio_id == portfolio_id
-                    )
+                    select(PortfolioPolicy).where(PortfolioPolicy.portfolio_id == portfolio_id)
                 )
             ).scalar_one_or_none()
             if existing is None:
@@ -777,8 +918,12 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
                 existing.updated_by = outcome.actor.id
             payload = {"portfolio_id": portfolio_id, "materiality_usd": materiality_usd}
             await record_tool_allow(
-                session, outcome=outcome, tool="update_portfolio_policy",
-                portfolio_id=portfolio_id, notional_usd=None, result=payload,
+                session,
+                outcome=outcome,
+                tool="update_portfolio_policy",
+                portfolio_id=portfolio_id,
+                notional_usd=None,
+                result=payload,
             )
             await session.commit()
             return payload

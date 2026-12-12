@@ -14,7 +14,7 @@ import logging
 import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -52,9 +52,7 @@ def _derive_kind(actor_id: str) -> ActorKind:
         ) from exc
 
 
-async def resolve_or_provision(
-    session: AsyncSession, actor_id: str, tenant_id: str
-) -> Actor:
+async def resolve_or_provision(session: AsyncSession, actor_id: str, tenant_id: str) -> Actor:
     """Look up the actor row; auto-provision missing LLM/engine actors."""
     result = await session.execute(select(Actor).where(Actor.id == actor_id))
     actor = result.scalar_one_or_none()
@@ -64,7 +62,7 @@ async def resolve_or_provision(
                 f"actor {actor_id!r} belongs to tenant {actor.tenant_id!r}; "
                 f"request claimed tenant {tenant_id!r}"
             )
-        actor.last_seen_at = datetime.now(tz=timezone.utc)
+        actor.last_seen_at = datetime.now(tz=UTC)
         await session.flush()
         return actor
 
@@ -80,7 +78,7 @@ async def resolve_or_provision(
         kind=_derive_kind(actor_id),
         display_name=actor_id,
         tenant_id=tenant_id,
-        last_seen_at=datetime.now(tz=timezone.utc),
+        last_seen_at=datetime.now(tz=UTC),
     )
     session.add(actor)
     await session.flush()
@@ -94,12 +92,8 @@ class _ActorMiddleware(BaseHTTPMiddleware):
         if request.url.path == "/healthz":
             return await call_next(request)
 
-        actor_id = request.headers.get("x-actor-id") or os.environ.get(
-            "BONDFOUNDRY_ACTOR_ID"
-        )
-        tenant_id = request.headers.get("x-tenant-id") or os.environ.get(
-            "BONDFOUNDRY_TENANT_ID"
-        )
+        actor_id = request.headers.get("x-actor-id") or os.environ.get("BONDFOUNDRY_ACTOR_ID")
+        tenant_id = request.headers.get("x-tenant-id") or os.environ.get("BONDFOUNDRY_TENANT_ID")
         if not actor_id and os.environ.get("BONDFOUNDRY_ENV", "dev").lower() == "dev":
             actor_id = os.environ.get("BONDFOUNDRY_DEMO_HUMAN_ACTOR", "human:demo-user")
             tenant_id = tenant_id or os.environ.get("BONDFOUNDRY_DEMO_TENANT", "demo")

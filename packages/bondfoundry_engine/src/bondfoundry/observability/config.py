@@ -32,27 +32,28 @@ import contextlib
 import logging
 import os
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Any, Iterator
+from typing import Any
 
 logger = logging.getLogger("bondfoundry.observability")
 
 try:  # pragma: no cover — branch covered by either path
     from opentelemetry import trace
+    from opentelemetry.baggage.propagation import W3CBaggagePropagator
     from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+    from opentelemetry.propagators.composite import CompositePropagator
     from opentelemetry.propagators.textmap import (
         DefaultGetter,
         DefaultSetter,
     )
-    from opentelemetry.propagators.composite import CompositePropagator
-    from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
-    from opentelemetry.baggage.propagation import W3CBaggagePropagator
     from opentelemetry.sdk.resources import Resource
     from opentelemetry.sdk.trace import TracerProvider
     from opentelemetry.sdk.trace.export import BatchSpanProcessor
+    from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
     _OTEL_AVAILABLE = True
-except Exception:  # noqa: BLE001 — optional dependency
+except Exception:
     trace = None  # type: ignore[assignment]
     _OTEL_AVAILABLE = False
 
@@ -65,7 +66,7 @@ class OTelConfig:
     sample_ratio: float = 1.0
 
     @classmethod
-    def from_env(cls, service_name: str) -> "OTelConfig":
+    def from_env(cls, service_name: str) -> OTelConfig:
         return cls(
             service_name=service_name,
             exporter_endpoint=os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"),
@@ -99,23 +100,31 @@ def init_tracing(service_name: str, *, config: OTelConfig | None = None) -> None
         logger.info("OTEL_EXPORTER_OTLP_ENDPOINT unset; tracing disabled for %s", service_name)
         return
 
-    resource = Resource.create({
-        "service.name": cfg.service_name,
-        "deployment.environment": cfg.environment,
-        "bondfoundry.framework": "FINOS-AIGF",
-        "bondfoundry.framework.version": "2.0",
-    })
+    resource = Resource.create(
+        {
+            "service.name": cfg.service_name,
+            "deployment.environment": cfg.environment,
+            "bondfoundry.framework": "FINOS-AIGF",
+            "bondfoundry.framework.version": "2.0",
+        }
+    )
     provider = TracerProvider(resource=resource)
-    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=cfg.exporter_endpoint)))
+    provider.add_span_processor(
+        BatchSpanProcessor(OTLPSpanExporter(endpoint=cfg.exporter_endpoint))
+    )
     trace.set_tracer_provider(provider)
 
-    _PROPAGATOR = CompositePropagator([
-        TraceContextTextMapPropagator(),
-        W3CBaggagePropagator(),
-    ])
+    _PROPAGATOR = CompositePropagator(
+        [
+            TraceContextTextMapPropagator(),
+            W3CBaggagePropagator(),
+        ]
+    )
     logger.info(
         "OTel tracing enabled for service=%s endpoint=%s sample=%s",
-        cfg.service_name, cfg.exporter_endpoint, cfg.sample_ratio,
+        cfg.service_name,
+        cfg.exporter_endpoint,
+        cfg.sample_ratio,
     )
 
 
@@ -134,7 +143,7 @@ def start_span(name: str, **attributes: Any) -> Iterator[Any]:
         for k, v in attributes.items():
             try:
                 span.set_attribute(k, v)
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
         yield span
 
@@ -173,7 +182,9 @@ class _NoopSpan:
     def set_status(self, *_: Any, **__: Any) -> None: ...
     def record_exception(self, *_: Any, **__: Any) -> None: ...
     def end(self) -> None: ...
-    def __enter__(self) -> "_NoopSpan": return self
+    def __enter__(self) -> _NoopSpan:
+        return self
+
     def __exit__(self, *_: Any) -> None: ...
 
 

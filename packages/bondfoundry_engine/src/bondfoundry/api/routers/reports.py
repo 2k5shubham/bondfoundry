@@ -22,7 +22,6 @@ from ...schemas.report import (
 )
 from ...services import EODWorkflowService
 from ..dependencies import SessionDep
-from ...auth import ActorDep
 
 router = APIRouter(
     prefix="/reports",
@@ -105,9 +104,7 @@ async def list_reports(
     repo = ReportRepository(session)
 
     if portfolio_id and as_of:
-        reports = await repo.get_by_portfolio_and_date(
-            portfolio_id, as_of, report_type, limit
-        )
+        reports = await repo.get_by_portfolio_and_date(portfolio_id, as_of, report_type, limit)
     elif report_status:
         reports = await repo.get_reports_by_status(report_status, limit)
     else:
@@ -260,6 +257,7 @@ async def run_shift_ladder(
     ladder = {}
     for shift_bp, data in result["ladder"].items():
         from decimal import Decimal
+
         ladder[shift_bp] = ShiftLadderResultItem(
             pnl=Decimal(data["pnl"]),
             pnl_percent=Decimal(data["pnl_percent"]),

@@ -96,11 +96,21 @@ ignore = [
     "E501",  # line length handled by formatter
     "B008",  # function calls in defaults (FastAPI deps)
     "C901",  # complexity
+    "UP042",  # str+Enum -> StrEnum changes str() output; audit rows depend on it
+    "UP046",  # PEP 695 generics: keep classic TypeVar syntax for readability
+    "UP047",
+    "RUF001", # typographic unicode (×, –, ≥) is intentional in finance copy
+    "RUF002",
+    "RUF003",
+    "RUF012", # pydantic / SQLAlchemy class-level defaults
+    "SIM105", # explicit try/except/pass is clearer in I/O shutdown paths
+    "SIM108",
 ]
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
 "**/tests/**" = ["B011", "SIM117"]
+"*.ipynb" = ["E402", "B007", "B905", "W293"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -128,6 +138,7 @@ python_functions = ["test_*"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = [
+    "--import-mode=importlib",
     "--strict-markers",
     "--strict-config",
 ]

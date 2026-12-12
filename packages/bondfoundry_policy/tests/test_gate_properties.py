@@ -16,9 +16,6 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from hypothesis import HealthCheck, given, settings
-from hypothesis import strategies as st
-
 from bondfoundry_policy import (
     ActorContext,
     Allow,
@@ -32,6 +29,8 @@ from bondfoundry_policy import (
     evaluate,
 )
 from bondfoundry_policy.clauses import default_clauses
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 
 _KINDS = ["human", "llm", "engine"]
 _NON_HUMAN_KINDS = ["llm", "engine"]
@@ -257,6 +256,4 @@ def test_no_decision_lies_outside_known_variants(
     """evaluate must always return one of the four documented variants."""
     op, actor, rationale = inputs
     decision = evaluate(op=op, actor=actor, rationale=rationale, config=_cfg())
-    assert isinstance(
-        decision, (Allow, Deny, RequireHumanApproval, RequireDualHumanApproval)
-    )
+    assert isinstance(decision, (Allow, Deny, RequireHumanApproval, RequireDualHumanApproval))

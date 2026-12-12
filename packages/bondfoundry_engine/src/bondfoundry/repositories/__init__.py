@@ -10,10 +10,10 @@ from .trade import TradeRepository
 
 __all__ = [
     "BaseRepository",
-    "InstrumentRepository",
-    "TradeRepository",
-    "PositionRepository",
     "CurveRepository",
-    "ReportRepository",
+    "InstrumentRepository",
     "JobRepository",
+    "PositionRepository",
+    "ReportRepository",
+    "TradeRepository",
 ]

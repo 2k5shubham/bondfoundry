@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 
 
 class _PooledSession:
-    __slots__ = ("url", "actor_id", "tenant_id", "exit_stack", "session", "lock")
+    __slots__ = ("actor_id", "exit_stack", "lock", "session", "tenant_id", "url")
 
     def __init__(self, url: str, actor_id: str, tenant_id: str):
         self.url = url
@@ -83,9 +83,7 @@ async def _get_or_create(url: str, actor_id: str, tenant_id: str) -> _PooledSess
             ps.exit_stack = stack
             ps.session = session
             _pool[key] = ps
-            log.debug(
-                "MCP session opened", extra={"actor": actor_id, "tenant": tenant_id}
-            )
+            log.debug("MCP session opened", extra={"actor": actor_id, "tenant": tenant_id})
             return ps
         except BaseException:
             try:
@@ -209,7 +207,9 @@ def pool_stats() -> dict[str, Any]:
         "alive": _pool_alive,
         "sessions": [
             {
-                "url": k[0], "actor_id": k[1], "tenant_id": k[2],
+                "url": k[0],
+                "actor_id": k[1],
+                "tenant_id": k[2],
                 "open": v.session is not None,
             }
             for k, v in _pool.items()

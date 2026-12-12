@@ -36,7 +36,7 @@ class TradeCreate(TradeBase):
                 "quantity": 1000000,
                 "price": 98.5,
                 "currency": "USD",
-                "counterparty": "DEALER001"
+                "counterparty": "DEALER001",
             }
         }
     )
@@ -63,9 +63,9 @@ class TradeResponse(TradeBase):
                 "counterparty": "DEALER001",
                 "source": "API",
                 "created_at": "2024-01-15",
-                "signed_quantity": 1000000
+                "signed_quantity": 1000000,
             }
-        }
+        },
     )
 
     id: int = Field(description="Internal trade ID")
@@ -87,7 +87,9 @@ class TradeFilter(BaseModel):
 class BulkTradeUpload(BaseModel):
     """Schema for bulk trade upload."""
 
-    trades: list[TradeCreate] = Field(min_length=1, max_length=10000, description="List of trades to create")
+    trades: list[TradeCreate] = Field(
+        min_length=1, max_length=10000, description="List of trades to create"
+    )
 
 
 class BulkTradeResponse(BaseModel):
@@ -123,5 +125,5 @@ class CSVTradeRow(BaseModel):
             price=Decimal(self.price),
             currency=self.currency.upper(),
             counterparty=self.counterparty,
-            source=TradeSource.CSV
+            source=TradeSource.CSV,
         )

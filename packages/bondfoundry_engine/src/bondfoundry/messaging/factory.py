@@ -98,9 +98,7 @@ def get_broker_from_config() -> MessageBroker:
 
     if broker_type == BrokerType.SQS:
         kwargs["aws_access_key_id"] = getattr(settings, "aws_access_key_id", None)
-        kwargs["aws_secret_access_key"] = getattr(
-            settings, "aws_secret_access_key", None
-        )
+        kwargs["aws_secret_access_key"] = getattr(settings, "aws_secret_access_key", None)
 
     logger.info(f"Creating {broker_type.value} message broker")
     return get_broker(broker_type, connection_url, **kwargs)

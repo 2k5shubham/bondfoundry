@@ -11,20 +11,20 @@ from bondfoundry_notifications.teams import build_teams_adaptive_card
 
 
 def _event(**overrides) -> NotificationEvent:
-    defaults = dict(
-        kind=NotificationKind.APPROVAL_REQUESTED,
-        tenant_id="demo",
-        portfolio_id="demo:treasury",
-        actor_id="llm:s1",
-        tool="create_trade",
-        approval_id="A-9",
-        notional_usd=Decimal("100000000"),
-        correlation_id="corr-1",
-        ts=datetime(2026, 5, 27, 12, 0, 0),
-        summary="Trade of $100M routed to HITL",
-        framework_ref={"risks_addressed": ["AIR-SEC-24", "AIR-OP-6"]},
-        deep_link="https://workspace.example/approvals/A-9",
-    )
+    defaults = {
+        "kind": NotificationKind.APPROVAL_REQUESTED,
+        "tenant_id": "demo",
+        "portfolio_id": "demo:treasury",
+        "actor_id": "llm:s1",
+        "tool": "create_trade",
+        "approval_id": "A-9",
+        "notional_usd": Decimal("100000000"),
+        "correlation_id": "corr-1",
+        "ts": datetime(2026, 5, 27, 12, 0, 0),
+        "summary": "Trade of $100M routed to HITL",
+        "framework_ref": {"risks_addressed": ["AIR-SEC-24", "AIR-OP-6"]},
+        "deep_link": "https://workspace.example/approvals/A-9",
+    }
     defaults.update(overrides)
     return NotificationEvent(**defaults)
 

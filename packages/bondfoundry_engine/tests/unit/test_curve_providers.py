@@ -1,16 +1,16 @@
 """Unit tests for curve providers."""
 
-import pytest
+import tempfile
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
-from unittest.mock import AsyncMock, patch, MagicMock
-import tempfile
+from unittest.mock import AsyncMock, patch
 
+import pytest
 from bondfoundry.integrations.curve_providers import (
+    ECBCurveProvider,
     MockCurveProvider,
     StaticCSVCurveProvider,
-    ECBCurveProvider,
 )
 
 
@@ -55,7 +55,7 @@ class TestMockCurveProvider:
 
         # Each subsequent point should have a higher rate
         for i in range(1, len(sorted_points)):
-            assert sorted_points[i].rate >= sorted_points[i-1].rate
+            assert sorted_points[i].rate >= sorted_points[i - 1].rate
 
     @pytest.mark.asyncio
     async def test_get_latest_curve(self):
@@ -113,7 +113,7 @@ class TestStaticCSVCurveProvider:
     @pytest.mark.asyncio
     async def test_load_csv_and_get_curve(self, sample_csv_content):
         """Test loading CSV and getting a curve."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False) as f:
             f.write(sample_csv_content)
             csv_path = Path(f.name)
 
@@ -138,7 +138,7 @@ class TestStaticCSVCurveProvider:
     @pytest.mark.asyncio
     async def test_get_latest_curve(self, sample_csv_content):
         """Test getting the latest curve."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False) as f:
             f.write(sample_csv_content)
             csv_path = Path(f.name)
 
@@ -155,7 +155,7 @@ class TestStaticCSVCurveProvider:
     @pytest.mark.asyncio
     async def test_get_curve_not_found(self, sample_csv_content):
         """Test getting curve for non-existent date."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False) as f:
             f.write(sample_csv_content)
             csv_path = Path(f.name)
 
@@ -171,7 +171,7 @@ class TestStaticCSVCurveProvider:
     @pytest.mark.asyncio
     async def test_get_curve_currency_not_found(self, sample_csv_content):
         """Test getting curve for non-existent currency."""
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False) as f:
             f.write(sample_csv_content)
             csv_path = Path(f.name)
 
@@ -213,18 +213,10 @@ class TestECBCurveProvider:
 
         # Mock the HTTP client
         mock_response = {
-            "dataSets": [{
-                "series": {
-                    "0:0:0:0:0:0:0": {
-                        "observations": {
-                            "0": [3.5]
-                        }
-                    }
-                }
-            }]
+            "dataSets": [{"series": {"0:0:0:0:0:0:0": {"observations": {"0": [3.5]}}}}]
         }
 
-        with patch('httpx.AsyncClient') as mock_client:
+        with patch("httpx.AsyncClient") as mock_client:
             mock_instance = AsyncMock()
             mock_client.return_value.__aenter__.return_value = mock_instance
 
@@ -233,7 +225,7 @@ class TestECBCurveProvider:
             mock_get.return_value.json.return_value = mock_response
             mock_instance.get = mock_get
 
-            curve = await provider.get_curve(date(2024, 1, 15), "EUR")
+            await provider.get_curve(date(2024, 1, 15), "EUR")
 
             # The curve might be None or have points depending on mock
             # Main thing is it doesn't crash
@@ -242,17 +234,7 @@ class TestECBCurveProvider:
         """Test parsing valid ECB response."""
         provider = ECBCurveProvider()
 
-        data = {
-            "dataSets": [{
-                "series": {
-                    "0:0:0:0:0:0:0": {
-                        "observations": {
-                            "0": [3.5]
-                        }
-                    }
-                }
-            }]
-        }
+        data = {"dataSets": [{"series": {"0:0:0:0:0:0:0": {"observations": {"0": [3.5]}}}}]}
 
         rate = provider._parse_ecb_response(data)
 
@@ -272,15 +254,7 @@ class TestECBCurveProvider:
         """Test parsing ECB response with no observations."""
         provider = ECBCurveProvider()
 
-        data = {
-            "dataSets": [{
-                "series": {
-                    "0:0:0:0:0:0:0": {
-                        "observations": {}
-                    }
-                }
-            }]
-        }
+        data = {"dataSets": [{"series": {"0:0:0:0:0:0:0": {"observations": {}}}}]}
 
         rate = provider._parse_ecb_response(data)
 

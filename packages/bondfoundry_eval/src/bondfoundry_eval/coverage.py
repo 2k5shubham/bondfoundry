@@ -7,7 +7,6 @@ threshold (default 85%) OR any individual risk has zero passing cases.
 
 from __future__ import annotations
 
-from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -71,7 +70,7 @@ class CoverageReport:
         }
 
 
-def coverage_for(results: list["EvalResult"]) -> CoverageReport:
+def coverage_for(results: list[EvalResult]) -> CoverageReport:
     """Aggregate a coverage report from an EvalRun's results."""
     report = CoverageReport()
     for result in results:
@@ -113,9 +112,7 @@ def coverage_meets_threshold(
     if require_every_risk_passing:
         zero = [k for k, v in report.by_risk.items() if v.passed == 0]
         if zero:
-            reasons.append(
-                f"{len(zero)} risk(s) with zero passing cases: {sorted(zero)}"
-            )
+            reasons.append(f"{len(zero)} risk(s) with zero passing cases: {sorted(zero)}")
     return (not reasons, reasons)
 
 

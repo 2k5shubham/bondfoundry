@@ -4,6 +4,7 @@ The i18n plugin builds locales sequentially; the last-built locale's URLs end
 up in llms.txt and llms-full.txt. We rewrite those to the canonical English
 URLs so AI agents fetching the project metadata land on the default locale.
 """
+
 from __future__ import annotations
 
 import logging

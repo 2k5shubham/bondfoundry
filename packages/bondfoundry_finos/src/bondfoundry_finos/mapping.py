@@ -9,8 +9,8 @@ coverage. The table is rendered both as JSON (for CI gates + the
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Iterable
 
 from bondfoundry_policy import (
     AIRMitigationId,
@@ -18,7 +18,6 @@ from bondfoundry_policy import (
     AuditTier,
     EvidenceClass,
 )
-from bondfoundry_policy.catalog import TOOL_FRAMEWORK_REF
 
 
 @dataclass

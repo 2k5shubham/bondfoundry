@@ -57,7 +57,7 @@ class CashflowEngine:
         cashflows: list[Cashflow] = []
 
         # Handle zero coupon bonds - no coupons, only principal
-        instrument_type = getattr(instrument, 'instrument_type', None)
+        instrument_type = getattr(instrument, "instrument_type", None)
         if instrument_type == InstrumentType.ZERO_COUPON:
             if instrument.maturity_date > as_of:
                 cashflows.append(
@@ -126,12 +126,12 @@ class CashflowEngine:
         Returns:
             Index ratio (1.0 for non-inflation-linked bonds)
         """
-        instrument_type = getattr(instrument, 'instrument_type', None)
+        instrument_type = getattr(instrument, "instrument_type", None)
         if instrument_type != InstrumentType.INFLATION_LINKED:
             return Decimal("1")
 
-        base_cpi = getattr(instrument, 'base_cpi', None)
-        deflation_floor = getattr(instrument, 'deflation_floor', True)
+        base_cpi = getattr(instrument, "base_cpi", None)
+        deflation_floor = getattr(instrument, "deflation_floor", True)
 
         if base_cpi is None or base_cpi == 0:
             # Default to no adjustment if base CPI not set
@@ -174,7 +174,7 @@ class CashflowEngine:
             Accrued interest amount per face value unit
         """
         # Zero coupon bonds have no accrued interest
-        instrument_type = getattr(instrument, 'instrument_type', None)
+        instrument_type = getattr(instrument, "instrument_type", None)
         if instrument_type == InstrumentType.ZERO_COUPON:
             return Decimal("0")
 
@@ -185,17 +185,11 @@ class CashflowEngine:
             return Decimal("0")
 
         # Find the previous and next coupon dates
-        prev_coupon, next_coupon = self._find_surrounding_coupon_dates(
-            instrument, settlement_date
-        )
+        prev_coupon, next_coupon = self._find_surrounding_coupon_dates(instrument, settlement_date)
 
         # Calculate day count fraction
-        accrual_days = self._day_count(
-            prev_coupon, settlement_date, instrument.day_count
-        )
-        period_days = self._day_count(
-            prev_coupon, next_coupon, instrument.day_count
-        )
+        accrual_days = self._day_count(prev_coupon, settlement_date, instrument.day_count)
+        period_days = self._day_count(prev_coupon, next_coupon, instrument.day_count)
 
         if period_days == 0:
             return Decimal("0")
@@ -249,18 +243,16 @@ class CashflowEngine:
             Coupon amount per period
         """
         # Number of payments per year
-        payments_per_year = Decimal(12 // self.FREQUENCY_MONTHS.get(
-            instrument.frequency, 12
-        ))
+        payments_per_year = Decimal(12 // self.FREQUENCY_MONTHS.get(instrument.frequency, 12))
 
         # Determine annual coupon rate
-        instrument_type = getattr(instrument, 'instrument_type', None)
+        instrument_type = getattr(instrument, "instrument_type", None)
         is_floating = instrument_type == InstrumentType.FLOATING
 
         if is_floating:
             # Floating rate note: coupon = reference_rate + spread
             # spread_bps is in basis points, convert to percentage
-            spread_bps = getattr(instrument, 'spread_bps', None) or Decimal("0")
+            spread_bps = getattr(instrument, "spread_bps", None) or Decimal("0")
             spread_pct = spread_bps / Decimal("100")  # Convert bps to percentage
 
             if reference_rate is not None:
@@ -315,7 +307,7 @@ class CashflowEngine:
         coupon_dates = self._generate_coupon_dates(instrument)
 
         # Add issue date as a reference point for first period
-        all_dates = [instrument.issue_date] + coupon_dates
+        all_dates = [instrument.issue_date, *coupon_dates]
 
         prev_date = instrument.issue_date
         next_date = instrument.maturity_date
@@ -345,13 +337,11 @@ class CashflowEngine:
         Returns:
             Number of days per convention
         """
-        if convention == DayCountConvention.ACT_ACT:
-            return (end_date - start_date).days
-
-        elif convention == DayCountConvention.ACT_360:
-            return (end_date - start_date).days
-
-        elif convention == DayCountConvention.ACT_365:
+        if (
+            convention == DayCountConvention.ACT_ACT
+            or convention == DayCountConvention.ACT_360
+            or convention == DayCountConvention.ACT_365
+        ):
             return (end_date - start_date).days
 
         elif convention in (DayCountConvention.THIRTY_360, DayCountConvention.THIRTY_E_360):

@@ -10,14 +10,11 @@ prompt with stale or missing rule text.
 from __future__ import annotations
 
 import re
-from decimal import Decimal
 from pathlib import Path
 
 from bondfoundry_policy import PolicyConfig, PolicyReason
 
-SKILL_FILE = (
-    Path(__file__).resolve().parent.parent / "skills" / "bond_quant_analyst.md"
-)
+SKILL_FILE = Path(__file__).resolve().parent.parent / "skills" / "bond_quant_analyst.md"
 
 _PLACEHOLDER_RE = re.compile(r"\{INJECTED_AT_LOAD:\s*policy\.(\w+)\}")
 
@@ -57,8 +54,7 @@ def _render_hard_rules(config: PolicyConfig) -> str:
         clause = config.clauses.get(reason)
         if clause:
             rules.append(
-                f"- **{reason.value}** — {clause.rule_text}\n"
-                f"  _source: {clause.rule_source}_"
+                f"- **{reason.value}** — {clause.rule_text}\n  _source: {clause.rule_source}_"
             )
     return "\n".join(rules)
 
@@ -91,8 +87,7 @@ def render_system_prompt(
     rendered = _PLACEHOLDER_RE.sub(repl, text)
     if unresolved:
         raise ValueError(
-            "bond_quant_analyst.md references unknown placeholders: "
-            + ", ".join(unresolved)
+            "bond_quant_analyst.md references unknown placeholders: " + ", ".join(unresolved)
         )
     leftover = _PLACEHOLDER_RE.findall(rendered)
     if leftover:

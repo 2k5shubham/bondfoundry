@@ -15,8 +15,10 @@ from bondfoundry_policy.thresholds import (
 def test_single_call_under_threshold_does_not_trip() -> None:
     ledger = SessionAggregateLedger(store=InMemoryLedgerStore(), window_seconds=60)
     over, total = ledger.contribute_and_check(
-        actor_id="llm:s1", portfolio_id="acme:treasury",
-        notional_usd=Decimal("100000"), threshold_usd=Decimal("1000000"),
+        actor_id="llm:s1",
+        portfolio_id="acme:treasury",
+        notional_usd=Decimal("100000"),
+        threshold_usd=Decimal("1000000"),
     )
     assert over is False
     assert total == Decimal("100000")
@@ -29,8 +31,10 @@ def test_cumulative_above_threshold_trips_even_when_each_call_is_below() -> None
     results = []
     for _ in range(6):
         over, total = ledger.contribute_and_check(
-            actor_id="llm:s1", portfolio_id="acme:treasury",
-            notional_usd=Decimal("200000"), threshold_usd=threshold,
+            actor_id="llm:s1",
+            portfolio_id="acme:treasury",
+            notional_usd=Decimal("200000"),
+            threshold_usd=threshold,
         )
         results.append((over, total))
     assert results[0] == (False, Decimal("200000"))
@@ -43,11 +47,15 @@ def test_different_actors_have_independent_ledgers() -> None:
     ledger = SessionAggregateLedger(store=InMemoryLedgerStore(), window_seconds=60)
     threshold = Decimal("1000000")
     ledger.contribute_and_check(
-        actor_id="llm:s1", portfolio_id="p", notional_usd=Decimal("900000"),
+        actor_id="llm:s1",
+        portfolio_id="p",
+        notional_usd=Decimal("900000"),
         threshold_usd=threshold,
     )
     over, total = ledger.contribute_and_check(
-        actor_id="llm:s2", portfolio_id="p", notional_usd=Decimal("100000"),
+        actor_id="llm:s2",
+        portfolio_id="p",
+        notional_usd=Decimal("100000"),
         threshold_usd=threshold,
     )
     assert over is False
@@ -58,11 +66,15 @@ def test_different_portfolios_have_independent_ledgers() -> None:
     ledger = SessionAggregateLedger(store=InMemoryLedgerStore(), window_seconds=60)
     threshold = Decimal("500000")
     ledger.contribute_and_check(
-        actor_id="llm:s1", portfolio_id="p1", notional_usd=Decimal("400000"),
+        actor_id="llm:s1",
+        portfolio_id="p1",
+        notional_usd=Decimal("400000"),
         threshold_usd=threshold,
     )
     over, total = ledger.contribute_and_check(
-        actor_id="llm:s1", portfolio_id="p2", notional_usd=Decimal("400000"),
+        actor_id="llm:s1",
+        portfolio_id="p2",
+        notional_usd=Decimal("400000"),
         threshold_usd=threshold,
     )
     assert over is False
@@ -83,7 +95,9 @@ def test_window_eviction_lets_old_contributions_age_out() -> None:
 def test_peek_does_not_contribute() -> None:
     ledger = SessionAggregateLedger(store=InMemoryLedgerStore(), window_seconds=60)
     ledger.contribute_and_check(
-        actor_id="llm:s1", portfolio_id="p", notional_usd=Decimal("100"),
+        actor_id="llm:s1",
+        portfolio_id="p",
+        notional_usd=Decimal("100"),
         threshold_usd=Decimal("1000"),
     )
     assert ledger.peek(actor_id="llm:s1", portfolio_id="p") == Decimal("100")
@@ -93,11 +107,15 @@ def test_peek_does_not_contribute() -> None:
 def test_reset_clears_per_key() -> None:
     ledger = SessionAggregateLedger(store=InMemoryLedgerStore(), window_seconds=60)
     ledger.contribute_and_check(
-        actor_id="llm:s1", portfolio_id="p", notional_usd=Decimal("1"),
+        actor_id="llm:s1",
+        portfolio_id="p",
+        notional_usd=Decimal("1"),
         threshold_usd=Decimal("1000"),
     )
     ledger.contribute_and_check(
-        actor_id="llm:s2", portfolio_id="p", notional_usd=Decimal("1"),
+        actor_id="llm:s2",
+        portfolio_id="p",
+        notional_usd=Decimal("1"),
         threshold_usd=Decimal("1000"),
     )
     ledger.reset(actor_id="llm:s1", portfolio_id="p")

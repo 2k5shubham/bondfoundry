@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, Query, Request, status
@@ -52,14 +52,12 @@ def _derive_kind(actor_id: str) -> ActorKind:
         ) from exc
 
 
-async def _ensure_actor(
-    session: AsyncSession, actor_id: str, tenant_id: str
-) -> Actor:
+async def _ensure_actor(session: AsyncSession, actor_id: str, tenant_id: str) -> Actor:
     """Auto-provision missing actors (LLM sessions, engine workers)."""
     result = await session.execute(select(Actor).where(Actor.id == actor_id))
     actor = result.scalar_one_or_none()
     if actor is not None:
-        actor.last_seen_at = datetime.now(tz=timezone.utc)
+        actor.last_seen_at = datetime.now(tz=UTC)
         await session.flush()
         return actor
     actor = Actor(
@@ -67,7 +65,7 @@ async def _ensure_actor(
         kind=_derive_kind(actor_id),
         display_name=actor_id,
         tenant_id=tenant_id,
-        last_seen_at=datetime.now(tz=timezone.utc),
+        last_seen_at=datetime.now(tz=UTC),
     )
     session.add(actor)
     await session.flush()
@@ -89,9 +87,7 @@ async def get_actor(
     """
     actor_id = getattr(request.state, "actor_id", None)
     if not actor_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="unauthenticated"
-        )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="unauthenticated")
 
     # First-pass: lookup an existing row to learn its tenant.
     existing = (
@@ -155,9 +151,7 @@ async def get_portfolio_role(
         )
     ).scalar_one_or_none()
     if pf is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="portfolio not found"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="portfolio not found")
 
     access = (
         await session.execute(

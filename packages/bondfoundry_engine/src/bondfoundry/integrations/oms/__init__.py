@@ -35,13 +35,13 @@ from .base import (
 from .factory import AdapterType, get_adapter
 
 __all__ = [
-    "OrderAdapter",
-    "Order",
-    "OrderSide",
-    "OrderType",
-    "OrderStatus",
-    "TimeInForce",
-    "ExecutionReport",
-    "get_adapter",
     "AdapterType",
+    "ExecutionReport",
+    "Order",
+    "OrderAdapter",
+    "OrderSide",
+    "OrderStatus",
+    "OrderType",
+    "TimeInForce",
+    "get_adapter",
 ]

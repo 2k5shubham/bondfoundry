@@ -11,6 +11,7 @@ for real-time electronic trading of securities. This adapter supports:
 - Execution Reports (35=8)
 """
 
+import asyncio
 import logging
 from decimal import Decimal
 from typing import Any
@@ -26,6 +27,9 @@ from .base import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Strong references to fire-and-forget handler tasks (asyncio keeps only weak refs).
+_BACKGROUND_TASKS: set[asyncio.Future[object]] = set()
 
 # FIX library is optional
 try:
@@ -125,9 +129,7 @@ class FIXOrderAdapter(OrderAdapter):
             **kwargs: Additional configuration
         """
         if not FIX_AVAILABLE:
-            raise ImportError(
-                "FIX support requires quickfix. Install with: pip install quickfix"
-            )
+            raise ImportError("FIX support requires quickfix. Install with: pip install quickfix")
 
         super().__init__(**kwargs)
         self.config_file = config_file
@@ -157,9 +159,7 @@ class FIXOrderAdapter(OrderAdapter):
         log_factory = fix.ScreenLogFactory(settings)
 
         # Create initiator
-        self._initiator = fix.SocketInitiator(
-            application, store_factory, settings, log_factory
-        )
+        self._initiator = fix.SocketInitiator(application, store_factory, settings, log_factory)
         self._initiator.start()
 
         self._connected = True
@@ -194,9 +194,7 @@ class FIXOrderAdapter(OrderAdapter):
         session_dict.setString("FileStorePath", "/tmp/fix/store")
         session_dict.setString("FileLogPath", "/tmp/fix/log")
 
-        self._session_id = fix.SessionID(
-            self.fix_version, self.sender_comp_id, self.target_comp_id
-        )
+        self._session_id = fix.SessionID(self.fix_version, self.sender_comp_id, self.target_comp_id)
         settings.set(self._session_id, session_dict)
 
         return settings
@@ -441,13 +439,14 @@ class FIXOrderAdapter(OrderAdapter):
         logger.debug(f"Execution report: {order.id} -> {status.value}")
 
         # Notify handlers (run synchronously for now)
-        import asyncio
 
         for handler in self._execution_handlers:
             try:
                 result = handler(report)
                 if hasattr(result, "__await__"):
-                    asyncio.create_task(result)
+                    task = asyncio.ensure_future(result)
+                    _BACKGROUND_TASKS.add(task)
+                    task.add_done_callback(_BACKGROUND_TASKS.discard)
             except Exception as e:
                 logger.error(f"Handler error: {e}")
 
@@ -463,31 +462,31 @@ class FIXApplication:
         """
         self.adapter = adapter
 
-    def onCreate(self, session_id: Any) -> None:  # noqa: N802
+    def onCreate(self, session_id: Any) -> None:
         """Called when session is created."""
         logger.info(f"FIX session created: {session_id}")
 
-    def onLogon(self, session_id: Any) -> None:  # noqa: N802
+    def onLogon(self, session_id: Any) -> None:
         """Called when logon completes."""
         logger.info(f"FIX logon: {session_id}")
 
-    def onLogout(self, session_id: Any) -> None:  # noqa: N802
+    def onLogout(self, session_id: Any) -> None:
         """Called when logout completes."""
         logger.info(f"FIX logout: {session_id}")
 
-    def toAdmin(self, message: Any, session_id: Any) -> None:  # noqa: N802
+    def toAdmin(self, message: Any, session_id: Any) -> None:
         """Called for outgoing admin messages."""
         pass
 
-    def fromAdmin(self, message: Any, session_id: Any) -> None:  # noqa: N802
+    def fromAdmin(self, message: Any, session_id: Any) -> None:
         """Called for incoming admin messages."""
         pass
 
-    def toApp(self, message: Any, session_id: Any) -> None:  # noqa: N802
+    def toApp(self, message: Any, session_id: Any) -> None:
         """Called for outgoing application messages."""
         pass
 
-    def fromApp(self, message: Any, session_id: Any) -> None:  # noqa: N802
+    def fromApp(self, message: Any, session_id: Any) -> None:
         """Called for incoming application messages."""
         msg_type = message.getHeader().getField(fix.MsgType())
 

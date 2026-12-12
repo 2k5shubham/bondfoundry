@@ -36,9 +36,7 @@ def ensure_citations(
     if require_citations:
         citations = args.get("citations")
         if not isinstance(citations, list) or not citations:
-            raise CitationViolation(
-                "citations[] required: list of URIs the audit log can replay"
-            )
+            raise CitationViolation("citations[] required: list of URIs the audit log can replay")
         for uri in citations:
             if not isinstance(uri, str) or "://" not in uri:
                 raise CitationViolation(f"citation {uri!r} is not a URI")

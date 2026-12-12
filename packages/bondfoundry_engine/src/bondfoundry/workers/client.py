@@ -11,18 +11,18 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     from fastworker import Client
 
 logger = logging.getLogger("bondfoundry.workers.client")
 
-_client: Optional["Client"] = None
+_client: Client | None = None
 _lock = asyncio.Lock()
 
 
-async def get_client() -> "Client":
+async def get_client() -> Client:
     """Return the lazily-initialised fastworker client."""
     global _client
     if _client is not None:
@@ -32,9 +32,7 @@ async def get_client() -> "Client":
             return _client
         from fastworker import Client
 
-        discovery = os.environ.get(
-            "BONDFOUNDRY_FASTWORKER_CONTROL_PLANE", "tcp://localhost:6000"
-        )
+        discovery = os.environ.get("BONDFOUNDRY_FASTWORKER_CONTROL_PLANE", "tcp://localhost:6000")
         client = Client(discovery_address=discovery)
         await client.start()
         _client = client
@@ -42,16 +40,14 @@ async def get_client() -> "Client":
     return _client
 
 
-def client() -> "Client":
+def client() -> Client:
     """Sync-style accessor — only valid after :func:`get_client` has run.
 
     Raises RuntimeError when called before initialisation; the caller
     should await ``get_client()`` instead.
     """
     if _client is None:
-        raise RuntimeError(
-            "fastworker client not initialised — call await get_client() first"
-        )
+        raise RuntimeError("fastworker client not initialised — call await get_client() first")
     return _client
 
 

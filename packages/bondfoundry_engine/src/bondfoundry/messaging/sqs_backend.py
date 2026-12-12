@@ -46,9 +46,7 @@ class SQSMessageBroker(MessageBroker):
             **kwargs: Additional AWS configuration (aws_access_key_id, aws_secret_access_key, etc.)
         """
         if not SQS_AVAILABLE:
-            raise ImportError(
-                "SQS support requires aioboto3. Install with: pip install aioboto3"
-            )
+            raise ImportError("SQS support requires aioboto3. Install with: pip install aioboto3")
 
         super().__init__(connection_url, **kwargs)
         self.region = connection_url
@@ -178,7 +176,7 @@ class SQSMessageBroker(MessageBroker):
         self._consuming = True
 
         # Create a consume task for each topic
-        for topic in self._handlers.keys():
+        for topic in self._handlers:
             task = asyncio.create_task(self._consume_queue(topic))
             self._consume_tasks.append(task)
 
@@ -239,9 +237,7 @@ class SQSMessageBroker(MessageBroker):
                         if asyncio.iscoroutinefunction(handler):
                             await handler(message)
                         else:
-                            await asyncio.get_event_loop().run_in_executor(
-                                None, handler, message
-                            )
+                            await asyncio.get_event_loop().run_in_executor(None, handler, message)
 
                         # Acknowledge on success
                         await self.acknowledge(message)
@@ -315,9 +311,7 @@ class SQSMessageBroker(MessageBroker):
         else:
             # Max retries exceeded - delete and log
             message.status = MessageStatus.FAILED
-            logger.warning(
-                f"Message {message.id} failed after {message.retry_count} attempts"
-            )
+            logger.warning(f"Message {message.id} failed after {message.retry_count} attempts")
             await self.acknowledge(message)
             # Could send to dead letter queue here
 

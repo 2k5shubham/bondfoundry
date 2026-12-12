@@ -14,6 +14,7 @@ from .base import Base
 
 class ReportType(str, Enum):
     """Type of report."""
+
     EOD = "eod"
     SCENARIO = "scenario"
     INTRADAY = "intraday"
@@ -21,6 +22,7 @@ class ReportType(str, Enum):
 
 class ReportStatus(str, Enum):
     """Status of report generation."""
+
     PENDING = "pending"
     RUNNING = "running"
     COMPLETED = "completed"
@@ -50,9 +52,7 @@ class Report(Base):
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Optional job reference
-    job_id: Mapped[int | None] = mapped_column(
-        ForeignKey("jobs.id"), nullable=True, index=True
-    )
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id"), nullable=True, index=True)
 
     # Relationships
     items = relationship("ReportItem", back_populates="report", cascade="all, delete-orphan")

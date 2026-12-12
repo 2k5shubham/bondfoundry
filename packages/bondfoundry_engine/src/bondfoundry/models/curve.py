@@ -13,6 +13,7 @@ from .base import Base
 
 class CurveType(str, Enum):
     """Type of yield curve."""
+
     PAR = "PAR"
     ZERO = "ZERO"
     SPOT = "SPOT"
@@ -21,6 +22,7 @@ class CurveType(str, Enum):
 
 class CurveSource(str, Enum):
     """Source of curve data."""
+
     ECB = "ecb"
     UST = "ust"
     BLOOMBERG = "bloomberg"
@@ -35,8 +37,7 @@ class Curve(Base):
     __tablename__ = "curves"
     __table_args__ = (
         UniqueConstraint(
-            "date", "currency", "type", "source",
-            name="uq_curves_date_currency_type_source"
+            "date", "currency", "type", "source", name="uq_curves_date_currency_type_source"
         ),
     )
 
@@ -57,12 +58,7 @@ class CurvePoint(Base):
     """Individual curve point."""
 
     __tablename__ = "curve_points"
-    __table_args__ = (
-        UniqueConstraint(
-            "curve_id", "term",
-            name="uq_curve_points_curve_term"
-        ),
-    )
+    __table_args__ = (UniqueConstraint("curve_id", "term", name="uq_curve_points_curve_term"),)
 
     # Foreign key reference
     curve_id: Mapped[int] = mapped_column(ForeignKey("curves.id"), nullable=False, index=True)
@@ -70,7 +66,9 @@ class CurvePoint(Base):
     # Point details
     term: Mapped[Decimal] = mapped_column(Numeric(10, 4), nullable=False)  # Years
     maturity_date: Mapped[date] = mapped_column(Date, nullable=False)
-    rate: Mapped[Decimal] = mapped_column(Numeric(10, 6), nullable=False)  # As decimal (e.g., 0.05 for 5%)
+    rate: Mapped[Decimal] = mapped_column(
+        Numeric(10, 6), nullable=False
+    )  # As decimal (e.g., 0.05 for 5%)
 
     # Relationships
     curve = relationship("Curve", back_populates="points")

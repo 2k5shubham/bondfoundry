@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from authlib.integrations.httpx_client import AsyncOAuth2Client
-from authlib.jose import JsonWebKey, JsonWebToken
+from authlib.jose import JsonWebKey
 from authlib.jose.errors import JoseError
 
 from bondfoundry_authlib.backend import (

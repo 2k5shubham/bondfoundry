@@ -44,19 +44,17 @@ def register_resources(mcp: FastMCP, config: PolicyConfig) -> None:
         """KPI snapshot for the active tenant."""
         async with Session() as session:
             tenant_id = tenant_id_var.get()
-            instr_count = (
-                await session.execute(select(Instrument))
-            ).scalars().all()
+            instr_count = (await session.execute(select(Instrument))).scalars().all()
             portfolios = (
-                await session.execute(
-                    select(Portfolio).where(Portfolio.tenant_id == tenant_id)
-                )
-            ).scalars().all()
+                (await session.execute(select(Portfolio).where(Portfolio.tenant_id == tenant_id)))
+                .scalars()
+                .all()
+            )
             trade_rows = (
-                await session.execute(
-                    select(Trade).where(Trade.tenant_id == tenant_id)
-                )
-            ).scalars().all()
+                (await session.execute(select(Trade).where(Trade.tenant_id == tenant_id)))
+                .scalars()
+                .all()
+            )
             return json.dumps(
                 {
                     "tenant_id": tenant_id,
@@ -147,13 +145,17 @@ def register_resources(mcp: FastMCP, config: PolicyConfig) -> None:
         async with Session() as session:
             tenant_id = tenant_id_var.get()
             rows = (
-                await session.execute(
-                    select(Position).where(
-                        Position.tenant_id == tenant_id,
-                        Position.portfolio_id == portfolio_id,
+                (
+                    await session.execute(
+                        select(Position).where(
+                            Position.tenant_id == tenant_id,
+                            Position.portfolio_id == portfolio_id,
+                        )
                     )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             return json.dumps(
                 [
                     {
@@ -170,13 +172,17 @@ def register_resources(mcp: FastMCP, config: PolicyConfig) -> None:
     async def latest_curve(currency: str) -> str:
         async with Session() as session:
             rows = (
-                await session.execute(
-                    select(Curve)
-                    .where(Curve.currency == currency)
-                    .order_by(Curve.date.desc())
-                    .limit(1)
+                (
+                    await session.execute(
+                        select(Curve)
+                        .where(Curve.currency == currency)
+                        .order_by(Curve.date.desc())
+                        .limit(1)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             if not rows:
                 return json.dumps({"detail": "no curve"})
             curve = rows[0]
@@ -186,9 +192,7 @@ def register_resources(mcp: FastMCP, config: PolicyConfig) -> None:
                     "currency": curve.currency,
                     "date": curve.date.isoformat(),
                     "type": curve.type.value,
-                    "points": [
-                        {"term": str(p.term), "rate": str(p.rate)} for p in curve.points
-                    ],
+                    "points": [{"term": str(p.term), "rate": str(p.rate)} for p in curve.points],
                 },
                 indent=2,
             )
@@ -198,21 +202,28 @@ def register_resources(mcp: FastMCP, config: PolicyConfig) -> None:
         async with Session() as session:
             tenant_id = tenant_id_var.get()
             rows = (
-                await session.execute(
-                    select(Trade)
-                    .where(
-                        Trade.tenant_id == tenant_id,
-                        Trade.portfolio_id == portfolio_id,
+                (
+                    await session.execute(
+                        select(Trade)
+                        .where(
+                            Trade.tenant_id == tenant_id,
+                            Trade.portfolio_id == portfolio_id,
+                        )
+                        .order_by(Trade.trade_date.desc())
+                        .limit(100)
                     )
-                    .order_by(Trade.trade_date.desc())
-                    .limit(100)
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             return json.dumps(
                 [
                     {
-                        "id": t.id, "isin": t.isin, "side": t.side.value,
-                        "quantity": str(t.quantity), "price": str(t.price),
+                        "id": t.id,
+                        "isin": t.isin,
+                        "side": t.side.value,
+                        "quantity": str(t.quantity),
+                        "price": str(t.price),
                         "trade_date": t.trade_date.isoformat(),
                     }
                     for t in rows
@@ -252,21 +263,29 @@ def register_resources(mcp: FastMCP, config: PolicyConfig) -> None:
         async with Session() as session:
             tenant_id = tenant_id_var.get()
             rows = (
-                await session.execute(
-                    select(AuditEvent)
-                    .where(AuditEvent.tenant_id == tenant_id)
-                    .order_by(AuditEvent.ts.desc())
-                    .limit(50)
+                (
+                    await session.execute(
+                        select(AuditEvent)
+                        .where(AuditEvent.tenant_id == tenant_id)
+                        .order_by(AuditEvent.ts.desc())
+                        .limit(50)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             return json.dumps(
                 [
                     {
-                        "id": r.id, "ts": r.ts.isoformat(),
-                        "actor_id": r.actor_id, "tool": r.tool, "tier": r.tier,
+                        "id": r.id,
+                        "ts": r.ts.isoformat(),
+                        "actor_id": r.actor_id,
+                        "tool": r.tool,
+                        "tier": r.tier,
                         "event_type": r.event_type.value,
                         "portfolio_id": r.portfolio_id,
-                        "rule_text": r.rule_text, "rule_source": r.rule_source,
+                        "rule_text": r.rule_text,
+                        "rule_source": r.rule_source,
                     }
                     for r in rows
                 ],
@@ -278,14 +297,15 @@ def register_resources(mcp: FastMCP, config: PolicyConfig) -> None:
         async with Session() as session:
             tenant_id = tenant_id_var.get()
             rows = (
-                await session.execute(
-                    select(Actor).where(Actor.tenant_id == tenant_id)
-                )
-            ).scalars().all()
+                (await session.execute(select(Actor).where(Actor.tenant_id == tenant_id)))
+                .scalars()
+                .all()
+            )
             return json.dumps(
                 [
                     {
-                        "id": a.id, "kind": a.kind.value,
+                        "id": a.id,
+                        "kind": a.kind.value,
                         "display_name": a.display_name,
                     }
                     for a in rows

@@ -56,9 +56,7 @@ def sign_envelope(envelope: dict[str, Any]) -> dict[str, Any]:
     The sig has the shape ``"v1:<hex-digest>"`` so we can rotate the algo
     later without re-deriving every adopter's secret.
     """
-    digest = hmac.new(
-        _signing_key(), _canonical_payload(envelope), hashlib.sha256
-    ).hexdigest()
+    digest = hmac.new(_signing_key(), _canonical_payload(envelope), hashlib.sha256).hexdigest()
     return {**envelope, SIG_KEY: f"{SIG_VERSION}:{digest}"}
 
 

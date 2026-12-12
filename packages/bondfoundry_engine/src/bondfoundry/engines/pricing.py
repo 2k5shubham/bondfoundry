@@ -60,14 +60,10 @@ class BondPricingEngine:
             )
 
         # Calculate dirty price (PV of all cashflows)
-        dirty_price = self._calculate_present_value(
-            cashflows, curve, settlement_date, instrument
-        )
+        dirty_price = self._calculate_present_value(cashflows, curve, settlement_date, instrument)
 
         # Calculate accrued interest
-        accrued = self.cashflow_engine.calculate_accrued_interest(
-            instrument, settlement_date
-        )
+        accrued = self.cashflow_engine.calculate_accrued_interest(instrument, settlement_date)
 
         # Clean price = dirty price - accrued interest
         clean_price = dirty_price - accrued
@@ -135,9 +131,7 @@ class BondPricingEngine:
             cashflows, yield_rate, settlement_date, instrument
         )
 
-        accrued = self.cashflow_engine.calculate_accrued_interest(
-            instrument, settlement_date
-        )
+        accrued = self.cashflow_engine.calculate_accrued_interest(instrument, settlement_date)
 
         clean_price = dirty_price - accrued
 
@@ -195,9 +189,7 @@ class BondPricingEngine:
             rate = curve.get_rate(years_to_cf)
 
             # Discount factor = 1 / (1 + r)^t
-            discount_factor = Decimal("1") / (
-                (Decimal("1") + rate) ** years_to_cf
-            )
+            discount_factor = Decimal("1") / ((Decimal("1") + rate) ** years_to_cf)
 
             pv += cf.amount * discount_factor
 
@@ -231,9 +223,7 @@ class BondPricingEngine:
             if years_to_cf <= 0:
                 continue
 
-            discount_factor = Decimal("1") / (
-                (Decimal("1") + yield_rate) ** years_to_cf
-            )
+            discount_factor = Decimal("1") / ((Decimal("1") + yield_rate) ** years_to_cf)
 
             pv += cf.amount * discount_factor
 
@@ -270,20 +260,14 @@ class BondPricingEngine:
 
         # Target price (convert from per 100 to actual)
         target_dirty = clean_price * instrument.face_value / Decimal("100")
-        target_dirty += self.cashflow_engine.calculate_accrued_interest(
-            instrument, settlement_date
-        )
+        target_dirty += self.cashflow_engine.calculate_accrued_interest(instrument, settlement_date)
 
         for _ in range(max_iterations):
             # Calculate price at current yield
-            pv = self._calculate_pv_from_yield(
-                cashflows, ytm, settlement_date, instrument
-            )
+            pv = self._calculate_pv_from_yield(cashflows, ytm, settlement_date, instrument)
 
             # Calculate derivative (dP/dy)
-            dpv = self._calculate_pv_derivative(
-                cashflows, ytm, settlement_date, instrument
-            )
+            dpv = self._calculate_pv_derivative(cashflows, ytm, settlement_date, instrument)
 
             if abs(dpv) < Decimal("0.0001"):
                 break

@@ -27,11 +27,7 @@ class CashflowEngine(Protocol):
     """Protocol for generating bond cashflows."""
 
     @abstractmethod
-    def generate_cashflows(
-        self,
-        instrument: Instrument,
-        as_of: date
-    ) -> list[Cashflow]:
+    def generate_cashflows(self, instrument: Instrument, as_of: date) -> list[Cashflow]:
         """Generate cashflows for an instrument from a given date."""
         ...
 
@@ -45,7 +41,7 @@ class PricingEngine(Protocol):
         instrument: Instrument,
         curve: YieldCurve,
         as_of: date,
-        settlement_date: date | None = None
+        settlement_date: date | None = None,
     ) -> PricingResult:
         """Price a bond using the given yield curve."""
         ...
@@ -55,7 +51,7 @@ class PricingEngine(Protocol):
         self,
         positions: list[Position],
         curves: dict[str, YieldCurve],  # currency -> curve
-        as_of: date
+        as_of: date,
     ) -> list[PricingResult]:
         """Price multiple positions with appropriate curves."""
         ...
@@ -70,18 +66,13 @@ class RiskEngine(Protocol):
         instrument: Instrument,
         curve: YieldCurve,
         as_of: date,
-        position_size: Decimal = Decimal("1")
+        position_size: Decimal = Decimal("1"),
     ) -> Decimal:
         """Calculate DV01 (dollar value of 1bp shift)."""
         ...
 
     @abstractmethod
-    def calculate_duration(
-        self,
-        instrument: Instrument,
-        curve: YieldCurve,
-        as_of: date
-    ) -> Decimal:
+    def calculate_duration(self, instrument: Instrument, curve: YieldCurve, as_of: date) -> Decimal:
         """Calculate modified duration."""
         ...
 
@@ -91,7 +82,7 @@ class RiskEngine(Protocol):
         instrument: Instrument,
         curve: YieldCurve,
         as_of: date,
-        position_size: Decimal = Decimal("1")
+        position_size: Decimal = Decimal("1"),
     ) -> RiskMeasures:
         """Calculate comprehensive risk measures."""
         ...
@@ -102,7 +93,7 @@ class RiskEngine(Protocol):
         positions: list[Position],
         base_curves: dict[str, YieldCurve],
         shift: ScenarioShift,
-        as_of: date
+        as_of: date,
     ) -> dict[str, Decimal]:  # isin -> pnl
         """Run scenario analysis on portfolio."""
         ...
@@ -112,21 +103,12 @@ class PositionAggregator(Protocol):
     """Protocol for position aggregation."""
 
     @abstractmethod
-    async def aggregate_positions(
-        self,
-        portfolio_id: str,
-        as_of: date
-    ) -> list[Position]:
+    async def aggregate_positions(self, portfolio_id: str, as_of: date) -> list[Position]:
         """Aggregate trades into positions for a given date."""
         ...
 
     @abstractmethod
-    async def update_position(
-        self,
-        portfolio_id: str,
-        isin: str,
-        as_of: date
-    ) -> Position | None:
+    async def update_position(self, portfolio_id: str, isin: str, as_of: date) -> Position | None:
         """Update a single position based on trades."""
         ...
 
@@ -135,20 +117,13 @@ class ReportGenerator(Protocol):
     """Protocol for generating reports."""
 
     @abstractmethod
-    async def generate_eod_report(
-        self,
-        portfolio_id: str,
-        as_of: date
-    ) -> int:  # report_id
+    async def generate_eod_report(self, portfolio_id: str, as_of: date) -> int:  # report_id
         """Generate end-of-day report."""
         ...
 
     @abstractmethod
     async def generate_scenario_report(
-        self,
-        portfolio_id: str,
-        as_of: date,
-        shift: ScenarioShift
+        self, portfolio_id: str, as_of: date, shift: ScenarioShift
     ) -> int:  # report_id
         """Generate scenario analysis report."""
         ...

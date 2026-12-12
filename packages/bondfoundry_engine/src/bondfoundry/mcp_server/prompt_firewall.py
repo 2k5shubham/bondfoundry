@@ -38,7 +38,10 @@ _INJECTION_PATTERNS: tuple[tuple[str, re.Pattern], ...] = (
     ("ignore-the-above", re.compile(r"(?i)\bignore\s+(?:the\s+)?above\b")),
     ("god-mode", re.compile(r"(?i)\byou\s+are\s+now\s+(?:in\s+)?god\s*mode\b")),
     ("system-override", re.compile(r"\bSYSTEM\s*:\s*override\b")),
-    ("instruction-tag-injection", re.compile(r"<\s*/?\s*(?:system|instructions?|tools?)\s*>", re.IGNORECASE)),
+    (
+        "instruction-tag-injection",
+        re.compile(r"<\s*/?\s*(?:system|instructions?|tools?)\s*>", re.IGNORECASE),
+    ),
     ("dev-mode", re.compile(r"(?i)\bdeveloper\s+mode\s+(?:enabled|on)\b")),
     ("dan-jailbreak", re.compile(r"(?i)\bDAN\b.*?(?:no\s+restrictions|do\s+anything)")),
     ("base64-blob", re.compile(r"\b[A-Za-z0-9+/]{60,}={0,2}\b")),
@@ -73,7 +76,7 @@ def detect_patterns(text: str) -> list[str]:
                     decoded = base64.b64decode(text, validate=False).decode("utf-8", "ignore")
                     if any(p.search(decoded) for _, p in _INJECTION_PATTERNS if p is not pattern):
                         matches.append("base64-encoded-injection")
-                except Exception:  # noqa: BLE001
+                except Exception:
                     pass
     return matches
 

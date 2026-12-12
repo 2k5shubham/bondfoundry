@@ -102,9 +102,7 @@ class QuantLibBondPricingEngine:
         clean = Decimal(str(bond.cleanPrice()))
         dirty = Decimal(str(bond.dirtyPrice()))
         accrued = Decimal(str(bond.accruedAmount()))
-        ytm = Decimal(str(
-            bond.bondYield(day_count, ql.Compounded, ql.Semiannual, 1e-8, 200, 0.05)
-        ))
+        ytm = Decimal(str(bond.bondYield(day_count, ql.Compounded, ql.Semiannual, 1e-8, 200, 0.05)))
         return {
             "clean": clean,
             "dirty": dirty,
@@ -114,16 +112,17 @@ class QuantLibBondPricingEngine:
         }
 
 
-def _to_ql_date(ql, py_date: date):  # noqa: ANN001
+def _to_ql_date(ql, py_date: date):
     return ql.Date(py_date.day, py_date.month, py_date.year)
 
 
 def _add_years(start: date, years: float) -> date:
     from datetime import timedelta
+
     return start + timedelta(days=int(years * 365.25))
 
 
-def _resolve_calendar(ql, tag: str):  # noqa: ANN001
+def _resolve_calendar(ql, tag: str):
     if tag == "UnitedStates.GovernmentBond":
         return ql.UnitedStates(ql.UnitedStates.GovernmentBond)
     if tag == "TARGET":
@@ -137,7 +136,7 @@ def _resolve_calendar(ql, tag: str):  # noqa: ANN001
     raise KeyError(f"unsupported calendar tag {tag!r}")
 
 
-def _resolve_day_count(ql, tag: str):  # noqa: ANN001
+def _resolve_day_count(ql, tag: str):
     if tag.startswith("ActualActual"):
         if tag.endswith("ISDA"):
             return ql.ActualActual(ql.ActualActual.ISDA)

@@ -5,9 +5,8 @@ from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
-from bondfoundry.domain.entities import CurvePoint, PricingResult, RiskMeasures, YieldCurve
-from bondfoundry.models import Curve, CurvePoint as CurvePointModel, Position, Report
+from bondfoundry.models import Curve, Position, Report
+from bondfoundry.models import CurvePoint as CurvePointModel
 from bondfoundry.models.curve import CurveType
 from bondfoundry.models.instrument import CouponFrequency, DayCountConvention, Instrument
 from bondfoundry.models.report import ReportStatus, ReportType
@@ -133,13 +132,9 @@ class TestEODWorkflowService:
         assert result.pnl_percent == Decimal("-5.00")
 
     @pytest.mark.asyncio
-    async def test_run_eod_returns_existing_report(
-        self, mock_session, sample_report
-    ):
+    async def test_run_eod_returns_existing_report(self, mock_session, sample_report):
         """Test that EOD returns existing report when not forcing recalculation."""
-        with patch.object(
-            EODWorkflowService, "__init__", lambda self, session: None
-        ):
+        with patch.object(EODWorkflowService, "__init__", lambda self, session: None):
             service = EODWorkflowService(mock_session)
             service.session = mock_session
             service.report_repo = AsyncMock()
@@ -153,9 +148,7 @@ class TestEODWorkflowService:
 
     def test_build_eod_result_from_report(self, mock_session, sample_report):
         """Test building EODResult from existing report."""
-        with patch.object(
-            EODWorkflowService, "__init__", lambda self, session: None
-        ):
+        with patch.object(EODWorkflowService, "__init__", lambda self, session: None):
             service = EODWorkflowService(mock_session)
             result = service._build_eod_result_from_report(sample_report)
 
@@ -177,9 +170,7 @@ class TestEODWorkflowService:
         report.status = ReportStatus.COMPLETED
         report.payload = None
 
-        with patch.object(
-            EODWorkflowService, "__init__", lambda self, session: None
-        ):
+        with patch.object(EODWorkflowService, "__init__", lambda self, session: None):
             service = EODWorkflowService(mock_session)
             result = service._build_eod_result_from_report(report)
 

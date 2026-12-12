@@ -54,8 +54,11 @@ class NotificationRouter:
             if cfg.event_types and event.kind not in cfg.event_types:
                 continue
             # Per-channel include-payload flag overrides the event default.
-            event_for_send = event if cfg.include_payload == event.include_payload else \
-                _override_include_payload(event, cfg.include_payload)
+            event_for_send = (
+                event
+                if cfg.include_payload == event.include_payload
+                else _override_include_payload(event, cfg.include_payload)
+            )
             body = (
                 build_slack_block_kit(event_for_send)
                 if channel_type is ChannelType.SLACK

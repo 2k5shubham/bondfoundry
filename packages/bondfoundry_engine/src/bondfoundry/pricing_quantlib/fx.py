@@ -51,7 +51,9 @@ class CSVFXProvider:
         out: dict[tuple[str, date], Decimal] = {}
         with self.path.open() as f:
             for row in csv.DictReader(f):
-                out[(row["currency"].upper(), date.fromisoformat(row["date"]))] = Decimal(row["rate_to_usd"])
+                out[(row["currency"].upper(), date.fromisoformat(row["date"]))] = Decimal(
+                    row["rate_to_usd"]
+                )
         return out
 
     def rate(self, currency: str, as_of: date) -> Decimal:

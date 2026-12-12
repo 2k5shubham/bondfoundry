@@ -74,8 +74,11 @@ def compute_allowed_tools(
             continue
         # T1/T2 write tools require at least trader.
         if tool in {
-            "ingest_curve", "generate_eod_report", "create_instrument",
-            "create_trade", "upload_trades_csv",
+            "ingest_curve",
+            "generate_eod_report",
+            "create_instrument",
+            "create_trade",
+            "upload_trades_csv",
         }:
             if has_trader:
                 allowed.add(tool)

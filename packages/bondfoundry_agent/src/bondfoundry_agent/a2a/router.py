@@ -15,8 +15,9 @@ from __future__ import annotations
 import logging
 import time
 import uuid
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable
+from typing import Any
 
 from .peer import A2AMessage, A2APeer, A2AProtocolError
 
@@ -126,15 +127,17 @@ class A2ARouter:
         if self._audit_sink is None:
             return None
         try:
-            return self._audit_sink({
-                "event_type": "MULTI_AGENT_MESSAGE",
-                "tenant_id": sender.tenant_id,
-                "sender_session_id": sender.session_id,
-                "recipient_session_id": recipient.session_id,
-                "role": role,
-                "content_summary": str(content)[:200],
-            })
-        except Exception:  # noqa: BLE001
+            return self._audit_sink(
+                {
+                    "event_type": "MULTI_AGENT_MESSAGE",
+                    "tenant_id": sender.tenant_id,
+                    "sender_session_id": sender.session_id,
+                    "recipient_session_id": recipient.session_id,
+                    "role": role,
+                    "content_summary": str(content)[:200],
+                }
+            )
+        except Exception:
             logger.exception("A2A audit sink failed")
             return None
 

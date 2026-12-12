@@ -1,19 +1,16 @@
 """Unit tests for OMS (Order Management System) integration module."""
 
-import asyncio
 from decimal import Decimal
-from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from bondfoundry.integrations.oms.base import (
+    ExecutionReport,
     Order,
+    OrderAdapter,
     OrderSide,
     OrderStatus,
     OrderType,
     TimeInForce,
-    ExecutionReport,
-    OrderAdapter,
 )
 from bondfoundry.integrations.oms.factory import AdapterType, get_adapter
 from bondfoundry.integrations.oms.simulator import SimulatorOrderAdapter
@@ -304,10 +301,7 @@ class TestSimulatorOrderAdapter:
         await simulator.connect()
         await simulator.submit_order(sample_order)
 
-        result = await simulator.modify_order(
-            sample_order.id,
-            quantity=Decimal("500")
-        )
+        result = await simulator.modify_order(sample_order.id, quantity=Decimal("500"))
 
         assert result is True
         assert sample_order.quantity == Decimal("500")
@@ -327,10 +321,7 @@ class TestSimulatorOrderAdapter:
         await simulator.connect()
         await simulator.submit_order(limit_order)
 
-        result = await simulator.modify_order(
-            limit_order.id,
-            price=Decimal("99.50")
-        )
+        result = await simulator.modify_order(limit_order.id, price=Decimal("99.50"))
 
         assert result is True
         assert limit_order.price == Decimal("99.50")
@@ -428,12 +419,12 @@ class TestOrderAdapterProtocol:
         adapter = SimulatorOrderAdapter()
 
         # Check all required methods exist
-        assert hasattr(adapter, 'connect')
-        assert hasattr(adapter, 'disconnect')
-        assert hasattr(adapter, 'submit_order')
-        assert hasattr(adapter, 'cancel_order')
-        assert hasattr(adapter, 'modify_order')
-        assert hasattr(adapter, 'get_order')
-        assert hasattr(adapter, 'get_orders')
-        assert hasattr(adapter, 'get_positions')
-        assert hasattr(adapter, 'is_connected')
+        assert hasattr(adapter, "connect")
+        assert hasattr(adapter, "disconnect")
+        assert hasattr(adapter, "submit_order")
+        assert hasattr(adapter, "cancel_order")
+        assert hasattr(adapter, "modify_order")
+        assert hasattr(adapter, "get_order")
+        assert hasattr(adapter, "get_orders")
+        assert hasattr(adapter, "get_positions")
+        assert hasattr(adapter, "is_connected")

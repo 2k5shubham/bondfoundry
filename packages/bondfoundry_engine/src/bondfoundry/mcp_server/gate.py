@@ -33,11 +33,10 @@ from bondfoundry_policy import (
 from bondfoundry_policy.catalog import framework_ref_for
 from bondfoundry_policy.envelope import sign_envelope
 from bondfoundry_policy.thresholds import default_ledger
-
-from ..audit.chain import insert_chained
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..audit.chain import insert_chained
 from ..models import (
     Actor,
     ActorPortfolioAccess,
@@ -57,7 +56,7 @@ class PolicyViolation(Exception):
         self.envelope = envelope
 
 
-async def _add_chained(session: AsyncSession, event: "AuditEvent") -> None:
+async def _add_chained(session: AsyncSession, event: AuditEvent) -> None:
     """Insert + chain in one helper so every audit-row write joins the chain.
 
     Without this wrapper, a row added via ``session.add()`` would land
@@ -77,9 +76,7 @@ class GateOutcome:
     envelope: dict | None  # set when RequireHumanApproval or RequireDualHumanApproval
 
 
-async def _role_for(
-    session: AsyncSession, actor_id: str, portfolio_id: str | None
-) -> str | None:
+async def _role_for(session: AsyncSession, actor_id: str, portfolio_id: str | None) -> str | None:
     if portfolio_id is None:
         return None
     row = (
@@ -108,8 +105,9 @@ async def enforce(
     if correlation_id is None:
         try:
             from bondfoundry.observability import correlation_id_from_trace
+
             correlation_id = correlation_id_from_trace()
-        except Exception:  # noqa: BLE001 — observability is optional
+        except Exception:
             correlation_id = None
     actor_id = actor_id_var.get()
     tenant_id = tenant_id_var.get()
@@ -157,7 +155,9 @@ async def enforce(
     payload.setdefault("notional_usd", str(notional_usd) if notional_usd else None)
 
     if isinstance(decision, Allow):
-        await _add_chained(session, AuditEvent(
+        await _add_chained(
+            session,
+            AuditEvent(
                 tenant_id=tenant_id,
                 actor_id=actor.id,
                 actor_kind=actor.kind.value,
@@ -170,24 +170,29 @@ async def enforce(
                 rationale=rationale,
                 correlation_id=correlation_id,
                 framework_ref=framework_ref_for(tool).to_dict(),
-            ))
+            ),
+        )
         return GateOutcome(
             decision=decision, actor=actor, tenant_id=tenant_id, role=role, envelope=None
         )
 
     if isinstance(decision, (RequireHumanApproval, RequireDualHumanApproval)):
-        envelope = sign_envelope({
-            "requires_human_approval": True,
-            "requires_two_approvers": isinstance(decision, RequireDualHumanApproval),
-            "policy_violation": decision.clause.to_payload(),
-            "op": {
-                "tool": tool,
-                "tier": tier.value,
-                "portfolio_id": portfolio_id,
-                "notional_usd": str(notional_usd) if notional_usd else None,
-            },
-        })
-        await _add_chained(session, AuditEvent(
+        envelope = sign_envelope(
+            {
+                "requires_human_approval": True,
+                "requires_two_approvers": isinstance(decision, RequireDualHumanApproval),
+                "policy_violation": decision.clause.to_payload(),
+                "op": {
+                    "tool": tool,
+                    "tier": tier.value,
+                    "portfolio_id": portfolio_id,
+                    "notional_usd": str(notional_usd) if notional_usd else None,
+                },
+            }
+        )
+        await _add_chained(
+            session,
+            AuditEvent(
                 tenant_id=tenant_id,
                 actor_id=actor.id,
                 actor_kind=actor.kind.value,
@@ -203,7 +208,8 @@ async def enforce(
                 rationale=rationale,
                 correlation_id=correlation_id,
                 framework_ref=framework_ref_for(tool).to_dict(),
-            ))
+            ),
+        )
         return GateOutcome(
             decision=decision,
             actor=actor,
@@ -218,7 +224,9 @@ async def enforce(
         "policy_violation": decision.clause.to_payload(),
         "op": {"tool": tool, "tier": tier.value, "portfolio_id": portfolio_id},
     }
-    await _add_chained(session, AuditEvent(
+    await _add_chained(
+        session,
+        AuditEvent(
             tenant_id=tenant_id,
             actor_id=actor.id,
             actor_kind=actor.kind.value,
@@ -234,7 +242,8 @@ async def enforce(
             rationale=rationale,
             correlation_id=correlation_id,
             framework_ref=framework_ref_for(tool).to_dict(),
-        ))
+        ),
+    )
     raise PolicyViolation(envelope)
 
 
@@ -249,7 +258,9 @@ async def record_tool_allow(
     correlation_id: str | None = None,
 ) -> None:
     """Write the TOOL_ALLOW row after the handler succeeds."""
-    await _add_chained(session, AuditEvent(
+    await _add_chained(
+        session,
+        AuditEvent(
             tenant_id=outcome.tenant_id,
             actor_id=outcome.actor.id,
             actor_kind=outcome.actor.kind.value,
@@ -262,7 +273,8 @@ async def record_tool_allow(
             result=result,
             correlation_id=correlation_id,
             framework_ref=framework_ref_for(tool).to_dict(),
-        ))
+        ),
+    )
 
 
 async def record_tool_fail(
@@ -280,7 +292,9 @@ async def record_tool_fail(
     Pair with ``record_tool_allow`` in a try/finally so the audit log
     has symmetric pairs — TOOL_INVOKE is never orphaned.
     """
-    await _add_chained(session, AuditEvent(
+    await _add_chained(
+        session,
+        AuditEvent(
             tenant_id=outcome.tenant_id,
             actor_id=outcome.actor.id,
             actor_kind=outcome.actor.kind.value,
@@ -296,7 +310,8 @@ async def record_tool_fail(
             },
             correlation_id=correlation_id,
             framework_ref=framework_ref_for(tool).to_dict(),
-        ))
+        ),
+    )
 
 
 class ToolAuditScope:
@@ -335,19 +350,27 @@ class ToolAuditScope:
     def set_result(self, result: dict | None) -> None:
         self._result = result
 
-    async def __aenter__(self) -> "ToolAuditScope":
+    async def __aenter__(self) -> ToolAuditScope:
         return self
 
     async def __aexit__(self, exc_type, exc, tb) -> None:
         if exc is None:
             await record_tool_allow(
-                self.session, outcome=self.outcome, tool=self.tool,
-                portfolio_id=self.portfolio_id, notional_usd=self.notional_usd,
-                result=self._result, correlation_id=self.correlation_id,
+                self.session,
+                outcome=self.outcome,
+                tool=self.tool,
+                portfolio_id=self.portfolio_id,
+                notional_usd=self.notional_usd,
+                result=self._result,
+                correlation_id=self.correlation_id,
             )
         else:
             await record_tool_fail(
-                self.session, outcome=self.outcome, tool=self.tool,
-                portfolio_id=self.portfolio_id, notional_usd=self.notional_usd,
-                exception=exc, correlation_id=self.correlation_id,
+                self.session,
+                outcome=self.outcome,
+                tool=self.tool,
+                portfolio_id=self.portfolio_id,
+                notional_usd=self.notional_usd,
+                exception=exc,
+                correlation_id=self.correlation_id,
             )

@@ -151,11 +151,7 @@ class BondRiskEngine:
         down_result = self.pricing_engine.price_bond(instrument, down_curve, as_of)
 
         # Convexity = (P_up + P_down - 2*P_base) / (P_base * dy^2)
-        numerator = (
-            up_result.dirty_price
-            + down_result.dirty_price
-            - Decimal("2") * base_price
-        )
+        numerator = up_result.dirty_price + down_result.dirty_price - Decimal("2") * base_price
         denominator = base_price * shift * shift
 
         if denominator == 0:
@@ -214,15 +210,15 @@ class BondRiskEngine:
 
     # Standard key rate tenors for bucket analysis
     DEFAULT_KEY_RATE_TENORS = [
-        Decimal("0.5"),   # 6M
-        Decimal("1"),     # 1Y
-        Decimal("2"),     # 2Y
-        Decimal("3"),     # 3Y
-        Decimal("5"),     # 5Y
-        Decimal("7"),     # 7Y
-        Decimal("10"),    # 10Y
-        Decimal("20"),    # 20Y
-        Decimal("30"),    # 30Y
+        Decimal("0.5"),  # 6M
+        Decimal("1"),  # 1Y
+        Decimal("2"),  # 2Y
+        Decimal("3"),  # 3Y
+        Decimal("5"),  # 5Y
+        Decimal("7"),  # 7Y
+        Decimal("10"),  # 10Y
+        Decimal("20"),  # 20Y
+        Decimal("30"),  # 30Y
     ]
 
     def calculate_key_rate_durations(
@@ -264,9 +260,7 @@ class BondRiskEngine:
         for tenor in tenors:
             # Shift only this tenor point by 1bp
             shifted_curve = self._shift_single_tenor(curve, tenor, self.BP_SHIFT)
-            shifted_result = self.pricing_engine.price_bond(
-                instrument, shifted_curve, as_of
-            )
+            shifted_result = self.pricing_engine.price_bond(instrument, shifted_curve, as_of)
             shifted_price = shifted_result.dirty_price
 
             # Calculate key rate duration at this tenor
@@ -277,9 +271,7 @@ class BondRiskEngine:
             krd = -price_change / (base_price * self.BP_SHIFT)
 
             # DV01 contribution (dollar sensitivity)
-            krd_dv01 = (
-                -price_change * position_size * instrument.face_value / Decimal("100")
-            )
+            krd_dv01 = -price_change * position_size * instrument.face_value / Decimal("100")
 
             key_rate_durations.append(
                 KeyRateDuration(
@@ -332,12 +324,10 @@ class BondRiskEngine:
                 weight = Decimal("1")
             elif lower_tenor is not None and upper_tenor is not None:
                 # Triangular weighting
-                if lower_tenor <= p.term <= target_tenor:
-                    if target_tenor != lower_tenor:
-                        weight = (p.term - lower_tenor) / (target_tenor - lower_tenor)
-                elif target_tenor <= p.term <= upper_tenor:
-                    if upper_tenor != target_tenor:
-                        weight = (upper_tenor - p.term) / (upper_tenor - target_tenor)
+                if lower_tenor <= p.term <= target_tenor and target_tenor != lower_tenor:
+                    weight = (p.term - lower_tenor) / (target_tenor - lower_tenor)
+                elif target_tenor <= p.term <= upper_tenor and upper_tenor != target_tenor:
+                    weight = (upper_tenor - p.term) / (upper_tenor - target_tenor)
             elif lower_tenor is None and p.term <= target_tenor:
                 # No lower bound - flat weight up to target
                 weight = Decimal("1")
@@ -549,7 +539,9 @@ class BondRiskEngine:
                     factor = Decimal("1")  # Short end up
                 elif term_float <= 10:
                     # Middle down
-                    factor = Decimal("-1") * (Decimal("1") - abs(Decimal(str(term_float)) - Decimal("6")) / Decimal("4"))
+                    factor = Decimal("-1") * (
+                        Decimal("1") - abs(Decimal(str(term_float)) - Decimal("6")) / Decimal("4")
+                    )
                 else:
                     factor = Decimal("1")  # Long end up
 

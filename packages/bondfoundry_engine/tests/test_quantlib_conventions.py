@@ -7,7 +7,6 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-
 from bondfoundry.pricing_quantlib import (
     DayCount,
     FXConverter,
@@ -22,7 +21,6 @@ from bondfoundry.pricing_quantlib import (
 )
 from bondfoundry.pricing_quantlib.adapters import selected_backend
 from bondfoundry.pricing_quantlib.fx import CSVFXProvider, StaticFXProvider
-
 
 # ---- conventions -----------------------------------------------------
 
@@ -92,10 +90,12 @@ def test_nelson_siegel_shift_has_three_components():
 
 
 def test_static_fx_provider_picks_closest_prior_date():
-    provider = StaticFXProvider({
-        ("EUR", date(2026, 5, 1)): Decimal("1.07"),
-        ("EUR", date(2026, 5, 15)): Decimal("1.08"),
-    })
+    provider = StaticFXProvider(
+        {
+            ("EUR", date(2026, 5, 1)): Decimal("1.07"),
+            ("EUR", date(2026, 5, 15)): Decimal("1.08"),
+        }
+    )
     assert provider.rate("EUR", date(2026, 5, 20)) == Decimal("1.08")
     assert provider.rate("EUR", date(2026, 5, 14)) == Decimal("1.07")
 
@@ -119,11 +119,7 @@ def test_convert_to_usd_helper_requires_provider_for_non_usd():
 
 def test_csv_fx_provider_loads_round_trip(tmp_path: Path):
     csv_path = tmp_path / "fx.csv"
-    csv_path.write_text(
-        "date,currency,rate_to_usd\n"
-        "2026-05-27,EUR,1.08\n"
-        "2026-05-27,GBP,1.27\n"
-    )
+    csv_path.write_text("date,currency,rate_to_usd\n2026-05-27,EUR,1.08\n2026-05-27,GBP,1.27\n")
     provider = CSVFXProvider(csv_path)
     assert provider.rate("EUR", date(2026, 5, 27)) == Decimal("1.08")
     assert provider.rate("GBP", date(2026, 5, 27)) == Decimal("1.27")

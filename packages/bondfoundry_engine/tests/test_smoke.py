@@ -28,7 +28,7 @@ def test_postgres_connection():
             database="bondfoundry",
             user="postgres",
             password="postgres",
-            cursor_factory=RealDictCursor
+            cursor_factory=RealDictCursor,
         )
         with conn.cursor() as cursor:
             cursor.execute("SELECT 1 as test")

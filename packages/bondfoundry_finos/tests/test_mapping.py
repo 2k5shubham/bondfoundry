@@ -41,16 +41,18 @@ def test_mapping_json_shape() -> None:
 
 def test_cross_framework_covers_every_mitigation() -> None:
     for mit in AIRMitigationId:
-        assert mit.value in CROSS_FRAMEWORK_REFS, (
-            f"missing cross-framework refs for {mit.value}"
-        )
+        assert mit.value in CROSS_FRAMEWORK_REFS, f"missing cross-framework refs for {mit.value}"
 
 
 def test_cross_framework_lists_expected_frameworks() -> None:
     frameworks = set(all_frameworks())
     for required in [
-        "NIST-AI-RMF", "NIST-800-53r5", "EU-AI-ACT", "ISO-42001",
-        "SR-11-7", "OWASP-LLM-2025",
+        "NIST-AI-RMF",
+        "NIST-800-53r5",
+        "EU-AI-ACT",
+        "ISO-42001",
+        "SR-11-7",
+        "OWASP-LLM-2025",
     ]:
         assert required in frameworks
 

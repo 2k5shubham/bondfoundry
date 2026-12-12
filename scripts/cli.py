@@ -31,12 +31,12 @@ import json
 import sys
 from datetime import date
 from decimal import Decimal
-from typing import Optional
 
 
 def get_session():
     """Get async database session."""
     from bondfoundry.database import get_db_session
+
     return get_db_session()
 
 
@@ -70,7 +70,9 @@ async def cmd_instruments_list(args):
             print(f"{'ISIN':<14} {'Issuer':<20} {'Currency':<8} {'Coupon':<8} {'Maturity':<12}")
             print("-" * 70)
             for i in instruments:
-                print(f"{i.isin:<14} {i.issuer[:20]:<20} {i.currency:<8} {i.coupon:<8} {i.maturity_date}")
+                print(
+                    f"{i.isin:<14} {i.issuer[:20]:<20} {i.currency:<8} {i.coupon:<8} {i.maturity_date}"
+                )
 
         print(f"\nTotal: {len(instruments)} instruments")
 
@@ -162,7 +164,7 @@ async def cmd_curves_ingest(args):
                 source=args.source,
                 force_update=args.force,
             )
-            print(f"Batch ingestion complete:")
+            print("Batch ingestion complete:")
             print(f"  Total attempted: {result.total_attempted}")
             print(f"  Successful: {result.successful}")
             print(f"  Failed: {result.failed}")
@@ -176,7 +178,7 @@ async def cmd_curves_ingest(args):
                 force_update=args.force,
             )
             if result.success:
-                print(f"Curve ingested successfully:")
+                print("Curve ingested successfully:")
                 print(f"  Curve ID: {result.curve_id}")
                 print(f"  Currency: {result.currency}")
                 print(f"  Date: {result.curve_date}")
@@ -199,7 +201,7 @@ async def cmd_curves_show(args):
             curve = await repo.get_latest_curve(args.currency)
 
         if not curve:
-            print(f"Curve not found", file=sys.stderr)
+            print("Curve not found", file=sys.stderr)
             sys.exit(1)
 
         if args.json:
@@ -208,10 +210,7 @@ async def cmd_curves_show(args):
                 "date": curve.date.isoformat(),
                 "currency": curve.currency,
                 "type": curve.type.value,
-                "points": [
-                    {"term": str(p.term), "rate": str(p.rate)}
-                    for p in curve.points
-                ],
+                "points": [{"term": str(p.term), "rate": str(p.rate)} for p in curve.points],
             }
             print(json.dumps(data, indent=2))
         else:
@@ -222,14 +221,14 @@ async def cmd_curves_show(args):
             print(f"\n{'Term':<8} {'Rate':<10}")
             print("-" * 20)
             for p in curve.points:
-                print(f"{float(p.term):<8.2f} {float(p.rate)*100:<10.4f}%")
+                print(f"{float(p.term):<8.2f} {float(p.rate) * 100:<10.4f}%")
 
 
 async def cmd_pricing_price(args):
     """Price a bond."""
-    from bondfoundry.repositories import CurveRepository, InstrumentRepository
-    from bondfoundry.engines import CashflowEngine, BondPricingEngine
     from bondfoundry.domain.entities import CurvePoint, YieldCurve
+    from bondfoundry.engines import BondPricingEngine, CashflowEngine
+    from bondfoundry.repositories import CurveRepository, InstrumentRepository
 
     as_of = date.fromisoformat(args.as_of)
 
@@ -284,14 +283,14 @@ async def cmd_pricing_price(args):
             print(f"Accrued Interest: {result.accrued_interest:>10.4f}")
             print(f"Dirty Price:      {result.dirty_price:>10.4f}")
             if result.yield_to_maturity:
-                print(f"YTM:              {float(result.yield_to_maturity)*100:>9.4f}%")
+                print(f"YTM:              {float(result.yield_to_maturity) * 100:>9.4f}%")
 
 
 async def cmd_pricing_risk(args):
     """Calculate risk metrics."""
-    from bondfoundry.repositories import CurveRepository, InstrumentRepository
-    from bondfoundry.engines import CashflowEngine, BondPricingEngine, BondRiskEngine
     from bondfoundry.domain.entities import CurvePoint, YieldCurve
+    from bondfoundry.engines import BondPricingEngine, BondRiskEngine, CashflowEngine
+    from bondfoundry.repositories import CurveRepository, InstrumentRepository
 
     as_of = date.fromisoformat(args.as_of)
     position_size = Decimal(str(args.position))
@@ -376,7 +375,7 @@ async def cmd_reports_eod(args):
             }
             print(json.dumps(data, indent=2))
         else:
-            print(f"EOD Valuation Results")
+            print("EOD Valuation Results")
             print(f"Report ID: {result.report_id}")
             print(f"Portfolio: {result.portfolio_id}")
             print(f"As of: {result.as_of}")
@@ -384,9 +383,11 @@ async def cmd_reports_eod(args):
             print(f"Status: {result.status}")
             print(f"Total Market Value: ${result.total_market_value:>15,.2f}")
             print(f"Total DV01:         ${result.total_dv01:>15,.2f}")
-            print(f"Positions: {result.position_count} ({result.successful} successful, {result.failed} failed)")
+            print(
+                f"Positions: {result.position_count} ({result.successful} successful, {result.failed} failed)"
+            )
             if result.errors:
-                print(f"\nErrors:")
+                print("\nErrors:")
                 for err in result.errors:
                     print(f"  - {err}")
 
@@ -419,7 +420,7 @@ async def cmd_reports_scenario(args):
             }
             print(json.dumps(data, indent=2))
         else:
-            print(f"Scenario Analysis Results")
+            print("Scenario Analysis Results")
             print(f"Report ID: {result.report_id}")
             print(f"Scenario: {result.scenario_name}")
             print("-" * 40)
@@ -446,7 +447,7 @@ async def cmd_health(args):
                 print(f"Service: {data.get('service', 'unknown')}")
                 print(f"Version: {data.get('version', 'unknown')}")
                 if "checks" in data:
-                    print(f"\nHealth Checks:")
+                    print("\nHealth Checks:")
                     for check, status in data["checks"].items():
                         print(f"  {check}: {status}")
     except Exception as e:
@@ -491,7 +492,9 @@ def main():
     curves_ingest = curves_sub.add_parser("ingest", help="Ingest curves")
     curves_ingest.add_argument("--currency", help="Currency code (or comma-separated list)")
     curves_ingest.add_argument("--date", help="Curve date (YYYY-MM-DD)")
-    curves_ingest.add_argument("--source", default="mock", choices=["ecb", "mock", "csv"], help="Data source")
+    curves_ingest.add_argument(
+        "--source", default="mock", choices=["ecb", "mock", "csv"], help="Data source"
+    )
     curves_ingest.add_argument("--force", action="store_true", help="Force update")
     curves_ingest.add_argument("--batch", action="store_true", help="Batch mode")
     curves_ingest.add_argument("--json", action="store_true", help="Output as JSON")
@@ -529,7 +532,9 @@ def main():
     scenario_parser = reports_sub.add_parser("scenario", help="Run scenario analysis")
     scenario_parser.add_argument("--portfolio", required=True, help="Portfolio ID")
     scenario_parser.add_argument("--as-of", required=True, help="Valuation date (YYYY-MM-DD)")
-    scenario_parser.add_argument("--shift-type", default="parallel", choices=["parallel", "twist", "butterfly"])
+    scenario_parser.add_argument(
+        "--shift-type", default="parallel", choices=["parallel", "twist", "butterfly"]
+    )
     scenario_parser.add_argument("--magnitude", type=int, default=100, help="Shift magnitude in bp")
     scenario_parser.add_argument("--json", action="store_true", help="Output as JSON")
 

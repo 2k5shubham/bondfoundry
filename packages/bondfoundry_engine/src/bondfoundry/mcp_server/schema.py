@@ -55,7 +55,16 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "create_trade": {
         "type": "object",
-        "required": ["portfolio_id", "isin", "side", "quantity", "price", "trade_date", "rationale", "citations"],
+        "required": [
+            "portfolio_id",
+            "isin",
+            "side",
+            "quantity",
+            "price",
+            "trade_date",
+            "rationale",
+            "citations",
+        ],
         "additionalProperties": False,
         "properties": {
             "portfolio_id": _PORTFOLIO_ID,
@@ -124,8 +133,8 @@ def tools_missing_schemas(known_tools: list[str]) -> list[str]:
 
 
 __all__ = [
-    "SchemaViolation",
     "TOOL_SCHEMAS",
+    "SchemaViolation",
     "tools_missing_schemas",
     "tools_with_schemas",
     "validate_args",

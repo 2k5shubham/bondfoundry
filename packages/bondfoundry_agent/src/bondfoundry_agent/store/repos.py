@@ -25,8 +25,12 @@ class SessionRepo:
             VALUES (?, ?, ?, ?, ?, ?)
             """,
             (
-                session_id, human_actor_id, llm_actor_id, tenant_id,
-                json.dumps(portfolio_ids), model,
+                session_id,
+                human_actor_id,
+                llm_actor_id,
+                tenant_id,
+                json.dumps(portfolio_ids),
+                model,
             ),
         )
 
@@ -43,9 +47,7 @@ class SessionRepo:
     def list_all(cx: sqlite3.Connection) -> list[dict[str, Any]]:
         return [
             {**dict(r), "portfolio_ids": json.loads(r["portfolio_ids"])}
-            for r in cx.execute(
-                "SELECT * FROM sessions ORDER BY created_at DESC"
-            ).fetchall()
+            for r in cx.execute("SELECT * FROM sessions ORDER BY created_at DESC").fetchall()
         ]
 
 
@@ -94,8 +96,15 @@ class TraceRepo:
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                session_id, turn_number, kind, tool_name, latency_ms,
-                cache_read_tokens, cache_creation_tokens, input_tokens, output_tokens,
+                session_id,
+                turn_number,
+                kind,
+                tool_name,
+                latency_ms,
+                cache_read_tokens,
+                cache_creation_tokens,
+                input_tokens,
+                output_tokens,
             ),
         )
         return cur.lastrowid  # type: ignore[return-value]
@@ -148,17 +157,20 @@ class PendingApprovalRepo:
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                approval_id, session_id, tool, portfolio_id, reason,
-                json.dumps(envelope), json.dumps(tool_args),
+                approval_id,
+                session_id,
+                tool,
+                portfolio_id,
+                reason,
+                json.dumps(envelope),
+                json.dumps(tool_args),
                 1 if requires_two_approvers else 0,
             ),
         )
 
     @staticmethod
     def get(cx: sqlite3.Connection, approval_id: str) -> dict[str, Any] | None:
-        row = cx.execute(
-            "SELECT * FROM pending_approvals WHERE id=?", (approval_id,)
-        ).fetchone()
+        row = cx.execute("SELECT * FROM pending_approvals WHERE id=?", (approval_id,)).fetchone()
         if not row:
             return None
         return {
@@ -168,9 +180,7 @@ class PendingApprovalRepo:
         }
 
     @staticmethod
-    def list_pending(
-        cx: sqlite3.Connection, session_id: str | None = None
-    ) -> list[dict[str, Any]]:
+    def list_pending(cx: sqlite3.Connection, session_id: str | None = None) -> list[dict[str, Any]]:
         sql = (
             "SELECT * FROM pending_approvals WHERE state IN ('PENDING','AWAIT_SECOND')"
             + (" AND session_id=?" if session_id else "")

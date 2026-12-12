@@ -11,10 +11,7 @@ Cover the invariants that matter for AIR-PREV-22 active patterns:
 
 from __future__ import annotations
 
-import asyncio
-
 import pytest
-
 from bondfoundry_agent.a2a import A2APeer, A2AProtocolError, A2ARouter
 
 
@@ -127,9 +124,7 @@ async def test_audit_sink_failure_does_not_break_delivery():
     router.register(session_id="s1", tenant_id="acme")
     peer2 = router.register(session_id="s2", tenant_id="acme")
 
-    msg = await router.send(
-        sender_session_id="s1", recipient_session_id="s2", content={}
-    )
+    msg = await router.send(sender_session_id="s1", recipient_session_id="s2", content={})
     assert msg.audit_id is None
     delivered = await peer2.receive_one(timeout=0.1)
     assert delivered is not None
@@ -137,6 +132,7 @@ async def test_audit_sink_failure_does_not_break_delivery():
 
 def _dummy(recipient_id: str, request_id: str):
     from bondfoundry_agent.a2a.peer import A2AMessage
+
     return A2AMessage(
         request_id=request_id,
         sender_session_id="x",

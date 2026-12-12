@@ -6,8 +6,6 @@ import json
 from decimal import Decimal
 
 import httpx
-import pytest
-
 from bondfoundry_fix.fields import ParsedNewOrder
 from bondfoundry_fix.order_router import OrderRouter
 from bondfoundry_fix.session_mapping import FixSession
@@ -50,10 +48,13 @@ async def test_router_allows_booked_trade():
     def respond(request: httpx.Request) -> httpx.Response:
         captured["headers"] = dict(request.headers)
         captured["body"] = json.loads(request.content)
-        return httpx.Response(200, json={
-            "decision": "Allow",
-            "trade_id": "T-42",
-        })
+        return httpx.Response(
+            200,
+            json={
+                "decision": "Allow",
+                "trade_id": "T-42",
+            },
+        )
 
     router = _make_router(respond)
     try:
@@ -73,11 +74,14 @@ async def test_router_allows_booked_trade():
 
 async def test_router_returns_pending_on_hitl():
     def respond(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(202, json={
-            "decision": "RequireHumanApproval",
-            "approval_id": "A-9",
-            "envelope": {"approval_id": "A-9", "sig": "v1:deadbeef"},
-        })
+        return httpx.Response(
+            202,
+            json={
+                "decision": "RequireHumanApproval",
+                "approval_id": "A-9",
+                "envelope": {"approval_id": "A-9", "sig": "v1:deadbeef"},
+            },
+        )
 
     router = _make_router(respond)
     try:

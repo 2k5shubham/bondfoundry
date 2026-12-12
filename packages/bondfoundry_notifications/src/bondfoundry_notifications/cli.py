@@ -39,14 +39,17 @@ async def _bootstrap_channels() -> EncryptedChannelStore:
     config = json.loads(config_json)
     from .channels import ChannelConfig, ChannelType  # local import to avoid cycle
     from .events import NotificationKind
+
     for entry in config.get("channels", []):
-        store.upsert(ChannelConfig(
-            tenant_id=entry["tenant_id"],
-            channel_type=ChannelType(entry["channel_type"]),
-            webhook_url=entry["webhook_url"],
-            event_types=frozenset(NotificationKind(e) for e in entry.get("event_types", [])),
-            include_payload=bool(entry.get("include_payload", False)),
-        ))
+        store.upsert(
+            ChannelConfig(
+                tenant_id=entry["tenant_id"],
+                channel_type=ChannelType(entry["channel_type"]),
+                webhook_url=entry["webhook_url"],
+                event_types=frozenset(NotificationKind(e) for e in entry.get("event_types", [])),
+                include_payload=bool(entry.get("include_payload", False)),
+            )
+        )
     return store
 
 
@@ -61,7 +64,9 @@ async def _build_event(record: asyncpg.Record, include_payload: bool) -> Notific
         actor_id=record["actor_id"],
         tool=record["tool"],
         approval_id=record["approval_id"],
-        notional_usd=Decimal(record["notional_usd"]) if record["notional_usd"] is not None else None,
+        notional_usd=Decimal(record["notional_usd"])
+        if record["notional_usd"] is not None
+        else None,
         correlation_id=record["correlation_id"] or "",
         ts=record["ts"] or datetime.utcnow(),
         summary=record["rule_text"] or record["event_type"],
@@ -84,7 +89,9 @@ async def _serve(database_url: str, include_payload: bool) -> None:
     router = NotificationRouter(store)
 
     conn = await asyncpg.connect(database_url)
-    await conn.add_listener("bondfoundry_audit_events", _listener_factory(conn, router, include_payload))
+    await conn.add_listener(
+        "bondfoundry_audit_events", _listener_factory(conn, router, include_payload)
+    )
     logger.info("notifications dispatcher listening on bondfoundry_audit_events")
     try:
         # Idle forever; the listener fires on every NOTIFY.
@@ -111,10 +118,19 @@ def _listener_factory(conn, router, include_payload):
         results = await router.dispatch(event)
         for r in results:
             if not r.ok:
-                logger.warning("dispatch failed: %s -> %s (%s)", event.kind.value, r.channel_type.value, r.error or r.status_code)
+                logger.warning(
+                    "dispatch failed: %s -> %s (%s)",
+                    event.kind.value,
+                    r.channel_type.value,
+                    r.error or r.status_code,
+                )
+
+    pending: set[asyncio.Task[None]] = set()
 
     def _sync(_conn, _pid, _channel, payload):  # asyncpg listener callback signature
-        asyncio.create_task(_handle(payload))
+        task = asyncio.create_task(_handle(payload))
+        pending.add(task)
+        task.add_done_callback(pending.discard)
 
     return _sync
 
@@ -127,7 +143,9 @@ def _listener_factory(conn, router, include_payload):
 )
 @click.option(
     "--include-payload/--no-include-payload",
-    default=lambda: os.environ.get("BONDFOUNDRY_NOTIFICATIONS_INCLUDE_PAYLOAD", "false").lower() == "true",
+    default=lambda: (
+        os.environ.get("BONDFOUNDRY_NOTIFICATIONS_INCLUDE_PAYLOAD", "false").lower() == "true"
+    ),
 )
 def run_dispatcher(database_url: str | None, include_payload: bool) -> None:
     """Run the LISTEN/NOTIFY dispatcher."""
@@ -135,9 +153,10 @@ def run_dispatcher(database_url: str | None, include_payload: bool) -> None:
     try:
         from bondfoundry.observability import init_tracing
         from bondfoundry.observability.instrumentation import instrument_httpx
+
         init_tracing("bondfoundry-notifications")
         instrument_httpx()
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     if not database_url:
         raise click.ClickException("DATABASE_URL required")

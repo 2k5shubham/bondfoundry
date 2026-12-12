@@ -115,10 +115,11 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
             instrument_fastapi,
             instrument_httpx,
         )
+
         init_tracing("bondfoundry-agent")
         instrument_httpx()
         _OTEL_AVAILABLE = True
-    except Exception:  # noqa: BLE001
+    except Exception:
         _OTEL_AVAILABLE = False
 
     app = FastAPI(title="bondfoundry-agent", version="0.2.0")
@@ -291,12 +292,11 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
                 }
 
             # Dual-HITL second approver must differ.
-            if approval["requires_two_approvers"]:
-                if approval["first_approver_id"] == human_actor:
-                    raise HTTPException(
-                        status_code=403,
-                        detail="dual-HITL requires a different second approver",
-                    )
+            if approval["requires_two_approvers"] and approval["first_approver_id"] == human_actor:
+                raise HTTPException(
+                    status_code=403,
+                    detail="dual-HITL requires a different second approver",
+                )
 
             # Replay the original tool call against the engine MCP as the
             # human actor. The gate now sees a human-source action and
@@ -312,9 +312,7 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
                 tenant_id=tenant_id,
             )
             with agent_db.tx(cx):
-                PendingApprovalRepo.resolve(
-                    cx, approval_id, "approved", body.rationale
-                )
+                PendingApprovalRepo.resolve(cx, approval_id, "approved", body.rationale)
                 ChatRepo.append(
                     cx,
                     approval["session_id"],
@@ -360,9 +358,7 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
 
     async def _read(uri: str, request: Request):
         actor_id, tenant_id = _actor_from_request(request)
-        return await mcp_client.read_resource(
-            settings.engine_mcp_url, uri, actor_id, tenant_id
-        )
+        return await mcp_client.read_resource(settings.engine_mcp_url, uri, actor_id, tenant_id)
 
     @app.get("/status")
     async def get_status(request: Request):
@@ -405,18 +401,12 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
     @app.get("/mcp/tools")
     async def mcp_tools(request: Request):
         actor_id, tenant_id = _actor_from_request(request)
-        return {
-            "tools": await mcp_client.list_tools(
-                settings.engine_mcp_url, actor_id, tenant_id
-            )
-        }
+        return {"tools": await mcp_client.list_tools(settings.engine_mcp_url, actor_id, tenant_id)}
 
     @app.get("/mcp/resources")
     async def mcp_resources(request: Request):
         actor_id, tenant_id = _actor_from_request(request)
-        return await mcp_client.list_resources(
-            settings.engine_mcp_url, actor_id, tenant_id
-        )
+        return await mcp_client.list_resources(settings.engine_mcp_url, actor_id, tenant_id)
 
     @app.post("/mcp/call")
     async def mcp_call(req: McpCallRequest, request: Request):

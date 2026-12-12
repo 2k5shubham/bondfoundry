@@ -67,7 +67,7 @@ class InstrumentCreate(InstrumentBase):
                 "issue_date": "2022-01-15",
                 "maturity_date": "2025-01-15",
                 "face_value": 100,
-                "calendar": "US"
+                "calendar": "US",
             }
         }
     )
@@ -115,9 +115,9 @@ class InstrumentResponse(InstrumentBase):
                 "face_value": 100,
                 "calendar": "US",
                 "created_at": "2024-01-15",
-                "updated_at": "2024-01-15"
+                "updated_at": "2024-01-15",
             }
-        }
+        },
     )
 
     id: int = Field(description="Internal ID")
@@ -129,9 +129,15 @@ class InstrumentResponse(InstrumentBase):
 class InstrumentSearch(BaseModel):
     """Schema for instrument search parameters."""
 
-    query: str | None = Field(default=None, min_length=1, max_length=100, description="Search term for ISIN or issuer")
-    currency: str | None = Field(default=None, min_length=3, max_length=3, description="Filter by currency")
-    issuer: str | None = Field(default=None, min_length=1, max_length=255, description="Filter by issuer")
+    query: str | None = Field(
+        default=None, min_length=1, max_length=100, description="Search term for ISIN or issuer"
+    )
+    currency: str | None = Field(
+        default=None, min_length=3, max_length=3, description="Filter by currency"
+    )
+    issuer: str | None = Field(
+        default=None, min_length=1, max_length=255, description="Filter by issuer"
+    )
     maturity_from: date | None = Field(default=None, description="Minimum maturity date")
     maturity_to: date | None = Field(default=None, description="Maximum maturity date")
 
@@ -139,8 +145,12 @@ class InstrumentSearch(BaseModel):
 class BulkInstrumentUpload(BaseModel):
     """Schema for bulk instrument upload."""
 
-    instruments: list[InstrumentCreate] = Field(min_length=1, max_length=1000, description="List of instruments to create")
-    overwrite_existing: bool = Field(default=False, description="Whether to update existing instruments")
+    instruments: list[InstrumentCreate] = Field(
+        min_length=1, max_length=1000, description="List of instruments to create"
+    )
+    overwrite_existing: bool = Field(
+        default=False, description="Whether to update existing instruments"
+    )
 
 
 class BulkInstrumentResponse(BaseModel):

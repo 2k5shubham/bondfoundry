@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, status
 
+from ...auth import ActorDep
 from ...domain.entities import CurvePoint, ScenarioShift, YieldCurve
 from ...engines import BondPricingEngine, BondRiskEngine, CashflowEngine
 from ...schemas import ErrorResponse
@@ -22,7 +23,6 @@ from ...schemas.pricing import (
     ShiftLadderResponse,
 )
 from ..dependencies import CurveRepositoryDep, InstrumentRepositoryDep
-from ...auth import ActorDep
 
 router = APIRouter(
     prefix="/pricing",
@@ -113,9 +113,7 @@ async def price_bond(
         )
 
     # Get curve
-    curve = await _get_curve_for_pricing(
-        curve_repository, instrument.currency, request.curve_id
-    )
+    curve = await _get_curve_for_pricing(curve_repository, instrument.currency, request.curve_id)
 
     # Calculate settlement date if not provided
     settlement_date = request.settlement_date
@@ -123,9 +121,7 @@ async def price_bond(
         settlement_date = _add_business_days(request.as_of, 2)
 
     # Price the bond
-    result = pricing_engine.price_bond(
-        instrument, curve, request.as_of, settlement_date
-    )
+    result = pricing_engine.price_bond(instrument, curve, request.as_of, settlement_date)
 
     return PricingResponse(
         isin=result.isin,
@@ -162,9 +158,7 @@ async def calculate_risk(
         )
 
     # Get curve
-    curve = await _get_curve_for_pricing(
-        curve_repository, instrument.currency, request.curve_id
-    )
+    curve = await _get_curve_for_pricing(curve_repository, instrument.currency, request.curve_id)
 
     # Calculate risk measures
     measures = risk_engine.calculate_risk_measures(
@@ -221,16 +215,12 @@ async def run_scenario(
         )
 
     # Get curve
-    curve = await _get_curve_for_pricing(
-        curve_repository, instrument.currency, request.curve_id
-    )
+    curve = await _get_curve_for_pricing(curve_repository, instrument.currency, request.curve_id)
 
     # Build scenario shift
     term_structure = None
     if request.custom_shifts:
-        term_structure = {
-            Decimal(k): v for k, v in request.custom_shifts.items()
-        }
+        term_structure = {Decimal(k): v for k, v in request.custom_shifts.items()}
 
     shift = ScenarioShift(
         name=f"{request.shift_type} {request.magnitude_bp}bp",
@@ -242,16 +232,11 @@ async def run_scenario(
     # Calculate base value
     base_result = pricing_engine.price_bond(instrument, curve, request.as_of)
     base_value = (
-        base_result.dirty_price
-        * request.position_size
-        * instrument.face_value
-        / Decimal("100")
+        base_result.dirty_price * request.position_size * instrument.face_value / Decimal("100")
     )
 
     # Run scenario
-    pnl = risk_engine.run_scenario(
-        instrument, curve, shift, request.as_of, request.position_size
-    )
+    pnl = risk_engine.run_scenario(instrument, curve, shift, request.as_of, request.position_size)
 
     scenario_value = base_value + pnl
     pnl_percent = (pnl / base_value * Decimal("100")) if base_value else Decimal("0")
@@ -290,9 +275,7 @@ async def run_shift_ladder(
         )
 
     # Get curve
-    curve = await _get_curve_for_pricing(
-        curve_repository, instrument.currency, request.curve_id
-    )
+    curve = await _get_curve_for_pricing(curve_repository, instrument.currency, request.curve_id)
 
     # Get base price
     base_result = pricing_engine.price_bond(instrument, curve, request.as_of)
@@ -351,9 +334,7 @@ async def batch_price(
             settlement_date = _add_business_days(request.as_of, 2)
 
             # Price
-            result = pricing_engine.price_bond(
-                instrument, curve, request.as_of, settlement_date
-            )
+            result = pricing_engine.price_bond(instrument, curve, request.as_of, settlement_date)
 
             results.append(
                 PricingResponse(
@@ -370,7 +351,7 @@ async def batch_price(
             )
 
         except Exception as e:
-            errors.append(f"{isin}: {str(e)}")
+            errors.append(f"{isin}: {e!s}")
 
     return BatchPricingResponse(
         as_of=request.as_of,

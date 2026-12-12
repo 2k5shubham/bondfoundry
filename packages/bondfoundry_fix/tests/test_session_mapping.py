@@ -5,20 +5,21 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from bondfoundry_fix.session_mapping import FixSession, SessionMapping, load_sessions
 
 
 def test_resolve_returns_session():
-    mapping = SessionMapping([
-        FixSession(
-            sender_comp_id="OMS01",
-            target_comp_id="BONDFOUNDRY",
-            tenant_id="demo",
-            portfolio_id="demo:treasury",
-            fix_actor_id="engine:fix:oms01",
-        ),
-    ])
+    mapping = SessionMapping(
+        [
+            FixSession(
+                sender_comp_id="OMS01",
+                target_comp_id="BONDFOUNDRY",
+                tenant_id="demo",
+                portfolio_id="demo:treasury",
+                fix_actor_id="engine:fix:oms01",
+            ),
+        ]
+    )
     sess = mapping.resolve("OMS01", "BONDFOUNDRY")
     assert sess is not None
     assert sess.tenant_id == "demo"

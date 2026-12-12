@@ -146,10 +146,12 @@ def _decode(value: Any) -> str:
     return str(value)
 
 
-def _require(msg: "simplefix.FixMessage", tag: int) -> str:
+def _require(msg: simplefix.FixMessage, tag: int) -> str:
     val = msg.get(tag)
     if val is None or _decode(val) == "":
-        raise FixValidationError(f"missing required tag {tag}", ref_msg_type=_decode(msg.get(FixField.MsgType)))
+        raise FixValidationError(
+            f"missing required tag {tag}", ref_msg_type=_decode(msg.get(FixField.MsgType))
+        )
     return _decode(val)
 
 
@@ -160,7 +162,7 @@ def _decimal(value: str, *, tag: int) -> Decimal:
         raise FixValidationError(f"tag {tag}: bad decimal {value!r}") from exc
 
 
-def validate_new_order_single(msg: "simplefix.FixMessage") -> ParsedNewOrder:
+def validate_new_order_single(msg: simplefix.FixMessage) -> ParsedNewOrder:
     """Strict validation of ``NewOrderSingle (D)``.
 
     The acceptor calls this *before* asking the order router to translate.
@@ -168,17 +170,28 @@ def validate_new_order_single(msg: "simplefix.FixMessage") -> ParsedNewOrder:
     the MCP layer.
     """
     if _decode(msg.get(FixField.MsgType)) != FixMsgType.NewOrderSingle:
-        raise FixValidationError("not a NewOrderSingle", ref_msg_type=_decode(msg.get(FixField.MsgType)))
+        raise FixValidationError(
+            "not a NewOrderSingle", ref_msg_type=_decode(msg.get(FixField.MsgType))
+        )
 
     for tag in _REQUIRED_NEW_ORDER_FIELDS:
         _require(msg, tag)
 
     # Catch unknown fields — every byte present must be in our known set.
-    allowed = set(_REQUIRED_NEW_ORDER_FIELDS) | set(_OPTIONAL_NEW_ORDER_FIELDS) | {
-        FixField.BeginString, FixField.BodyLength, FixField.MsgType,
-        FixField.SenderCompID, FixField.TargetCompID, FixField.MsgSeqNum,
-        FixField.SendingTime, FixField.CheckSum,
-    }
+    allowed = (
+        set(_REQUIRED_NEW_ORDER_FIELDS)
+        | set(_OPTIONAL_NEW_ORDER_FIELDS)
+        | {
+            FixField.BeginString,
+            FixField.BodyLength,
+            FixField.MsgType,
+            FixField.SenderCompID,
+            FixField.TargetCompID,
+            FixField.MsgSeqNum,
+            FixField.SendingTime,
+            FixField.CheckSum,
+        }
+    )
     for pair in msg.pairs:
         tag, _ = pair
         if int(tag) not in allowed:

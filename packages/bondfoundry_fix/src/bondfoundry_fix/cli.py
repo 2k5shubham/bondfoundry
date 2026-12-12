@@ -25,9 +25,7 @@ from .session_mapping import load_sessions
     "--mcp-url",
     default=lambda: os.environ.get("BONDFOUNDRY_MCP_URL", "http://localhost:9000"),
 )
-@click.option(
-    "--host", default=lambda: os.environ.get("BONDFOUNDRY_FIX_HOST", "0.0.0.0")
-)
+@click.option("--host", default=lambda: os.environ.get("BONDFOUNDRY_FIX_HOST", "0.0.0.0"))
 @click.option(
     "--port",
     type=int,
@@ -39,9 +37,10 @@ def run_acceptor(sessions: str, mcp_url: str, host: str, port: int) -> None:
     try:
         from bondfoundry.observability import init_tracing
         from bondfoundry.observability.instrumentation import instrument_httpx
+
         init_tracing("bondfoundry-fix-acceptor")
         instrument_httpx()
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     mapping = load_sessions(Path(sessions))
     if not len(mapping):

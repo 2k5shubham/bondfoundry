@@ -19,8 +19,10 @@ from bondfoundry.audit.chain import ZERO_HASH, compute_row_hash  # noqa: E402
 
 
 def main() -> None:
-    out_path = Path(sys.argv[1]) if len(sys.argv) > 1 else (
-        ROOT / "scripts" / "fixtures" / "audit_chain.json"
+    out_path = (
+        Path(sys.argv[1])
+        if len(sys.argv) > 1
+        else (ROOT / "scripts" / "fixtures" / "audit_chain.json")
     )
     out_path.parent.mkdir(parents=True, exist_ok=True)
 

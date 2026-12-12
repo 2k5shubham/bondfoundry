@@ -9,12 +9,9 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
-from decimal import Decimal
 
 import httpx
-import pytest
 import simplefix
-
 from bondfoundry_fix.acceptor import FixAcceptor
 from bondfoundry_fix.fields import (
     FixField,
@@ -65,21 +62,23 @@ def _bad_order() -> simplefix.FixMessage:
 
 @asynccontextmanager
 async def _live_acceptor(responder):
-    mapping = SessionMapping([
-        FixSession(
-            sender_comp_id="OMS01",
-            target_comp_id="BONDFOUNDRY",
-            tenant_id="demo",
-            portfolio_id="demo:treasury",
-            fix_actor_id="engine:fix:oms01",
-        ),
-    ])
+    mapping = SessionMapping(
+        [
+            FixSession(
+                sender_comp_id="OMS01",
+                target_comp_id="BONDFOUNDRY",
+                tenant_id="demo",
+                portfolio_id="demo:treasury",
+                fix_actor_id="engine:fix:oms01",
+            ),
+        ]
+    )
     transport = httpx.MockTransport(responder)
     client = httpx.AsyncClient(transport=transport)
     router = OrderRouter(mcp_url="http://mcp.test", client=client)
     acceptor = FixAcceptor(mapping=mapping, router=router, bind_host="127.0.0.1", bind_port=0)
     await acceptor.start()
-    server = acceptor._server  # noqa: SLF001 — test helper
+    server = acceptor._server
     assert server is not None
     sock = server.sockets[0]
     port = sock.getsockname()[1]

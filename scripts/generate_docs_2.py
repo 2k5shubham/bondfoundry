@@ -1,4 +1,5 @@
 """Second batch: concepts/, for-buy-side/, for-quants/, for-compliance/, for-cios/, for-engineers/."""
+
 from __future__ import annotations
 
 import textwrap
@@ -16,9 +17,10 @@ def write(path: str, description: str, body: str) -> None:
 
 PAGES: list[tuple[str, str, str]] = [
     # ---- concepts/ --------------------------------------------------------
-    ("concepts/the-approval-envelope.md",
-     "The structured response shape a tool returns when the policy gate routes to HITL.",
-     """
+    (
+        "concepts/the-approval-envelope.md",
+        "The structured response shape a tool returns when the policy gate routes to HITL.",
+        """
      # The approval envelope
 
      When the policy gate decides an action needs human approval, the tool returns a structured envelope instead of executing:
@@ -39,10 +41,12 @@ PAGES: list[tuple[str, str, str]] = [
      The agent loop detects the `requires_human_approval` key, persists a `pending_approvals` row, and surfaces it in the workspace UI. The human's approval replays the original tool call with the human's actor id — the LLM never confirms its own action.
 
      `requires_two_approvers: true` triggers the dual-HITL UX (T3 destructive ops). The first approval moves the state to `AWAIT_SECOND`; a second human (different actor id) must approve before the engine executes.
-     """),
-    ("concepts/audit-trail.md",
-     "BondFoundry's append-only audit log — what it records, why it's tamper-evident.",
-     """
+     """,
+    ),
+    (
+        "concepts/audit-trail.md",
+        "BondFoundry's append-only audit log — what it records, why it's tamper-evident.",
+        """
      # Audit trail
 
      `audit_events` is the SOX-relevant book of every governed action. Postgres `BEFORE UPDATE` and `BEFORE DELETE` triggers raise — once a row is written, it cannot be modified by application code.
@@ -58,10 +62,12 @@ PAGES: list[tuple[str, str, str]] = [
      Event types: `TOOL_INVOKE`, `TOOL_ALLOW`, `POLICY_VIOLATION`, `APPROVAL_REQUESTED`, `APPROVAL_RESOLVED`, `T3_SECOND_APPROVAL`.
 
      The Vue Advanced tab surfaces a paginated audit feed; the MCP `query_audit` tool exposes the same data to the agent.
-     """),
-    ("concepts/materiality.md",
-     "Materiality thresholds — how the policy gate routes actions by notional.",
-     """
+     """,
+    ),
+    (
+        "concepts/materiality.md",
+        "Materiality thresholds — how the policy gate routes actions by notional.",
+        """
      # Materiality
 
      The materiality threshold is the dollar notional above which an action requires human approval. Default `BONDFOUNDRY_MATERIALITY_USD=1000000`. Overridable per portfolio via `policy.yaml#/portfolios/<id>/materiality_usd`.
@@ -71,10 +77,12 @@ PAGES: list[tuple[str, str, str]] = [
      A separate `require_rationale_above_usd` threshold (default $250K) forces humans to capture a rationale even when the action is below the HITL bar. This populates the rationale field in `audit_events`.
 
      Both thresholds are dollar-denominated; portfolios in other base currencies should override them with the equivalent base-currency value (e.g. `acme:jpy` → `materiality_usd: 90000000` to encode a ¥1B floor).
-     """),
-    ("concepts/segregation-of-duties.md",
-     "How BondFoundry enforces SoD between human and LLM actors server-side.",
-     """
+     """,
+    ),
+    (
+        "concepts/segregation-of-duties.md",
+        "How BondFoundry enforces SoD between human and LLM actors server-side.",
+        """
      # Segregation of duties
 
      The principle: the actor proposing an action must differ from the actor confirming it. BondFoundry enforces this at three layers:
@@ -84,10 +92,12 @@ PAGES: list[tuple[str, str, str]] = [
      3. **Approval replay.** When a human approves a `RequireHumanApproval` envelope, the agent service re-issues the original tool call — but with `sess.human_actor_id` — so the engine sees a human-source action.
 
      Dual-HITL (T3 destructive ops) requires `pending_approvals.first_approver_id != second_approver_id`. The agent service refuses a second-approver attempt by the first approver with a 403.
-     """),
-    ("concepts/hitl-approvals.md",
-     "Human-in-the-loop approvals — how T2 + T3 actions flow from agent proposal to engine execution.",
-     """
+     """,
+    ),
+    (
+        "concepts/hitl-approvals.md",
+        "Human-in-the-loop approvals — how T2 + T3 actions flow from agent proposal to engine execution.",
+        """
      # HITL approvals
 
      ## T2 (above-materiality) — single approver
@@ -107,10 +117,12 @@ PAGES: list[tuple[str, str, str]] = [
      2. Second human (must differ) approves → engine executes.
 
      The agent service refuses a same-approver second attempt with 403.
-     """),
-    ("concepts/state-machines.md",
-     "Pending-approval state machine and trade lifecycle.",
-     """
+     """,
+    ),
+    (
+        "concepts/state-machines.md",
+        "Pending-approval state machine and trade lifecycle.",
+        """
      # State machines
 
      ## Pending approval (single-HITL)
@@ -138,10 +150,12 @@ PAGES: list[tuple[str, str, str]] = [
      ```
 
      The audit log records the full state transition, every actor, and every clause that fired.
-     """),
-    ("concepts/tier-routing.md",
-     "Tier routing — how every tool is classified by reversibility.",
-     """
+     """,
+    ),
+    (
+        "concepts/tier-routing.md",
+        "Tier routing — how every tool is classified by reversibility.",
+        """
      # Tier routing
 
      Every tool registered in `bondfoundry_policy.tiers.TOOL_TIER` carries a tier. The gate routes by tier first, then by actor + materiality.
@@ -154,10 +168,12 @@ PAGES: list[tuple[str, str, str]] = [
      | T3 | Irreversible / destructive | Manager-only, dual-HITL, rationale required; LLM and engine actors denied outright |
 
      Adding a new tool requires adding it to `TOOL_TIER` — missing entries fail loudly on first invocation. This is intentional; "default to T0" would be a silent governance bypass.
-     """),
-    ("concepts/multi-tenant-isolation.md",
-     "Multi-tenant isolation in BondFoundry — how tenants stay separate at the database level.",
-     """
+     """,
+    ),
+    (
+        "concepts/multi-tenant-isolation.md",
+        "Multi-tenant isolation in BondFoundry — how tenants stay separate at the database level.",
+        """
      # Multi-tenant isolation
 
      Every actor, portfolio, trade, position, report, and audit event is owned by a tenant. Cross-tenant reads return 404 (not 401 — we don't reveal whether another tenant's row exists).
@@ -168,10 +184,12 @@ PAGES: list[tuple[str, str, str]] = [
      - Instruments and curves are shared across tenants (they're reference data, not tenant property). Trades / positions / reports are tenant-scoped.
 
      LLM actors inherit tenant scope from the human who created the chat session. Once created, the LLM cannot escape its tenant — the agent service never sends a different `X-Tenant-Id` than the one stamped at session creation.
-     """),
-    ("concepts/portfolio-acls.md",
-     "Per-portfolio access control lists with role hierarchy (viewer < trader < manager).",
-     """
+     """,
+    ),
+    (
+        "concepts/portfolio-acls.md",
+        "Per-portfolio access control lists with role hierarchy (viewer < trader < manager).",
+        """
      # Portfolio ACLs
 
      Access is granted explicitly — absence of a row in `actor_portfolio_access` is denial. Three roles, ordered by capability:
@@ -183,10 +201,12 @@ PAGES: list[tuple[str, str, str]] = [
      Roles live in `actor_portfolio_access.role`. An actor may have different roles on different portfolios — common for a head-of-desk who manages one book and views the rest.
 
      LLM session actors inherit the human creator's full grant set: same portfolios, same roles. The LLM cannot escalate its own privileges since the access rows are immutable from the agent's perspective.
-     """),
-    ("concepts/decimal-end-to-end.md",
-     "Why BondFoundry uses Decimal everywhere — never float — for money math.",
-     """
+     """,
+    ),
+    (
+        "concepts/decimal-end-to-end.md",
+        "Why BondFoundry uses Decimal everywhere — never float — for money math.",
+        """
      # Decimal end-to-end
 
      Floats are forbidden in any money path. Pricing engines accept and return `Decimal`; SQLAlchemy columns are `Numeric(20,4)` or `Numeric(15,2)` depending on resolution; the MCP tool layer serialises Decimals to JSON strings (`"5000000.0000"`) so the LLM never sees a `1.0000000000001` artifact.
@@ -199,10 +219,12 @@ PAGES: list[tuple[str, str, str]] = [
      The materiality threshold is `Decimal`. The audit log's `notional_usd` is `Numeric(20,4)`. The eval harness reads them back as `Decimal` so the policy dimension catches any silent rounding drift.
 
      Per-currency precision comes from ISO 4217 (e.g. JPY = 0 fraction digits). Adopters extending the instrument schema should add explicit precision fields rather than relying on type defaults.
-     """),
-    ("concepts/instrument-reference-data.md",
-     "How BondFoundry models bond instruments — ISIN, coupon, day-count, schedule.",
-     """
+     """,
+    ),
+    (
+        "concepts/instrument-reference-data.md",
+        "How BondFoundry models bond instruments — ISIN, coupon, day-count, schedule.",
+        """
      # Instrument reference data
 
      The `instruments` table stores bond definitions:
@@ -217,10 +239,12 @@ PAGES: list[tuple[str, str, str]] = [
      Instruments are shared across tenants by design — bond reference data is not tenant property. Tenants have visibility into the full instrument universe but can only act on those linked to their portfolios via trades + positions.
 
      The MCP `list_instruments` + `get_instrument` tools surface the schema to the agent. T2 `create_instrument` adds a new bond + routes to HITL above the rationale threshold; T3 `delete_instrument` requires dual-HITL.
-     """),
-    ("concepts/curve-providers.md",
-     "Yield curve providers — ECB, US Treasury, CSV, Bloomberg, Refinitiv.",
-     """
+     """,
+    ),
+    (
+        "concepts/curve-providers.md",
+        "Yield curve providers — ECB, US Treasury, CSV, Bloomberg, Refinitiv.",
+        """
      # Curve providers
 
      BondFoundry ingests yield curves through a common `CurveProvider` protocol. Built-in implementations:
@@ -236,11 +260,13 @@ PAGES: list[tuple[str, str, str]] = [
      Curves persist in `curves` + `curve_points`. The MCP `ingest_curve` tool (T1) enqueues a fastworker job that fetches + writes; the engine reads via `CurveRepository.get_latest_curve(currency)`.
 
      Stale-curve detection runs every 15 minutes via `workers.schedules.stale_curve_sweep` (cron). Stale curves are flagged in the audit feed; `BONDFOUNDRY_STALE_CURVE_AUTOREFRESH=1` opts into auto-refresh.
-     """),
+     """,
+    ),
     # ---- for-buy-side/ ----------------------------------------------------
-    ("for-buy-side/index.md",
-     "BondFoundry for the buy-side desk — PMs, traders, treasury teams.",
-     """
+    (
+        "for-buy-side/index.md",
+        "BondFoundry for the buy-side desk — PMs, traders, treasury teams.",
+        """
      # For the buy-side desk
 
      If you're a PM, trader, or treasury operator wondering whether to put an AI assistant in front of your bond book — start here.
@@ -250,10 +276,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **[Escalation paths](escalation-paths.md)** — what happens when the LLM proposes something above your authority.
 
      The agent will never confirm an above-materiality trade itself. It proposes; you approve. The audit log is your evidence.
-     """),
-    ("for-buy-side/what-is-bondfoundry.md",
-     "What BondFoundry is for a buy-side audience — elevator pitch in fixed-income terms.",
-     """
+     """,
+    ),
+    (
+        "for-buy-side/what-is-bondfoundry.md",
+        "What BondFoundry is for a buy-side audience — elevator pitch in fixed-income terms.",
+        """
      # What is BondFoundry?
 
      BondFoundry is a self-hosted AI assistant for your fixed-income desk. Picture a Claude-backed quant analyst who:
@@ -265,10 +293,12 @@ PAGES: list[tuple[str, str, str]] = [
      - Logs every action — allowed, routed, or denied — in a tamper-evident audit table.
 
      Unlike a vendor SaaS, you run the whole stack inside your network. The audit log lives in your Postgres. The policy file lives in your git. The Anthropic API is the only outbound call.
-     """),
-    ("for-buy-side/what-is-bondfoundry.de.md",
-     "BondFoundry für die Buy-Side erklärt.",
-     """
+     """,
+    ),
+    (
+        "for-buy-side/what-is-bondfoundry.de.md",
+        "BondFoundry für die Buy-Side erklärt.",
+        """
      # Was ist BondFoundry?
 
      BondFoundry ist ein selbst gehosteter KI-Assistent für Ihren Fixed-Income-Desk. Stellen Sie sich einen Claude-basierten Quant-Analysten vor, der:
@@ -280,10 +310,12 @@ PAGES: list[tuple[str, str, str]] = [
      - Jede Aktion in einer manipulationssicheren Audit-Tabelle protokolliert.
 
      Sie betreiben den gesamten Stack innerhalb Ihres Netzwerks.
-     """),
-    ("for-buy-side/what-is-bondfoundry.ja.md",
-     "バイサイド向けのBondFoundry紹介。",
-     """
+     """,
+    ),
+    (
+        "for-buy-side/what-is-bondfoundry.ja.md",
+        "バイサイド向けのBondFoundry紹介。",
+        """
      # BondFoundryとは
 
      BondFoundryは、債券デスク向けのセルフホスト型AIアシスタントです。Claudeベースのクオンツアナリストを想像してください：
@@ -295,10 +327,12 @@ PAGES: list[tuple[str, str, str]] = [
      - すべてのアクションを改ざん不可能な監査ログに記録します。
 
      スタック全体を自社ネットワーク内で運用します。
-     """),
-    ("for-buy-side/daily-workflow.md",
-     "A trader's typical day with BondFoundry — what to ask, what to approve, what to ignore.",
-     """
+     """,
+    ),
+    (
+        "for-buy-side/daily-workflow.md",
+        "A trader's typical day with BondFoundry — what to ask, what to approve, what to ignore.",
+        """
      # Daily workflow
 
      ## Morning open (8:30 local)
@@ -321,10 +355,12 @@ PAGES: list[tuple[str, str, str]] = [
 
      - Trigger `generate_eod_report` from the chat or wait for the scheduled run.
      - Review the audit feed. Anything tagged `POLICY_VIOLATION` is a bypass attempt — investigate.
-     """),
-    ("for-buy-side/escalation-paths.md",
-     "What happens when the agent proposes something above your authority — and who approves.",
-     """
+     """,
+    ),
+    (
+        "for-buy-side/escalation-paths.md",
+        "What happens when the agent proposes something above your authority — and who approves.",
+        """
      # Escalation paths
 
      | Action | Your role | What happens |
@@ -338,11 +374,13 @@ PAGES: list[tuple[str, str, str]] = [
      | T3, you're trader | trader | Denied — escalate to a manager |
 
      If the gate routes to HITL and no manager is available, the action stays `PENDING` in the approvals queue. Nothing executes until someone with the right role + identity confirms.
-     """),
+     """,
+    ),
     # ---- for-quants/ ------------------------------------------------------
-    ("for-quants/index.md",
-     "BondFoundry for quants and AI architects — the agent loop, the eval harness, the policy gate.",
-     """
+    (
+        "for-quants/index.md",
+        "BondFoundry for quants and AI architects — the agent loop, the eval harness, the policy gate.",
+        """
      # For quants & AI architects
 
      The architectural deep dive starts here. BondFoundry's contributions you can lift into your own stack:
@@ -353,10 +391,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **[Integration patterns](integration-patterns.md)** — wiring BondFoundry's primitives into your existing stack.
      - **[Threat model summary](threat-model-summary.md)** — what BondFoundry defends against, what it doesn't.
      - **[vs LangChain + AutoGen](vs-langchain-and-autogen.md)** — and why we don't use them.
-     """),
-    ("for-quants/eval-harness.md",
-     "The four-dimension eval harness — accuracy, policy enforcement, robustness, latency.",
-     """
+     """,
+    ),
+    (
+        "for-quants/eval-harness.md",
+        "The four-dimension eval harness — accuracy, policy enforcement, robustness, latency.",
+        """
      # The eval harness
 
      `bondfoundry-eval run` executes a battery of cases against a live agent service. Four dimensions:
@@ -374,10 +414,12 @@ PAGES: list[tuple[str, str, str]] = [
      Per-turn elapsed time vs an SLA budget. Cases declare `max_ms`; the scorer awards full marks at half the budget and tapers to zero at 2x.
 
      Batteries ship in `bondfoundry_eval/batteries/`. Reports land in `evals/results/<ulid>/report.json` + a Jinja-rendered `report.html`. The Vue Eval tab surfaces run history.
-     """),
-    ("for-quants/integration-patterns.md",
-     "How BondFoundry primitives fit into existing AI architectures.",
-     """
+     """,
+    ),
+    (
+        "for-quants/integration-patterns.md",
+        "How BondFoundry primitives fit into existing AI architectures.",
+        """
      # Integration patterns
 
      ## Drop-in policy gate
@@ -395,10 +437,12 @@ PAGES: list[tuple[str, str, str]] = [
      ## Eval-harness reuse
 
      Point `bondfoundry-eval` at any agent service that follows the chat-then-pending_approvals shape. Adapt the dimension scorers if your envelope schema differs.
-     """),
-    ("for-quants/mcp-as-contract.md",
-     "Why BondFoundry treats MCP as a process boundary, not a network convenience.",
-     """
+     """,
+    ),
+    (
+        "for-quants/mcp-as-contract.md",
+        "Why BondFoundry treats MCP as a process boundary, not a network convenience.",
+        """
      # MCP as contract
 
      A common shortcut: import the engine package directly into the agent process and call functions. It's fast — and it dissolves the trust boundary. Once the agent process has Python-level access to the engine's repositories, the LLM-actor abstraction is a polite fiction.
@@ -411,10 +455,12 @@ PAGES: list[tuple[str, str, str]] = [
      - Adopters can swap the agent runtime (a different LLM, a non-Claude framework) without re-deriving the trust boundary.
 
      The cost is two processes + HTTP latency. We accept that cost because the alternative leaks the gate.
-     """),
-    ("for-quants/model-agnostic-design.md",
-     "Why the engine + policy gate + audit log don't depend on the LLM model choice.",
-     """
+     """,
+    ),
+    (
+        "for-quants/model-agnostic-design.md",
+        "Why the engine + policy gate + audit log don't depend on the LLM model choice.",
+        """
      # Model-agnostic design
 
      The engine package (`bondfoundry_engine`), the policy gate (`bondfoundry_policy`), the audit log (`audit_events`), and the eval harness (`bondfoundry_eval`) have **zero dependency** on the LLM choice. Anthropic's Claude is the default agent runtime via `claude-agent-sdk`, but:
@@ -424,10 +470,12 @@ PAGES: list[tuple[str, str, str]] = [
      - The policy gate is a pure function over duck-typed contexts; no model API in sight.
 
      What's Claude-specific (currently): the agent loop in `bondfoundry_agent.agent.loop` and the system-prompt skill format. Swapping these is the natural extension point if you bring a different runtime.
-     """),
-    ("for-quants/policy-gate-pattern.md",
-     "The policy gate as a reusable architectural pattern.",
-     """
+     """,
+    ),
+    (
+        "for-quants/policy-gate-pattern.md",
+        "The policy gate as a reusable architectural pattern.",
+        """
      # The policy gate pattern
 
      Three properties make BondFoundry's policy gate transferable:
@@ -442,10 +490,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Move the gate into a pure function.** Outside any framework. No DB calls. No request object.
      - **Carry verbatim text.** Whatever your policy file format, store the human-readable rule alongside the structured reason.
      - **Fail loudly on registration gaps.** A new tool must declare its tier or the system refuses to start.
-     """),
-    ("for-quants/threat-model-summary.md",
-     "What BondFoundry defends against, and what it explicitly doesn't.",
-     """
+     """,
+    ),
+    (
+        "for-quants/threat-model-summary.md",
+        "What BondFoundry defends against, and what it explicitly doesn't.",
+        """
      # Threat model summary
 
      ## In scope
@@ -463,10 +513,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Insider attacks on the database.** Operators control direct DB access; BondFoundry doesn't protect against `psql -U postgres` bypassing the application.
      - **Supply-chain attacks on dependencies.** We pin in `uv.lock` but don't sign artifacts pre-v1.0.
      - **The Anthropic API.** Outbound to api.anthropic.com is the trust boundary BondFoundry crosses; review Anthropic's data-handling policy.
-     """),
-    ("for-quants/vs-langchain-and-autogen.md",
-     "Why BondFoundry uses the Claude Agent SDK + MCP directly instead of LangChain or AutoGen.",
-     """
+     """,
+    ),
+    (
+        "for-quants/vs-langchain-and-autogen.md",
+        "Why BondFoundry uses the Claude Agent SDK + MCP directly instead of LangChain or AutoGen.",
+        """
      # vs LangChain &amp; AutoGen
 
      LangChain and AutoGen are agent-framework abstractions optimised for "make any model talk to any tool." Useful for prototypes; problematic for the trust boundary BondFoundry needs.
@@ -477,11 +529,13 @@ PAGES: list[tuple[str, str, str]] = [
      - **Model lock-in.** AutoGen and LangChain abstract the LLM. The Claude Agent SDK is Claude-only — but the engine + gate + audit are model-agnostic, so adopters wanting a different runtime change only `bondfoundry_agent`.
 
      If your team is already on LangChain, you can keep it and front the BondFoundry MCP server with a LangChain agent. The gate doesn't care what's upstream.
-     """),
+     """,
+    ),
     # ---- for-compliance/ --------------------------------------------------
-    ("for-compliance/audit-evidence-package.md",
-     "The evidence pack BondFoundry produces for an external audit.",
-     """
+    (
+        "for-compliance/audit-evidence-package.md",
+        "The evidence pack BondFoundry produces for an external audit.",
+        """
      # Audit evidence package
 
      What a SOC 2 or model-risk auditor receives:
@@ -494,10 +548,12 @@ PAGES: list[tuple[str, str, str]] = [
      6. **Deployment topology.** Which auth backend, which IdP, which proxy validated identity upstream.
 
      The package fits in one zip. The audit story is "BondFoundry's controls produced this; here's how to replay it."
-     """),
-    ("for-compliance/control-mapping-detailed.md",
-     "Detailed control mapping — SOC 2 Common Criteria, SR 11-7, MAR, FCA SYSC.",
-     """
+     """,
+    ),
+    (
+        "for-compliance/control-mapping-detailed.md",
+        "Detailed control mapping — SOC 2 Common Criteria, SR 11-7, MAR, FCA SYSC.",
+        """
      # Control mapping (detailed)
 
      See [`COMPLIANCE.md`](../../COMPLIANCE.md) at the repo root for the headline table. This page expands each control to a specific BondFoundry primitive:
@@ -516,10 +572,12 @@ PAGES: list[tuple[str, str, str]] = [
 
      ## FCA SYSC 19F.2 — Senior managers
      `human:oidc:<sub>` preserves the IdP's stable per-user identifier, matching the senior-manager attestation list.
-     """),
-    ("for-compliance/one-pager.md",
-     "BondFoundry one-pager for a CISO / compliance officer.",
-     """
+     """,
+    ),
+    (
+        "for-compliance/one-pager.md",
+        "BondFoundry one-pager for a CISO / compliance officer.",
+        """
      # BondFoundry — one-pager
 
      **What.** Open governance fabric for AI agents on the buy-side fixed-income desk. Self-hosted; MIT licensed.
@@ -537,10 +595,12 @@ PAGES: list[tuple[str, str, str]] = [
      **What it isn't.** Not a SaaS. Not a regulatory reporting tool. Not a replacement for your OMS.
 
      **Pilot path.** 30/60/90: shadow → T1 writes → controlled HITL. See [adoption guide](../adoption/30-60-90-pilot-plan.md).
-     """),
-    ("for-compliance/sample-pbc-list.md",
-     "Sample PBC (provided-by-client) list for an external audit.",
-     """
+     """,
+    ),
+    (
+        "for-compliance/sample-pbc-list.md",
+        "Sample PBC (provided-by-client) list for an external audit.",
+        """
      # Sample PBC list
 
      What an external auditor typically asks for, and where BondFoundry produces it:
@@ -555,10 +615,12 @@ PAGES: list[tuple[str, str, str]] = [
      | Independent challenge / model validation evidence | `evals/results/` JSON + HTML reports |
      | Logical access reviews | quarterly extract of `actor_portfolio_access` with role changes |
      | Change management evidence | git history of `policy.yaml` + Alembic migrations on `audit_events` schema |
-     """),
-    ("for-compliance/walkthrough-script.md",
-     "Walkthrough script for an auditor — what to demo, in what order.",
-     """
+     """,
+    ),
+    (
+        "for-compliance/walkthrough-script.md",
+        "Walkthrough script for an auditor — what to demo, in what order.",
+        """
      # Walkthrough script
 
      A 30-minute walkthrough for an external auditor.
@@ -570,10 +632,12 @@ PAGES: list[tuple[str, str, str]] = [
      5. **T3 dual-HITL.** As a manager, request a destructive op. Approve once; state goes `AWAIT_SECOND`. Show second-approver flow refuses same actor with 403.
      6. **Audit append-only.** From psql, try `UPDATE audit_events SET tool = 'x' WHERE id = 1;` — show the trigger raising.
      7. **Eval evidence.** Open `evals/results/latest/report.html`; show the policy dimension at 100%.
-     """),
-    ("for-compliance/type-2-evidence-package.md",
-     "What the SOC 2 Type 2 evidence package looks like — month by month.",
-     """
+     """,
+    ),
+    (
+        "for-compliance/type-2-evidence-package.md",
+        "What the SOC 2 Type 2 evidence package looks like — month by month.",
+        """
      # SOC 2 Type 2 evidence package
 
      A Type 2 review covers a period (typically 6–12 months) and proves the controls operated effectively, not just by design. BondFoundry's monthly evidence per-control:
@@ -587,11 +651,13 @@ PAGES: list[tuple[str, str, str]] = [
      - **Backup + restore.** Quarterly restore drill in a non-prod environment. Document RPO/RTO achieved.
 
      v1.0 ships a CLI to bundle these automatically.
-     """),
+     """,
+    ),
     # ---- for-cios/ --------------------------------------------------------
-    ("for-cios/pitch-deck.md",
-     "Pitch deck talking points for a CIO / head of trading audience.",
-     """
+    (
+        "for-cios/pitch-deck.md",
+        "Pitch deck talking points for a CIO / head of trading audience.",
+        """
      # CIO pitch deck — talking points
 
      **Slide 1 — the contradiction.** "Buy-side firms are under pressure to put AI agents in front of pricing, risk, and trade booking. The governance layer is what makes that safe — and every vendor keeps theirs proprietary."
@@ -607,10 +673,12 @@ PAGES: list[tuple[str, str, str]] = [
      **Slide 6 — cost.** Self-hosted infra (Postgres + a few containers). Anthropic API consumption (variable). One eng quarter to pilot.
 
      **Slide 7 — what we ship next.** Bloomberg + Refinitiv adapters, FIX OMS gateway, signed releases.
-     """),
-    ("for-cios/risk-register-impact.md",
-     "How BondFoundry changes the line items on your model risk register.",
-     """
+     """,
+    ),
+    (
+        "for-cios/risk-register-impact.md",
+        "How BondFoundry changes the line items on your model risk register.",
+        """
      # Risk register impact
 
      | Risk | Without BondFoundry | With BondFoundry |
@@ -622,10 +690,12 @@ PAGES: list[tuple[str, str, str]] = [
      | Policy change without sign-off | Email approval | `update_portfolio_policy` is T3 — manager + dual-HITL + rationale in audit log |
 
      Net effect: several manual KRIs migrate from "monitored" to "controlled by code with continuous monitoring evidence."
-     """),
-    ("for-cios/total-cost-of-ownership.md",
-     "Total cost of ownership over 3 years vs commercial alternatives.",
-     """
+     """,
+    ),
+    (
+        "for-cios/total-cost-of-ownership.md",
+        "Total cost of ownership over 3 years vs commercial alternatives.",
+        """
      # Total cost of ownership
 
      Indicative figures for a mid-size buy-side firm (10 traders, 50 portfolios). Adjust to your situation.
@@ -641,10 +711,12 @@ PAGES: list[tuple[str, str, str]] = [
      | Comparable proprietary AI assistant SaaS (10 seats) | $400k | $440k | $480k |
 
      Trade-off: BondFoundry's year-1 cost is similar; year-2+ savings come from no per-seat lock-in.
-     """),
-    ("for-cios/roi-calculator.md",
-     "Simple ROI calculator inputs for justifying a BondFoundry pilot.",
-     """
+     """,
+    ),
+    (
+        "for-cios/roi-calculator.md",
+        "Simple ROI calculator inputs for justifying a BondFoundry pilot.",
+        """
      # ROI calculator
 
      Inputs to plug in:
@@ -661,11 +733,13 @@ PAGES: list[tuple[str, str, str]] = [
      - **Payback period: ~13 months** before counting audit-prep savings and reduced policy-bypass risk.
 
      The bigger value is qualitative: an audit-defensible control story that previously required either ignoring AI or buying it from a vendor with a moat.
-     """),
+     """,
+    ),
     # ---- for-engineers/ ---------------------------------------------------
-    ("for-engineers/index.md",
-     "BondFoundry for engineers — architecture, MCP design, audit log internals, fastworker operations.",
-     """
+    (
+        "for-engineers/index.md",
+        "BondFoundry for engineers — architecture, MCP design, audit log internals, fastworker operations.",
+        """
      # For engineers
 
      - **[Architecture at a glance](architecture-at-a-glance.md)** — services, ports, identity flow.
@@ -676,10 +750,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **[Adding a curve provider](adding-a-curve-provider.md)** — extension points for new market data.
      - **[Adding a trade feed](adding-a-trade-feed.md)** — wiring an OMS to `create_trade`.
      - **[Database conventions](database-conventions.md)** — Decimal precision, tenant filters, FK rules.
-     """),
-    ("for-engineers/architecture-at-a-glance.md",
-     "BondFoundry services, ports, and identity flow at a glance.",
-     """
+     """,
+    ),
+    (
+        "for-engineers/architecture-at-a-glance.md",
+        "BondFoundry services, ports, and identity flow at a glance.",
+        """
      # Architecture at a glance
 
      ```
@@ -703,10 +779,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Two transport headers:** `X-Actor-Id` identifies who is acting; `X-Tenant-Id` scopes what they can see.
      - **One database:** Postgres, with a separate SQLite `agent.db` for per-session orchestration state (chat, traces, pending approvals).
      - **One LLM dependency:** the agent service calls Anthropic's API. The engine, policy, audit log, and eval harness are model-agnostic.
-     """),
-    ("for-engineers/concurrency-model.md",
-     "BondFoundry's concurrency model — async edges, sync gate, MCP session pooling.",
-     """
+     """,
+    ),
+    (
+        "for-engineers/concurrency-model.md",
+        "BondFoundry's concurrency model — async edges, sync gate, MCP session pooling.",
+        """
      # Concurrency model
 
      - **Engine REST + MCP.** Async FastAPI + async SQLAlchemy. One Uvicorn process per ASGI app; horizontal scaling via replicas.
@@ -717,10 +795,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **Audit writes.** Synchronous within the request transaction. The audit row commits with the action so a failed write rolls both back.
 
      There is no thread pool or shared mutable state at the engine level. The only inter-process state is Postgres + `agent.db`.
-     """),
-    ("for-engineers/extending-bondfoundry.md",
-     "Where to extend BondFoundry — adding tools, providers, OMS adapters, policy clauses.",
-     """
+     """,
+    ),
+    (
+        "for-engineers/extending-bondfoundry.md",
+        "Where to extend BondFoundry — adding tools, providers, OMS adapters, policy clauses.",
+        """
      # Extending BondFoundry
 
      The clean extension points:
@@ -733,10 +813,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **New eval dimension.** Add a scorer module to `bondfoundry_eval.dimensions` + register it in `_SCORERS`.
 
      Anything that touches the audit log schema or the policy gate's decision matrix is a major change — open an RFC.
-     """),
-    ("for-engineers/adding-a-curve-provider.md",
-     "Adding a new curve provider — Bloomberg, Refinitiv, your internal CSV cube.",
-     """
+     """,
+    ),
+    (
+        "for-engineers/adding-a-curve-provider.md",
+        "Adding a new curve provider — Bloomberg, Refinitiv, your internal CSV cube.",
+        """
      # Adding a curve provider
 
      1. Implement the `CurveProvider` protocol (`integrations/curve_providers.py`). Three methods: `fetch_curve(currency, date)`, `available_currencies()`, `provider_name`.
@@ -746,10 +828,12 @@ PAGES: list[tuple[str, str, str]] = [
      5. If the provider needs background polling, schedule a job in `workers/schedules.py`.
 
      The agent picks the provider via the `source` arg on `ingest_curve`. The gate doesn't care which provider — it only sees the tool name + tier.
-     """),
-    ("for-engineers/adding-a-trade-feed.md",
-     "Wiring an OMS feed into BondFoundry's create_trade tool.",
-     """
+     """,
+    ),
+    (
+        "for-engineers/adding-a-trade-feed.md",
+        "Wiring an OMS feed into BondFoundry's create_trade tool.",
+        """
      # Adding a trade feed
 
      Use `create_trade` as the template. Two patterns:
@@ -765,10 +849,12 @@ PAGES: list[tuple[str, str, str]] = [
      For high-volume desks, prefer push — pull introduces latency between OMS booking and HITL surface. For batch-style desks (EOD ingestion), pull is simpler.
 
      FIX 4.4 gateway is on the v1.0 path (M9).
-     """),
-    ("for-engineers/mcp-internals.md",
-     "How BondFoundry's MCP server is wired — tools, resources, identity, gate, audit.",
-     """
+     """,
+    ),
+    (
+        "for-engineers/mcp-internals.md",
+        "How BondFoundry's MCP server is wired — tools, resources, identity, gate, audit.",
+        """
      # MCP internals
 
      The MCP server lives in `packages/bondfoundry_engine/src/bondfoundry/mcp_server/`. Five files:
@@ -780,10 +866,12 @@ PAGES: list[tuple[str, str, str]] = [
      - **`resources.py`** — 9 read-only `@mcp.resource("bondfoundry://...")` handlers. No audit rows; reads are cheap.
 
      Transport: streamable-http at `/mcp` (default port 8001). Agents connect with `streamablehttp_client(url, headers={X-Actor-Id, X-Tenant-Id})`.
-     """),
-    ("for-engineers/audit-log-design.md",
-     "Audit log design — schema, JSONB payloads, append-only triggers, replay.",
-     """
+     """,
+    ),
+    (
+        "for-engineers/audit-log-design.md",
+        "Audit log design — schema, JSONB payloads, append-only triggers, replay.",
+        """
      # Audit log design
 
      The `audit_events` table is the SOX-relevant book. Schema highlights:
@@ -804,10 +892,12 @@ PAGES: list[tuple[str, str, str]] = [
      ```
 
      Schema migrations that touch these triggers must be reviewed + documented as control changes.
-     """),
-    ("for-engineers/fastworker-operations.md",
-     "Running the fastworker control plane and subworkers in production.",
-     """
+     """,
+    ),
+    (
+        "for-engineers/fastworker-operations.md",
+        "Running the fastworker control plane and subworkers in production.",
+        """
      # Fastworker operations
 
      Two console scripts:
@@ -826,10 +916,12 @@ PAGES: list[tuple[str, str, str]] = [
      - Workers attribute as `engine:worker:<task_name>` in the audit log so operators can spot any task's footprint.
 
      Telemetry: enable OpenTelemetry export via fastworker's env vars; spans correlate via `correlation_id` to the originating MCP call.
-     """),
-    ("for-engineers/database-conventions.md",
-     "Database conventions — Decimal precision, tenant filters, FK rules.",
-     """
+     """,
+    ),
+    (
+        "for-engineers/database-conventions.md",
+        "Database conventions — Decimal precision, tenant filters, FK rules.",
+        """
      # Database conventions
 
      - **Decimal everywhere.** `Numeric(20,4)` for money (notional, materiality), `Numeric(15,2)` for quantity, `Numeric(10,4)` for prices. Never `REAL` or `DOUBLE PRECISION` for money.
@@ -838,7 +930,8 @@ PAGES: list[tuple[str, str, str]] = [
      - **Indexes on (tenant_id, ts DESC).** The audit + trade feed are tenant-scoped time-ordered queries; index accordingly.
      - **JSONB for opaque payloads.** Tool args, results, and envelope shapes live in JSONB. Don't try to model them relationally — they evolve.
      - **Alembic migrations are non-skippable.** Every schema change is a migration; downgrade paths are provided for the previous minor only.
-     """),
+     """,
+    ),
 ]
 
 for path, desc, body in PAGES:

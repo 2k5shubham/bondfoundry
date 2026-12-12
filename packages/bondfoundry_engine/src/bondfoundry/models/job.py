@@ -13,6 +13,7 @@ from .base import Base
 
 class JobStatus(str, Enum):
     """Status of background job."""
+
     PENDING = "pending"
     RUNNING = "running"
     COMPLETED = "completed"
@@ -22,6 +23,7 @@ class JobStatus(str, Enum):
 
 class JobType(str, Enum):
     """Type of background job."""
+
     RUN_EOD = "run_eod"
     RUN_SCENARIO = "run_scenario"
     INGEST_CURVE = "ingest_curve"

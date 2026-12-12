@@ -113,7 +113,7 @@ class FrameworkRef:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "FrameworkRef":
+    def from_dict(cls, data: dict) -> FrameworkRef:
         return cls(
             framework=data.get("framework", "FINOS-AIGF"),
             version=data.get("version", "2.0"),

@@ -38,9 +38,7 @@ def test_execution_report_filled():
 
 
 def test_execution_report_pending_new():
-    decision = RouterDecision(
-        accepted=True, pending=True, approval_envelope={"approval_id": "A-9"}
-    )
+    decision = RouterDecision(accepted=True, pending=True, approval_envelope={"approval_id": "A-9"})
     msg = build_execution_report(
         sender_comp_id="BONDFOUNDRY",
         target_comp_id="OMS01",
@@ -59,9 +57,7 @@ def test_execution_report_pending_new():
 
 
 def test_execution_report_rejected():
-    decision = RouterDecision(
-        accepted=False, pending=False, reject_reason="INSUFFICIENT_ROLE"
-    )
+    decision = RouterDecision(accepted=False, pending=False, reject_reason="INSUFFICIENT_ROLE")
     msg = build_execution_report(
         sender_comp_id="BONDFOUNDRY",
         target_comp_id="OMS01",
@@ -92,9 +88,7 @@ def test_business_message_reject_shape():
 
 
 def test_logon_ack_shape():
-    msg = build_logon_ack(
-        sender_comp_id="BONDFOUNDRY", target_comp_id="OMS01", seq_num=1
-    )
+    msg = build_logon_ack(sender_comp_id="BONDFOUNDRY", target_comp_id="OMS01", seq_num=1)
     pairs = _fields(msg)
     assert pairs[FixField.MsgType] == "A"
     assert pairs[FixField.HeartBtInt] == "30"

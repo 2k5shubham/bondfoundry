@@ -3,8 +3,6 @@
 import json
 import logging
 
-import pytest
-
 from bondfoundry.logging import (
     CorrelationFilter,
     JSONFormatter,

@@ -21,9 +21,9 @@ class PositionResponse(BaseModel):
                 "cost_basis": 98.5,
                 "is_long": True,
                 "is_short": False,
-                "is_flat": False
+                "is_flat": False,
             }
-        }
+        },
     )
 
     id: int = Field(description="Internal position ID")
@@ -44,7 +44,9 @@ class PositionFilter(BaseModel):
 
     portfolio_id: str = Field(min_length=1, max_length=50, description="Portfolio to filter by")
     as_of: date | None = Field(default=None, description="Position date (defaults to latest)")
-    isin: str | None = Field(default=None, min_length=12, max_length=12, description="Filter by instrument")
+    isin: str | None = Field(
+        default=None, min_length=12, max_length=12, description="Filter by instrument"
+    )
     min_quantity: Decimal | None = Field(default=None, description="Minimum absolute quantity")
     active_only: bool = Field(default=False, description="Only return non-zero positions")
 

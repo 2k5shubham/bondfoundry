@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, Query, status
 
+from ...auth import ActorDep
 from ...domain.entities import YieldCurve
 from ...integrations import ECBCurveProvider, MockCurveProvider
 from ...models.curve import CurveSource, CurveType
@@ -20,7 +21,6 @@ from ...schemas import (
     PaginationParams,
 )
 from ..dependencies import CurveRepositoryDep
-from ...auth import ActorDep
 
 router = APIRouter(
     prefix="/curves",
@@ -54,7 +54,9 @@ async def list_curves(
             filters.date_from, filters.date_to, limit=pagination.limit
         )
     else:
-        curves = await repository.list_all(tenant_id=actor.tenant_id, limit=pagination.limit, offset=pagination.offset)
+        curves = await repository.list_all(
+            tenant_id=actor.tenant_id, limit=pagination.limit, offset=pagination.offset
+        )
 
     total = len(curves)
 
@@ -299,7 +301,7 @@ async def ingest_curve(
         return CurveIngestionResponse(
             success=False,
             curve_id=None,
-            message=f"Ingestion failed: {str(e)}",
+            message=f"Ingestion failed: {e!s}",
             points_count=0,
         )
 
@@ -314,9 +316,7 @@ async def ingest_curve(
 async def generate_mock_curve(
     currency: str = Query(min_length=3, max_length=3, description="Currency code"),
     curve_date: date | None = Query(default=None, description="Curve date"),
-    base_rate: Decimal | None = Query(
-        default=None, description="Base rate (e.g., 0.03 for 3%)"
-    ),
+    base_rate: Decimal | None = Query(default=None, description="Base rate (e.g., 0.03 for 3%)"),
     repository: CurveRepositoryDep = ...,  # type: ignore[assignment]
 ) -> CurveIngestionResponse:
     """Generate a mock curve for testing."""

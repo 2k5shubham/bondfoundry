@@ -45,9 +45,7 @@ class KafkaMessageBroker(MessageBroker):
             **kwargs: Additional Kafka configuration
         """
         if not KAFKA_AVAILABLE:
-            raise ImportError(
-                "Kafka support requires aiokafka. Install with: pip install aiokafka"
-            )
+            raise ImportError("Kafka support requires aiokafka. Install with: pip install aiokafka")
 
         super().__init__(connection_url, **kwargs)
         self.bootstrap_servers = connection_url.split(",")
@@ -208,14 +206,10 @@ class KafkaMessageBroker(MessageBroker):
                             # Commit offset on success
                             await consumer.commit()
                             message.status = MessageStatus.COMPLETED
-                            logger.debug(
-                                f"Processed message {message.id} from {topic}"
-                            )
+                            logger.debug(f"Processed message {message.id} from {topic}")
 
                         except Exception as e:
-                            logger.error(
-                                f"Error processing message from {topic}: {e}"
-                            )
+                            logger.error(f"Error processing message from {topic}: {e}")
                             # Don't commit - message will be redelivered
 
             except asyncio.CancelledError:
@@ -238,16 +232,11 @@ class KafkaMessageBroker(MessageBroker):
 
         if message.retry_count >= message.max_retries:
             message.status = MessageStatus.FAILED
-            logger.warning(
-                f"Message {message.id} failed after {message.retry_count} attempts"
-            )
+            logger.warning(f"Message {message.id} failed after {message.retry_count} attempts")
             # Could send to dead letter topic here
         else:
             message.status = MessageStatus.RETRYING
-            logger.info(
-                f"Message {message.id} will be redelivered, "
-                f"attempt {message.retry_count}"
-            )
+            logger.info(f"Message {message.id} will be redelivered, attempt {message.retry_count}")
 
     async def health_check(self) -> bool:
         """Check Kafka connection health."""

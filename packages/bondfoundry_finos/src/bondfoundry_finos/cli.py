@@ -10,7 +10,7 @@ from typing import Any
 import click
 
 from .badges import coverage_badge
-from .cross_framework import CROSS_FRAMEWORK_REFS, all_frameworks, enrich_framework_ref
+from .cross_framework import CROSS_FRAMEWORK_REFS, all_frameworks
 from .mapping import render_json as mapping_json
 from .mapping import render_markdown as mapping_markdown
 from .submission import render_all as render_submission
@@ -26,9 +26,7 @@ def main() -> None:
 
 
 @main.command()
-@click.option(
-    "--format", "fmt", type=click.Choice(["json", "markdown"]), default="markdown"
-)
+@click.option("--format", "fmt", type=click.Choice(["json", "markdown"]), default="markdown")
 @click.option(
     "--enrich/--no-enrich",
     default=True,
@@ -41,11 +39,9 @@ def mapping(fmt: str, enrich: bool, out: str | None) -> None:
         content = mapping_markdown()
     else:
         rows = mapping_json()
-        if enrich:
-            for r in rows:
-                # mapping rows refer to AIR-* ids only; we enrich the
-                # downstream framework_ref shape via the catalog instead.
-                pass
+        # ``--enrich`` is accepted for CLI compatibility: mapping rows refer
+        # to AIR-* ids only; the framework_ref shape is enriched via the
+        # catalog instead.
         content = json.dumps(rows, indent=2, sort_keys=True)
     if out:
         Path(out).write_text(content, encoding="utf-8")
@@ -118,13 +114,12 @@ def coverage(results_dir: str, threshold: float, out: str | None) -> None:
 
 @main.command("evidence-pack")
 @click.option("--period", default="30d", help="Time window for audit extract.")
-@click.option(
-    "--out", type=click.Path(), default="evidence", help="Output directory."
-)
+@click.option("--out", type=click.Path(), default="evidence", help="Output directory.")
 def evidence_pack(period: str, out: str) -> None:
     """Bundle audit + policy + eval + control mapping for an auditor."""
     import shutil
     import tarfile
+
     from ulid import ULID
 
     pack_id = str(ULID()).lower()
@@ -156,9 +151,7 @@ def evidence_pack(period: str, out: str) -> None:
         "frameworks_referenced": all_frameworks(),
         "files": [str(p.relative_to(pack_dir)) for p in pack_dir.rglob("*") if p.is_file()],
     }
-    (pack_dir / "manifest.json").write_text(
-        json.dumps(manifest, indent=2), encoding="utf-8"
-    )
+    (pack_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
     # 6. Tarball for handoff.
     tarball = pack_dir.with_suffix(".tar.gz")
@@ -238,22 +231,16 @@ def _verify_engine_chain(fixture: str | None) -> bool:
         for row in tenant_rows:
             expected = compute_row_hash(prev, row)
             if row.get("prev_hash") != prev:
-                click.echo(
-                    f"engine[{tenant}]: prev_hash mismatch at id={row['id']}"
-                )
+                click.echo(f"engine[{tenant}]: prev_hash mismatch at id={row['id']}")
                 all_ok = False
                 break
             if row.get("row_hash") != expected:
-                click.echo(
-                    f"engine[{tenant}]: row_hash mismatch at id={row['id']}"
-                )
+                click.echo(f"engine[{tenant}]: row_hash mismatch at id={row['id']}")
                 all_ok = False
                 break
             prev = row["row_hash"]
         if all_ok:
-            click.echo(
-                f"engine[{tenant}]: {len(tenant_rows)} rows verified, head={prev}"
-            )
+            click.echo(f"engine[{tenant}]: {len(tenant_rows)} rows verified, head={prev}")
     return all_ok
 
 
@@ -270,13 +257,9 @@ def _verify_agent_chain(db_path: str) -> bool:
     all_ok = True
     for r in results:
         if r.ok:
-            click.echo(
-                f"agent[{r.table}]: {r.rows} rows verified, head={r.head_hash}"
-            )
+            click.echo(f"agent[{r.table}]: {r.rows} rows verified, head={r.head_hash}")
         else:
-            click.echo(
-                f"agent[{r.table}]: divergence at id={r.first_divergent_id}"
-            )
+            click.echo(f"agent[{r.table}]: divergence at id={r.first_divergent_id}")
             all_ok = False
     return all_ok
 
@@ -286,20 +269,25 @@ def _verify_agent_chain(db_path: str) -> bool:
 
 @main.command("verify-restore")
 @click.option(
-    "--dump", type=click.Path(exists=True),
+    "--dump",
+    type=click.Path(exists=True),
     help="Path to the age-encrypted pg_dump produced by `make backup`.",
 )
 @click.option(
-    "--identity", type=click.Path(),
+    "--identity",
+    type=click.Path(),
     default=lambda: os.environ.get("BONDFOUNDRY_BACKUP_IDENTITY", ""),
     help="age identity file to decrypt the dump.",
 )
 @click.option(
-    "--postgres-image", default="postgres:16-alpine",
+    "--postgres-image",
+    default="postgres:16-alpine",
     help="Docker image used for the temporary restore target.",
 )
 @click.option(
-    "--report", type=click.Path(), default="evidence/verify-restore.json",
+    "--report",
+    type=click.Path(),
+    default="evidence/verify-restore.json",
     help="Where to write the restore-drill report.",
 )
 def verify_restore(dump: str | None, identity: str, postgres_image: str, report: str) -> None:
@@ -311,7 +299,7 @@ def verify_restore(dump: str | None, identity: str, postgres_image: str, report:
     """
     import shutil
     import subprocess
-    from datetime import datetime, UTC
+    from datetime import UTC, datetime
 
     result: dict[str, Any] = {
         "started_at": datetime.now(UTC).isoformat(),
@@ -357,13 +345,22 @@ def verify_restore(dump: str | None, identity: str, postgres_image: str, report:
     # Stage 3: spin up temp Postgres
     container = f"bf-restore-{int(datetime.now(UTC).timestamp())}"
     try:
-        subprocess.run([
-            "docker", "run", "-d", "--rm",
-            "--name", container,
-            "-e", "POSTGRES_PASSWORD=restore",
-            "-p", "55432:5432",
-            postgres_image,
-        ], check=True)
+        subprocess.run(
+            [
+                "docker",
+                "run",
+                "-d",
+                "--rm",
+                "--name",
+                container,
+                "-e",
+                "POSTGRES_PASSWORD=restore",
+                "-p",
+                "55432:5432",
+                postgres_image,
+            ],
+            check=True,
+        )
         _record("temp-pg", True, container)
     except subprocess.CalledProcessError as exc:
         _record("temp-pg", False, str(exc))
@@ -374,31 +371,58 @@ def verify_restore(dump: str | None, identity: str, postgres_image: str, report:
         # Stage 4: wait + restore
         click.echo("waiting for temp Postgres ...")
         subprocess.run(["docker", "exec", container, "pg_isready", "-t", "30"], check=True)
-        subprocess.run([
-            "pg_restore",
-            "-h", "localhost", "-p", "55432", "-U", "postgres",
-            "-d", "postgres",
-            "--clean", "--if-exists",
-            str(plain),
-        ], env={**os.environ, "PGPASSWORD": "restore"}, check=True)
+        subprocess.run(
+            [
+                "pg_restore",
+                "-h",
+                "localhost",
+                "-p",
+                "55432",
+                "-U",
+                "postgres",
+                "-d",
+                "postgres",
+                "--clean",
+                "--if-exists",
+                str(plain),
+            ],
+            env={**os.environ, "PGPASSWORD": "restore"},
+            check=True,
+        )
         _record("restore", True, "pg_restore succeeded")
 
         # Stage 5: alembic upgrade head against restored DB (catches stale dumps)
         click.echo("running alembic upgrade head against restored DB ...")
-        subprocess.run([
-            "alembic", "upgrade", "head",
-        ], env={
-            **os.environ,
-            "DATABASE_URL": "postgresql://postgres:restore@localhost:55432/postgres",
-        }, check=True, cwd="packages/bondfoundry_engine")
+        subprocess.run(
+            [
+                "alembic",
+                "upgrade",
+                "head",
+            ],
+            env={
+                **os.environ,
+                "DATABASE_URL": "postgresql://postgres:restore@localhost:55432/postgres",
+            },
+            check=True,
+            cwd="packages/bondfoundry_engine",
+        )
         _record("migrate", True, "alembic upgrade head ok")
 
         # Stage 6: chain verification — engine side
         click.echo("verifying audit hash chain ...")
-        subprocess.run([
-            "uv", "run", "bondfoundry-finos", "verify-chain", "--side", "engine",
-            "--engine-fixture", "scripts/fixtures/audit_chain.json",
-        ], check=True)
+        subprocess.run(
+            [
+                "uv",
+                "run",
+                "bondfoundry-finos",
+                "verify-chain",
+                "--side",
+                "engine",
+                "--engine-fixture",
+                "scripts/fixtures/audit_chain.json",
+            ],
+            check=True,
+        )
         _record("chain", True, "hash chain verified")
         result["ok"] = True
     except subprocess.CalledProcessError as exc:

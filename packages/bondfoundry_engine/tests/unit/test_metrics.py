@@ -1,7 +1,5 @@
 """Tests for Prometheus metrics module."""
 
-import pytest
-
 from bondfoundry.metrics import Counter, Gauge, Histogram, MetricsRegistry
 
 
@@ -105,8 +103,8 @@ class TestHistogram:
             buckets=[0.1, 0.5, 1.0],
         )
         histogram.observe(0.05)  # <= 0.1
-        histogram.observe(0.3)   # <= 0.5
-        histogram.observe(0.8)   # <= 1.0
+        histogram.observe(0.3)  # <= 0.5
+        histogram.observe(0.8)  # <= 1.0
 
         output = histogram.to_prometheus()
         # All 3 observations should be in the 1.0 bucket (cumulative)

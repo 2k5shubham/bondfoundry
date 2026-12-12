@@ -52,15 +52,11 @@ class Portfolio(BaseNoTimestamps):
 class ActorPortfolioAccess(BaseNoTimestamps):
     __tablename__ = "actor_portfolio_access"
 
-    actor_id: Mapped[str] = mapped_column(
-        String(200), ForeignKey("actors.id"), primary_key=True
-    )
+    actor_id: Mapped[str] = mapped_column(String(200), ForeignKey("actors.id"), primary_key=True)
     portfolio_id: Mapped[str] = mapped_column(
         String(128), ForeignKey("portfolios.id"), primary_key=True
     )
-    role: Mapped[PortfolioRole] = mapped_column(
-        SQLEnum(PortfolioRole), nullable=False
-    )
+    role: Mapped[PortfolioRole] = mapped_column(SQLEnum(PortfolioRole), nullable=False)
     granted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

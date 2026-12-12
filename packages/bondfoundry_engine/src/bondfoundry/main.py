@@ -64,18 +64,13 @@ def create_app() -> FastAPI:
         instrument_fastapi,
         instrument_httpx,
     )
+
     init_tracing("bondfoundry-engine-rest")
     instrument_httpx()
 
-    docs_url = (
-        None
-        if (settings.is_production and settings.disable_docs_in_production)
-        else "/docs"
-    )
+    docs_url = None if (settings.is_production and settings.disable_docs_in_production) else "/docs"
     redoc_url = (
-        None
-        if (settings.is_production and settings.disable_docs_in_production)
-        else "/redoc"
+        None if (settings.is_production and settings.disable_docs_in_production) else "/redoc"
     )
 
     app = FastAPI(
@@ -132,9 +127,7 @@ def create_app() -> FastAPI:
             checks["database"] = "ok"
         except Exception as e:
             logger.error(f"Database health check failed: {e}")
-            checks["database"] = (
-                "error" if settings.is_production else f"error: {str(e)[:80]}"
-            )
+            checks["database"] = "error" if settings.is_production else f"error: {str(e)[:80]}"
         all_ok = all(v == "ok" for v in checks.values())
         return HealthResponse(
             status="healthy" if all_ok else "degraded",

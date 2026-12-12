@@ -138,9 +138,9 @@ async def main():
                 force_update=args.force,
             )
 
-            print(f"\n{'='*50}")
-            print(f"Ingestion Results:")
-            print(f"{'='*50}")
+            print(f"\n{'=' * 50}")
+            print("Ingestion Results:")
+            print(f"{'=' * 50}")
             print(f"Total attempted: {result.total_attempted}")
             print(f"Successful: {result.successful}")
             print(f"Failed: {result.failed}")

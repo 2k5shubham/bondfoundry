@@ -116,9 +116,7 @@ class EODWorkflowService:
         )
 
         # Get positions
-        positions = await self.position_repo.get_active_positions(
-            portfolio_id, position_date
-        )
+        positions = await self.position_repo.get_active_positions(portfolio_id, position_date)
 
         if not positions:
             report.status = ReportStatus.COMPLETED
@@ -152,7 +150,7 @@ class EODWorkflowService:
                 total_dv01 += item_data.get("dv01") or Decimal("0")
                 successful += 1
             except Exception as e:
-                errors.append(f"{position.isin}: {str(e)}")
+                errors.append(f"{position.isin}: {e!s}")
 
         # Create report items
         for item_data in items_data:
@@ -228,13 +226,15 @@ class EODWorkflowService:
             as_of=as_of,
             type=ReportType.SCENARIO,
             status=ReportStatus.RUNNING,
-            payload={"scenario": scenario_name, "shift_type": shift_type, "magnitude_bp": magnitude_bp},
+            payload={
+                "scenario": scenario_name,
+                "shift_type": shift_type,
+                "magnitude_bp": magnitude_bp,
+            },
         )
 
         # Get positions
-        positions = await self.position_repo.get_active_positions(
-            portfolio_id, position_date
-        )
+        positions = await self.position_repo.get_active_positions(portfolio_id, position_date)
 
         if not positions:
             report.status = ReportStatus.COMPLETED
@@ -259,9 +259,7 @@ class EODWorkflowService:
 
         for position in positions:
             try:
-                base_value, pnl = await self._calculate_position_scenario(
-                    position, as_of, shift
-                )
+                base_value, pnl = await self._calculate_position_scenario(position, as_of, shift)
                 total_base_value += base_value
                 total_pnl += pnl
             except Exception:
@@ -269,9 +267,7 @@ class EODWorkflowService:
 
         scenario_value = total_base_value + total_pnl
         pnl_percent = (
-            (total_pnl / total_base_value * Decimal("100"))
-            if total_base_value
-            else Decimal("0")
+            (total_pnl / total_base_value * Decimal("100")) if total_base_value else Decimal("0")
         )
 
         # Update report
@@ -368,10 +364,7 @@ class EODWorkflowService:
 
         # Calculate market value
         market_value = (
-            pricing_result.dirty_price
-            * position.quantity
-            * instrument.face_value
-            / Decimal("100")
+            pricing_result.dirty_price * position.quantity * instrument.face_value / Decimal("100")
         )
 
         # Calculate risk measures (DV01, duration, convexity, spread_dv01)
@@ -419,16 +412,11 @@ class EODWorkflowService:
         # Base value
         base_result = self.pricing_engine.price_bond(instrument, curve, as_of)
         base_value = (
-            base_result.dirty_price
-            * position.quantity
-            * instrument.face_value
-            / Decimal("100")
+            base_result.dirty_price * position.quantity * instrument.face_value / Decimal("100")
         )
 
         # Scenario P&L
-        pnl = self.risk_engine.run_scenario(
-            instrument, curve, shift, as_of, position.quantity
-        )
+        pnl = self.risk_engine.run_scenario(instrument, curve, shift, as_of, position.quantity)
 
         return base_value, pnl
 

@@ -115,7 +115,7 @@ class FixAcceptor:
             writer.close()
             try:
                 await writer.wait_closed()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
             logger.info("FIX client disconnected from %s", peer)
 
@@ -133,9 +133,7 @@ class FixAcceptor:
             return await self._handle_logon(msg, writer, sender, target)
 
         if state is None or not state.logged_on:
-            logger.warning(
-                "FIX message %s rejected: no logged-on session", msg_type
-            )
+            logger.warning("FIX message %s rejected: no logged-on session", msg_type)
             return state
 
         if msg_type == FixMsgType.Heartbeat:
@@ -176,7 +174,7 @@ class FixAcceptor:
 
     async def _handle_logon(
         self,
-        msg: simplefix.FixMessage,  # noqa: ARG002 — kept for signature symmetry
+        msg: simplefix.FixMessage,
         writer: asyncio.StreamWriter,
         sender: str,
         target: str,
@@ -197,8 +195,10 @@ class FixAcceptor:
         )
         logger.info(
             "FIX logon accepted: %s ↔ %s (tenant=%s portfolio=%s)",
-            session.sender_comp_id, session.target_comp_id,
-            session.tenant_id, session.portfolio_id,
+            session.sender_comp_id,
+            session.target_comp_id,
+            session.tenant_id,
+            session.portfolio_id,
         )
         return state
 

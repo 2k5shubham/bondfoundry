@@ -51,9 +51,7 @@ class Settings(BaseSettings):
     )
 
     # ---- Materiality (global defaults; overridable per-portfolio) ---
-    materiality_usd: str = Field(
-        default="1000000", validation_alias="BONDFOUNDRY_MATERIALITY_USD"
-    )
+    materiality_usd: str = Field(default="1000000", validation_alias="BONDFOUNDRY_MATERIALITY_USD")
     require_rationale_usd: str = Field(
         default="250000", validation_alias="BONDFOUNDRY_REQUIRE_RATIONALE_USD"
     )
@@ -63,9 +61,7 @@ class Settings(BaseSettings):
         default="tcp://localhost:6000",
         validation_alias="BONDFOUNDRY_FASTWORKER_CONTROL_PLANE",
     )
-    fastworker_workers: int = Field(
-        default=4, validation_alias="BONDFOUNDRY_FASTWORKER_WORKERS"
-    )
+    fastworker_workers: int = Field(default=4, validation_alias="BONDFOUNDRY_FASTWORKER_WORKERS")
 
     # ---- Market data providers --------------------------------------
     ecb_api_base_url: str = "https://data.ecb.europa.eu/api/data"
@@ -77,12 +73,10 @@ class Settings(BaseSettings):
     max_csv_rows: int = 10000
 
     # ---- Auth shared with bondfoundry_authlib (validated at startup) -
-    session_secret: str = Field(
-        default="", validation_alias="BONDFOUNDRY_SESSION_SECRET"
-    )
+    session_secret: str = Field(default="", validation_alias="BONDFOUNDRY_SESSION_SECRET")
 
     @model_validator(mode="after")
-    def validate_production_settings(self) -> "Settings":
+    def validate_production_settings(self) -> Settings:
         if self.is_production:
             if not self.session_secret or len(self.session_secret) < 32:
                 raise ValueError(

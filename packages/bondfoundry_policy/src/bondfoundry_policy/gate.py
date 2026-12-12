@@ -40,7 +40,7 @@ from decimal import Decimal
 
 from bondfoundry_policy.clauses import PolicyClause, PolicyReason
 from bondfoundry_policy.config import PolicyConfig
-from bondfoundry_policy.thresholds import SessionAggregateLedger, default_ledger
+from bondfoundry_policy.thresholds import SessionAggregateLedger
 from bondfoundry_policy.tiers import Tier, role_satisfies_tier
 
 # Actor-kind constants — accept strings so the gate is decoupled from the
@@ -173,9 +173,7 @@ def evaluate(
                 threshold_usd=threshold,
             )
             if over_aggregate and actor.kind != _HUMAN:
-                return RequireHumanApproval(
-                    clauses[PolicyReason.MATERIALITY_OVER_THRESHOLD]
-                )
+                return RequireHumanApproval(clauses[PolicyReason.MATERIALITY_OVER_THRESHOLD])
 
         # LLM + engine cannot auto-confirm above materiality.
         if actor.kind != _HUMAN and notional > threshold:

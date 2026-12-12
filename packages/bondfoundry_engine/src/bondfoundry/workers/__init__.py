@@ -8,7 +8,7 @@ Public entry points:
 - ``schedules`` module — recurring/cron tasks
 """
 
-from . import schedules, tasks  # noqa: F401  (registers tasks with fastworker)
+from . import schedules, tasks
 from .client import client, get_client
 
 __all__ = ["client", "get_client", "schedules", "tasks"]

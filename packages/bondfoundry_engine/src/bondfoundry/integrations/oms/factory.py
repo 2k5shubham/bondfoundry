@@ -68,8 +68,7 @@ def get_adapter(adapter_type: AdapterType | str, **kwargs: Any) -> OrderAdapter:
             return FIXOrderAdapter(**kwargs)
         except ImportError as err:
             raise ImportError(
-                "FIX adapter requires quickfix library. "
-                "Install with: pip install quickfix"
+                "FIX adapter requires quickfix library. Install with: pip install quickfix"
             ) from err
 
     raise ValueError(f"Unsupported adapter type: {adapter_type}")

@@ -1,4 +1,5 @@
 """Fourth batch: starter policies + assets + hooks + overrides."""
+
 from __future__ import annotations
 
 import textwrap
@@ -97,8 +98,14 @@ STARTERS = {
         "materiality": 100000,
         "rationale": 10000,
         "overrides": {},
-        "blocked": ["create_trade", "create_instrument", "upload_trades_csv",
-                    "delete_instrument", "purge_trades", "update_portfolio_policy"],
+        "blocked": [
+            "create_trade",
+            "create_instrument",
+            "upload_trades_csv",
+            "delete_instrument",
+            "purge_trades",
+            "update_portfolio_policy",
+        ],
     },
 }
 
@@ -124,14 +131,14 @@ for name, cfg in STARTERS.items():
         f"policy-library/starter-policies/{name}.md",
         cfg["summary"],
         f"""
-        # {name.replace('-', ' ').title()}
+        # {name.replace("-", " ").title()}
 
-        {cfg['summary']}
+        {cfg["summary"]}
 
-        - **Materiality:** ${cfg['materiality']:,} (T2 routes to HITL above this)
-        - **Rationale threshold:** ${cfg['rationale']:,} (humans must record rationale above this)
-        - **LLM blocked tools:** {', '.join(cfg['blocked']) if cfg['blocked'] else 'none'}
-        - **Per-portfolio overrides:** {len(cfg['overrides'])}
+        - **Materiality:** ${cfg["materiality"]:,} (T2 routes to HITL above this)
+        - **Rationale threshold:** ${cfg["rationale"]:,} (humans must record rationale above this)
+        - **LLM blocked tools:** {", ".join(cfg["blocked"]) if cfg["blocked"] else "none"}
+        - **Per-portfolio overrides:** {len(cfg["overrides"])}
 
         ## YAML
 
@@ -139,7 +146,7 @@ for name, cfg in STARTERS.items():
         or merge with your existing clause text overrides.
 
         ```yaml
-        {yaml_render(cfg).strip().replace(chr(10), chr(10) + '        ')}
+        {yaml_render(cfg).strip().replace(chr(10), chr(10) + "        ")}
         ```
         """,
     )

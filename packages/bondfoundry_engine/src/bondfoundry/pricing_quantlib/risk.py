@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from .conventions import convention_for_currency
 from .pricing import (
     QuantLibBondPricingEngine,
     _add_years,
@@ -14,7 +15,6 @@ from .pricing import (
     _resolve_day_count,
     _to_ql_date,
 )
-from .conventions import convention_for_currency
 
 
 class QuantLibBondRiskEngine:
@@ -48,8 +48,16 @@ class QuantLibBondRiskEngine:
         calendar = _resolve_calendar(ql, conv.calendar.value)
         day_count = _resolve_day_count(ql, conv.day_count.value)
 
-        bond = self._build_bond(ql, currency, issue_date, maturity_date, coupon_rate,
-                                face_value, coupon_frequency, sector)
+        bond = self._build_bond(
+            ql,
+            currency,
+            issue_date,
+            maturity_date,
+            coupon_rate,
+            face_value,
+            coupon_frequency,
+            sector,
+        )
         ts = self._zero_curve_handle(ql, yield_curve_points, as_of, calendar, day_count)
         bond.setPricingEngine(ql.DiscountingBondEngine(ts))
 
@@ -84,8 +92,16 @@ class QuantLibBondRiskEngine:
         calendar = _resolve_calendar(ql, conv.calendar.value)
         day_count = _resolve_day_count(ql, conv.day_count.value)
 
-        bond = self._build_bond(ql, currency, issue_date, maturity_date, coupon_rate,
-                                face_value, coupon_frequency, sector)
+        bond = self._build_bond(
+            ql,
+            currency,
+            issue_date,
+            maturity_date,
+            coupon_rate,
+            face_value,
+            coupon_frequency,
+            sector,
+        )
         base_ts = self._zero_curve_handle(ql, yield_curve_points, as_of, calendar, day_count)
         bond.setPricingEngine(ql.DiscountingBondEngine(base_ts))
         base_price = bond.cleanPrice()
@@ -100,10 +116,16 @@ class QuantLibBondRiskEngine:
         return result
 
     def _build_bond(
-        self, ql, currency: str, issue_date: date, maturity_date: date,
-        coupon_rate: Decimal, face_value: Decimal, coupon_frequency: int,
+        self,
+        ql,
+        currency: str,
+        issue_date: date,
+        maturity_date: date,
+        coupon_rate: Decimal,
+        face_value: Decimal,
+        coupon_frequency: int,
         sector: str | None,
-    ):  # noqa: ANN001
+    ):
         conv = convention_for_currency(currency, sector=sector)
         calendar = _resolve_calendar(ql, conv.calendar.value)
         day_count = _resolve_day_count(ql, conv.day_count.value)
@@ -125,7 +147,7 @@ class QuantLibBondRiskEngine:
             day_count,
         )
 
-    def _zero_curve_handle(self, ql, points, as_of, calendar, day_count) -> Any:  # noqa: ANN001
+    def _zero_curve_handle(self, ql, points, as_of, calendar, day_count) -> Any:
         dates = [_to_ql_date(ql, as_of)]
         rates = [float(points[0][1])]
         for term, rate in points:

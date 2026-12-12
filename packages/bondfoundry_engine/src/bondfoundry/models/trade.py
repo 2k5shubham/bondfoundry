@@ -13,12 +13,14 @@ from .base import Base
 
 class TradeSide(str, Enum):
     """Trade side."""
+
     BUY = "BUY"
     SELL = "SELL"
 
 
 class TradeSource(str, Enum):
     """Source of trade data."""
+
     API = "api"
     CSV = "csv"
     QUEUE = "queue"
@@ -59,7 +61,9 @@ class Trade(Base):
     instrument = relationship("Instrument", lazy="select")
 
     def __repr__(self) -> str:
-        return f"<Trade(id={self.id}, isin={self.isin}, side={self.side}, quantity={self.quantity})>"
+        return (
+            f"<Trade(id={self.id}, isin={self.isin}, side={self.side}, quantity={self.quantity})>"
+        )
 
     @property
     def signed_quantity(self) -> Decimal:

@@ -21,19 +21,16 @@ TASK_MODULE = "bondfoundry.workers.tasks"
 
 def control_plane() -> NoReturn:
     """Run ``fastworker control-plane`` with BondFoundry tasks registered."""
-    discovery = os.environ.get(
-        "BONDFOUNDRY_FASTWORKER_CONTROL_PLANE", "tcp://0.0.0.0:6000"
-    )
+    discovery = os.environ.get("BONDFOUNDRY_FASTWORKER_CONTROL_PLANE", "tcp://0.0.0.0:6000")
 
     # Optional HA: when DATABASE_URL is set + BONDFOUNDRY_LEADER_ELECTION=true,
     # block on a Postgres advisory lock so only one control plane serves.
     if os.environ.get("BONDFOUNDRY_LEADER_ELECTION", "false").lower() == "true":
         database_url = os.environ.get("DATABASE_URL")
         if not database_url:
-            raise RuntimeError(
-                "BONDFOUNDRY_LEADER_ELECTION=true requires DATABASE_URL"
-            )
+            raise RuntimeError("BONDFOUNDRY_LEADER_ELECTION=true requires DATABASE_URL")
         from .leader_lock import acquire_leader_lock
+
         acquire_leader_lock(database_url)
     cmd = [
         sys.executable,
@@ -50,9 +47,7 @@ def control_plane() -> NoReturn:
 
 def worker() -> NoReturn:
     """Run a fastworker subworker."""
-    discovery = os.environ.get(
-        "BONDFOUNDRY_FASTWORKER_CONTROL_PLANE", "tcp://localhost:6000"
-    )
+    discovery = os.environ.get("BONDFOUNDRY_FASTWORKER_CONTROL_PLANE", "tcp://localhost:6000")
     cmd = [
         sys.executable,
         "-m",

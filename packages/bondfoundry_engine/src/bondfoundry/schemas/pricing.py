@@ -45,9 +45,9 @@ class PricingResponse(BaseModel):
                 "accrued_interest": 0.3702,
                 "yield_to_maturity": 0.0485,
                 "currency": "USD",
-                "curve_date": "2024-01-15"
+                "curve_date": "2024-01-15",
             }
-        }
+        },
     )
 
     isin: str = Field(description="Bond ISIN")
@@ -77,12 +77,8 @@ class RiskRequest(BaseModel):
 
     isin: str = Field(min_length=12, max_length=12, description="Bond ISIN")
     as_of: datetime.date = Field(description="Valuation date")
-    curve_id: int | None = Field(
-        default=None, description="Curve ID to use"
-    )
-    position_size: Decimal = Field(
-        default=Decimal("1"), description="Position notional"
-    )
+    curve_id: int | None = Field(default=None, description="Curve ID to use")
+    position_size: Decimal = Field(default=Decimal("1"), description="Position notional")
     include_key_rate_durations: bool = Field(
         default=False,
         description="Include key rate duration analysis (more expensive)",
@@ -153,9 +149,7 @@ class ScenarioRequest(BaseModel):
         description="Shift type: parallel, twist, butterfly, custom",
     )
     magnitude_bp: Decimal = Field(description="Shift magnitude in basis points")
-    position_size: Decimal = Field(
-        default=Decimal("1"), description="Position notional"
-    )
+    position_size: Decimal = Field(default=Decimal("1"), description="Position notional")
     custom_shifts: dict[str, Decimal] | None = Field(
         default=None,
         description="Custom term-specific shifts (term -> bp)",
@@ -175,7 +169,7 @@ class ScenarioResponse(BaseModel):
                 "base_value": 987532.00,
                 "scenario_value": 942345.00,
                 "pnl": -45187.00,
-                "pnl_percent": -4.58
+                "pnl_percent": -4.58,
             }
         }
     )
@@ -200,9 +194,7 @@ class ShiftLadderRequest(BaseModel):
         default=[-100, -50, -25, -10, 10, 25, 50, 100],
         description="List of shifts in basis points",
     )
-    position_size: Decimal = Field(
-        default=Decimal("1"), description="Position notional"
-    )
+    position_size: Decimal = Field(default=Decimal("1"), description="Position notional")
 
 
 class ShiftLadderResponse(BaseModel):
@@ -211,17 +203,13 @@ class ShiftLadderResponse(BaseModel):
     isin: str = Field(description="Bond ISIN")
     as_of: datetime.date = Field(description="Valuation date")
     base_price: Decimal = Field(description="Base clean price")
-    results: dict[int, Decimal] = Field(
-        description="Dictionary of shift (bp) to P&L"
-    )
+    results: dict[int, Decimal] = Field(description="Dictionary of shift (bp) to P&L")
 
 
 class BatchPricingRequest(BaseModel):
     """Request for batch pricing."""
 
-    isins: list[str] = Field(
-        min_length=1, max_length=100, description="List of ISINs to price"
-    )
+    isins: list[str] = Field(min_length=1, max_length=100, description="List of ISINs to price")
     as_of: datetime.date = Field(description="Valuation date")
     curve_id: int | None = Field(default=None, description="Curve ID to use")
 

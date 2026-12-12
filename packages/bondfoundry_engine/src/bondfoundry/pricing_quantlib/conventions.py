@@ -32,10 +32,10 @@ class SettlementCalendar(str, Enum):
     """QuantLib calendar tags."""
 
     SIFMA = "UnitedStates.GovernmentBond"  # US Treasury / agency
-    TARGET2 = "TARGET"                      # EUR sovereign
-    BANK_OF_ENGLAND = "UnitedKingdom"       # GBP gilts
-    JPX = "Japan"                           # JPY JGBs
-    SIX = "Switzerland"                     # CHF Confederation
+    TARGET2 = "TARGET"  # EUR sovereign
+    BANK_OF_ENGLAND = "UnitedKingdom"  # GBP gilts
+    JPX = "Japan"  # JPY JGBs
+    SIX = "Switzerland"  # CHF Confederation
 
 
 @dataclass(frozen=True)

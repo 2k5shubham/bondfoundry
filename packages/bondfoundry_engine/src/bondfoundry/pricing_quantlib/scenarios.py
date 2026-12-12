@@ -54,9 +54,7 @@ def nelson_siegel_shift(
         decay = (1 - exp(-t_f / tau_f)) / (t_f / tau_f) if t_f > 0 else 1.0
         curv = decay - exp(-t_f / tau_f)
         shift = (
-            float(level_bps)
-            + float(slope_bps) * decay
-            + float(curvature_bps) * curv
+            float(level_bps) + float(slope_bps) * decay + float(curvature_bps) * curv
         ) / 10000.0
         out.append((t, r + Decimal(str(shift))))
     return out

@@ -387,9 +387,12 @@ class BloombergCurveProvider(BaseCurveProvider):
             logger.debug("Bloomberg fixture missing: %s", name)
             return None
         import json
+
         return json.loads(name.read_text())
 
-    async def _fetch_hapi(self, curve_date: date, currency: str, ticker: str) -> dict[str, Any] | None:
+    async def _fetch_hapi(
+        self, curve_date: date, currency: str, ticker: str
+    ) -> dict[str, Any] | None:
         """HAPI HTTP transport — used when BLOOMBERG_HAPI_URL is set."""
         assert self.hapi_url is not None
         auth = None
@@ -412,12 +415,10 @@ class BloombergCurveProvider(BaseCurveProvider):
                 return None
             return response.json()
 
-    def _fetch_blpapi(
-        self, curve_date: date, currency: str, ticker: str  # noqa: ARG002
-    ) -> dict[str, Any] | None:
+    def _fetch_blpapi(self, curve_date: date, currency: str, ticker: str) -> dict[str, Any] | None:
         """blpapi transport — used when running inside a Bloomberg-tenanted host."""
         try:
-            import blpapi  # type: ignore[import-not-found]
+            import blpapi  # type: ignore[import-not-found]  # noqa: F401
         except ImportError:
             logger.warning("blpapi SDK not installed; cannot use Bloomberg terminal transport")
             return None
@@ -428,7 +429,9 @@ class BloombergCurveProvider(BaseCurveProvider):
         logger.info(
             "blpapi session would request ticker=%s currency=%s for %s "
             "via ReferenceDataRequest with the BVAL_CRV field family",
-            ticker, currency, curve_date,
+            ticker,
+            currency,
+            curve_date,
         )
         return None
 
@@ -549,6 +552,7 @@ class RefinitivCurveProvider(BaseCurveProvider):
             logger.debug("Refinitiv fixture missing: %s", name)
             return None
         import json
+
         return json.loads(name.read_text())
 
     async def _fetch_rdp(self, curve_date: date, currency: str, ric: str) -> dict[str, Any] | None:
@@ -570,19 +574,19 @@ class RefinitivCurveProvider(BaseCurveProvider):
                 return None
             return response.json()
 
-    def _fetch_sdk(
-        self, curve_date: date, currency: str, ric: str  # noqa: ARG002
-    ) -> dict[str, Any] | None:
+    def _fetch_sdk(self, curve_date: date, currency: str, ric: str) -> dict[str, Any] | None:
         """Refinitiv Data SDK transport — production-only path."""
         try:
-            import refinitiv.data as rd  # type: ignore[import-not-found]
+            import refinitiv.data as rd  # type: ignore[import-not-found]  # noqa: F401
         except ImportError:
             logger.warning("refinitiv-data SDK not installed")
             return None
         logger.info(
-            "Refinitiv Data SDK would open a session with app_key=%s and "
-            "fetch %s for %s/%s",
-            self.app_key, ric, currency, curve_date,
+            "Refinitiv Data SDK would open a session with app_key=%s and fetch %s for %s/%s",
+            self.app_key,
+            ric,
+            currency,
+            curve_date,
         )
         return None
 

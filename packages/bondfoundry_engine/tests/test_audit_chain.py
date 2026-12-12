@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from bondfoundry.audit.chain import (
@@ -15,7 +15,7 @@ from bondfoundry.audit.chain import (
 def _row(id: int, **kw) -> dict:
     base = {
         "id": id,
-        "ts": datetime(2026, 5, 28, 10, 0, 0, tzinfo=timezone.utc),
+        "ts": datetime(2026, 5, 28, 10, 0, 0, tzinfo=UTC),
         "tenant_id": "demo",
         "actor_id": "human:demo-user",
         "actor_kind": "human",

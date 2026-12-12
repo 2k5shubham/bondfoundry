@@ -14,7 +14,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-
 from bondfoundry.integrations import BloombergCurveProvider, RefinitivCurveProvider
 from bondfoundry.models.curve import CurveSource
 
@@ -31,7 +30,7 @@ async def test_bloomberg_fixture_replay_usd():
     assert curve.currency == "USD"
     rates = {p.term: p.rate for p in curve.points}
     assert Decimal("0.0495") == rates[Decimal("0.25")]  # 3M, normalised from %
-    assert Decimal("0.0435") == rates[Decimal("10")]    # 10Y
+    assert Decimal("0.0435") == rates[Decimal("10")]  # 10Y
     assert provider.source is CurveSource.BLOOMBERG
 
 
@@ -61,22 +60,31 @@ async def test_bloomberg_unconfigured_provider_returns_none():
 
 async def test_bloomberg_hapi_transport_via_mock():
     """Hit the HAPI path via httpx.MockTransport."""
+
     def respond(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={
-            "ticker": "YCSW0023",
-            "as_of": "2026-05-27",
-            "rates": {"3M": 4.95, "10Y": 4.35},
-        })
+        return httpx.Response(
+            200,
+            json={
+                "ticker": "YCSW0023",
+                "as_of": "2026-05-27",
+                "rates": {"3M": 4.95, "10Y": 4.35},
+            },
+        )
 
     # We can't inject the AsyncClient into the provider, so monkey-patch
     # httpx.AsyncClient.__aenter__'s side effects by overriding
     # the timeout-only constructor with a mock transport.
-    provider = BloombergCurveProvider(hapi_url="https://hapi.test", hapi_user="x", hapi_password="y")
+    provider = BloombergCurveProvider(
+        hapi_url="https://hapi.test", hapi_user="x", hapi_password="y"
+    )
 
     original_AsyncClient = httpx.AsyncClient
 
     def patched(**kw):
-        return original_AsyncClient(transport=httpx.MockTransport(respond), **{k: v for k, v in kw.items() if k != "transport"})
+        return original_AsyncClient(
+            transport=httpx.MockTransport(respond),
+            **{k: v for k, v in kw.items() if k != "transport"},
+        )
 
     httpx.AsyncClient = patched  # type: ignore[misc]
     try:

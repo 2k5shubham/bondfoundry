@@ -33,12 +33,8 @@ class AgentSettings(BaseSettings):
 
     # Engine MCP endpoint — env name kept un-prefixed so docker-compose can
     # set it once across all services.
-    engine_mcp_url: str = os.environ.get(
-        "BONDFOUNDRY_ENGINE_MCP_URL", "http://localhost:8001/mcp"
-    )
-    policy_file: Path = Path(
-        os.environ.get("BONDFOUNDRY_POLICY_FILE", "config/policy.yaml")
-    )
+    engine_mcp_url: str = os.environ.get("BONDFOUNDRY_ENGINE_MCP_URL", "http://localhost:8001/mcp")
+    policy_file: Path = Path(os.environ.get("BONDFOUNDRY_POLICY_FILE", "config/policy.yaml"))
 
     environment: Environment = "dev"
 

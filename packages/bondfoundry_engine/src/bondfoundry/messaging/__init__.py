@@ -11,9 +11,9 @@ from .base import Message, MessageBroker, MessageHandler
 from .factory import BrokerType, get_broker
 
 __all__ = [
+    "BrokerType",
+    "Message",
     "MessageBroker",
     "MessageHandler",
-    "Message",
     "get_broker",
-    "BrokerType",
 ]

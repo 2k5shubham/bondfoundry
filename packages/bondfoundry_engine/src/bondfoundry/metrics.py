@@ -249,6 +249,7 @@ class MetricsMiddleware(BaseHTTPMiddleware):
     def _normalize_path(self, path: str) -> str:
         """Normalize path by replacing IDs with placeholders."""
         import re
+
         # Replace numeric IDs
         path = re.sub(r"/\d+", "/{id}", path)
         # Replace UUIDs

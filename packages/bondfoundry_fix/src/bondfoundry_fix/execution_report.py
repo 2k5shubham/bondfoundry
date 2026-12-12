@@ -53,9 +53,7 @@ def build_execution_report(
     msg.append_pair(FixField.ClOrdID, cl_ord_id)
     msg.append_pair(FixField.ExecID, f"EX-{int(time.time() * 1000)}-{uuid.uuid4().hex[:6]}")
     msg.append_pair(FixField.Symbol, symbol)
-    msg.append_pair(
-        FixField.Side, FixSide.Buy if side.upper() == "BUY" else FixSide.Sell
-    )
+    msg.append_pair(FixField.Side, FixSide.Buy if side.upper() == "BUY" else FixSide.Sell)
     msg.append_pair(FixField.OrderQty, str(order_qty))
     if price is not None:
         msg.append_pair(FixField.Price, str(price))

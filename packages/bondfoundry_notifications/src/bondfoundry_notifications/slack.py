@@ -39,32 +39,38 @@ def build_slack_block_kit(event: NotificationEvent) -> dict:
     ]
 
     if event.deep_link:
-        blocks.append({
-            "type": "actions",
-            "elements": [
-                {
-                    "type": "button",
-                    "text": {"type": "plain_text", "text": "Open in workspace"},
-                    "url": event.deep_link,
-                    "style": "primary",
-                }
-            ],
-        })
+        blocks.append(
+            {
+                "type": "actions",
+                "elements": [
+                    {
+                        "type": "button",
+                        "text": {"type": "plain_text", "text": "Open in workspace"},
+                        "url": event.deep_link,
+                        "style": "primary",
+                    }
+                ],
+            }
+        )
 
     if event.include_payload and event.raw_payload:
         # Trim to keep the message under Slack's 3000-char limit per block.
         snippet = str(event.raw_payload)[:1500]
-        blocks.append({
-            "type": "section",
-            "text": {"type": "mrkdwn", "text": f"```{snippet}```"},
-        })
+        blocks.append(
+            {
+                "type": "section",
+                "text": {"type": "mrkdwn", "text": f"```{snippet}```"},
+            }
+        )
 
     return {
         "text": event.title(),  # fallback for clients that don't render Block Kit
-        "attachments": [{
-            "color": _COLOR_BY_KIND.get(event.kind, "#6b7280"),
-            "blocks": blocks,
-        }],
+        "attachments": [
+            {
+                "color": _COLOR_BY_KIND.get(event.kind, "#6b7280"),
+                "blocks": blocks,
+            }
+        ],
     }
 
 

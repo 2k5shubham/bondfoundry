@@ -1,19 +1,14 @@
 """Unit tests for middleware components."""
 
-from unittest.mock import AsyncMock, MagicMock
-
 import pytest
-from fastapi import FastAPI, status
-from fastapi.testclient import TestClient
-from starlette.requests import Request
-from starlette.responses import Response
-
 from bondfoundry.middleware import (
     CorrelationIdMiddleware,
-    RequestLoggingMiddleware,
     RateLimitMiddleware,
+    RequestLoggingMiddleware,
     SecurityHeadersMiddleware,
 )
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 class TestCorrelationIdMiddleware:

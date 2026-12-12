@@ -1,4 +1,5 @@
 """Generate the new engineering ADRs in docs/adr/."""
+
 from __future__ import annotations
 
 import textwrap
@@ -14,7 +15,10 @@ def write(filename: str, title: str, body: str) -> None:
 
 
 ADRS: list[tuple[str, str, str]] = [
-    ("002-policy-gate-design.md", "ADR 002 — Policy gate design", """
+    (
+        "002-policy-gate-design.md",
+        "ADR 002 — Policy gate design",
+        """
      ## Status
      Accepted (v0.2.0).
 
@@ -33,8 +37,12 @@ ADRS: list[tuple[str, str, str]] = [
      - The MCP layer must call `enforce()` from `mcp_server/gate.py` before every state-changing tool. Adding a new tool requires registering it in `TOOL_TIER`; missing entries fail loudly.
      - The audit row is written by the MCP layer, not the gate. The gate's purity makes replay trivial.
      - Adopters with non-Bond-Foundry engines can `pip install bondfoundry-policy` and call `evaluate(...)` directly.
-     """),
-    ("003-mcp-process-boundary.md", "ADR 003 — MCP as process boundary", """
+     """,
+    ),
+    (
+        "003-mcp-process-boundary.md",
+        "ADR 003 — MCP as process boundary",
+        """
      ## Status
      Accepted (v0.2.0).
 
@@ -48,8 +56,12 @@ ADRS: list[tuple[str, str, str]] = [
      - Two processes + HTTP latency. Acceptable cost for the trust boundary.
      - Adopters can swap the agent runtime (different LLM, different framework) without re-deriving the boundary.
      - The MCP client pool serializes calls per `(url, actor, tenant)`; one `asyncio.Lock` per session. Concurrent calls from the agent are queued, not interleaved on the same session.
-     """),
-    ("004-multi-tenant-and-portfolio-acl.md", "ADR 004 — Multi-tenant + portfolio ACL", """
+     """,
+    ),
+    (
+        "004-multi-tenant-and-portfolio-acl.md",
+        "ADR 004 — Multi-tenant + portfolio ACL",
+        """
      ## Status
      Accepted (v0.2.0).
 
@@ -67,8 +79,12 @@ ADRS: list[tuple[str, str, str]] = [
      ## Consequences
      - Instruments + curves are NOT tenant-scoped (reference data).
      - Adding a tenant is a DB-level operation today; a tenant-creation tool is on the v1.0 roadmap.
-     """),
-    ("005-fastworker-migration.md", "ADR 005 — Fastworker migration", """
+     """,
+    ),
+    (
+        "005-fastworker-migration.md",
+        "ADR 005 — Fastworker migration",
+        """
      ## Status
      Accepted (v0.2.0). Replaces Dramatiq + Redis.
 
@@ -83,8 +99,12 @@ ADRS: list[tuple[str, str, str]] = [
      - Workers attribute as `engine:worker:<task_name>` for audit clarity.
      - Cron is now a first-class capability (Dramatiq required a separate APScheduler).
      - OpenTelemetry tracing available via fastworker's built-in hooks.
-     """),
-    ("006-auth-architecture.md", "ADR 006 — Auth architecture", """
+     """,
+    ),
+    (
+        "006-auth-architecture.md",
+        "ADR 006 — Auth architecture",
+        """
      ## Status
      Accepted (v0.2.0).
 
@@ -101,8 +121,12 @@ ADRS: list[tuple[str, str, str]] = [
      ## Consequences
      - Removed `X-API-Key`, `AUTH_ENABLED`, `API_KEYS` from `Settings`. No back-compat shim.
      - Rotating `BONDFOUNDRY_SESSION_SECRET` invalidates every active session — the recovery / lockdown lever.
-     """),
-    ("007-audit-log-append-only-postgres.md", "ADR 007 — Append-only audit in Postgres", """
+     """,
+    ),
+    (
+        "007-audit-log-append-only-postgres.md",
+        "ADR 007 — Append-only audit in Postgres",
+        """
      ## Status
      Accepted (v0.2.0).
 
@@ -116,8 +140,12 @@ ADRS: list[tuple[str, str, str]] = [
      - Audit rows are immutable post-commit. If a row is wrong, the corrective action is a compensating row, not an UPDATE.
      - Migrations affecting the triggers are stability-critical (longer deprecation window post-v1.0).
      - `pg_dump` + restore preserves the triggers; restore drills must verify the triggers re-create.
-     """),
-    ("008-eval-harness-design.md", "ADR 008 — Eval harness design", """
+     """,
+    ),
+    (
+        "008-eval-harness-design.md",
+        "ADR 008 — Eval harness design",
+        """
      ## Status
      Accepted (v0.2.0).
 
@@ -138,7 +166,8 @@ ADRS: list[tuple[str, str, str]] = [
      - The Vue Eval tab surfaces run history via the agent's `/eval/*` endpoints.
      - Adding a new tool requires adding adversarial cases targeting it; without that the policy dimension's coverage degrades silently.
      - Adopters can repoint `bondfoundry-eval` at any agent service following the `chat → pending_approvals` shape.
-     """),
+     """,
+    ),
 ]
 
 for name, title, body in ADRS:

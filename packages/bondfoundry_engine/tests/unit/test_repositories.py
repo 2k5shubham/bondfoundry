@@ -2,23 +2,22 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-
-from bondfoundry.models import Instrument, Trade, Position, Curve, CurvePoint, Report, Job
-from bondfoundry.models.instrument import InstrumentType, CouponFrequency, DayCountConvention
+from bondfoundry.models import Instrument
+from bondfoundry.models.curve import CurveSource, CurveType
+from bondfoundry.models.instrument import CouponFrequency, DayCountConvention, InstrumentType
+from bondfoundry.models.job import JobStatus, JobType
+from bondfoundry.models.report import ReportStatus, ReportType
 from bondfoundry.models.trade import TradeSide, TradeSource
-from bondfoundry.models.curve import CurveType, CurveSource
-from bondfoundry.models.report import ReportType, ReportStatus
-from bondfoundry.models.job import JobType, JobStatus
 from bondfoundry.repositories import (
-    InstrumentRepository,
-    TradeRepository,
-    PositionRepository,
     CurveRepository,
-    ReportRepository,
+    InstrumentRepository,
     JobRepository,
+    PositionRepository,
+    ReportRepository,
+    TradeRepository,
 )
 from bondfoundry.repositories.base import BaseRepository
 
@@ -257,10 +256,7 @@ class TestTradeRepository:
         mock_result.scalars.return_value.all.return_value = [sample_trade]
         mock_session.execute.return_value = mock_result
 
-        result = await repo.get_by_date_range(
-            date(2024, 1, 1),
-            date(2024, 1, 31)
-        )
+        result = await repo.get_by_date_range(date(2024, 1, 1), date(2024, 1, 31))
 
         assert len(result) == 1
 
@@ -348,7 +344,7 @@ class TestCurveRepository:
                 MagicMock(term=Decimal("0.5"), rate=Decimal("5.0")),
                 MagicMock(term=Decimal("1.0"), rate=Decimal("5.1")),
                 MagicMock(term=Decimal("2.0"), rate=Decimal("5.2")),
-            ]
+            ],
         )
         return curve
 
@@ -360,10 +356,7 @@ class TestCurveRepository:
         mock_result.scalar_one_or_none.return_value = sample_curve
         mock_session.execute.return_value = mock_result
 
-        result = await repo.get_curve_with_points(
-            curve_date=date(2024, 1, 15),
-            currency="USD"
-        )
+        result = await repo.get_curve_with_points(curve_date=date(2024, 1, 15), currency="USD")
 
         assert result is not None
         assert result.currency == "USD"
@@ -477,7 +470,7 @@ class TestJobRepository:
         mock_result.scalar_one_or_none.return_value = sample_job
         mock_session.execute.return_value = mock_result
 
-        result = await repo.mark_as_running(1, "worker-1")
+        await repo.mark_as_running(1, "worker-1")
 
         # The job should be updated
         mock_session.flush.assert_called()

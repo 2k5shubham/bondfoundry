@@ -16,7 +16,10 @@ _STYLE_BY_KIND: dict[NotificationKind, str] = {
 
 
 def build_teams_adaptive_card(event: NotificationEvent) -> dict:
-    facts = [{"title": "Tenant", "value": event.tenant_id}, {"title": "Actor", "value": event.actor_id}]
+    facts = [
+        {"title": "Tenant", "value": event.tenant_id},
+        {"title": "Actor", "value": event.actor_id},
+    ]
     if event.tool:
         facts.append({"title": "Tool", "value": event.tool})
     if event.portfolio_id:
@@ -26,7 +29,9 @@ def build_teams_adaptive_card(event: NotificationEvent) -> dict:
     if event.approval_id:
         facts.append({"title": "Approval", "value": event.approval_id})
     if event.framework_ref.get("risks_addressed"):
-        facts.append({"title": "AIGF risks", "value": ", ".join(event.framework_ref["risks_addressed"][:5])})
+        facts.append(
+            {"title": "AIGF risks", "value": ", ".join(event.framework_ref["risks_addressed"][:5])}
+        )
 
     body: list[dict] = [
         {
@@ -40,35 +45,41 @@ def build_teams_adaptive_card(event: NotificationEvent) -> dict:
         {"type": "FactSet", "facts": facts},
     ]
     if event.include_payload and event.raw_payload:
-        body.append({
-            "type": "TextBlock",
-            "text": f"```{str(event.raw_payload)[:1500]}```",
-            "wrap": True,
-            "fontType": "Monospace",
-        })
+        body.append(
+            {
+                "type": "TextBlock",
+                "text": f"```{str(event.raw_payload)[:1500]}```",
+                "wrap": True,
+                "fontType": "Monospace",
+            }
+        )
 
     actions: list[dict] = []
     if event.deep_link:
-        actions.append({
-            "type": "Action.OpenUrl",
-            "title": "Open in workspace",
-            "url": event.deep_link,
-        })
+        actions.append(
+            {
+                "type": "Action.OpenUrl",
+                "title": "Open in workspace",
+                "url": event.deep_link,
+            }
+        )
 
     return {
         "type": "message",
-        "attachments": [{
-            "contentType": "application/vnd.microsoft.card.adaptive",
-            "content": {
-                "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-                "type": "AdaptiveCard",
-                "version": "1.4",
-                "msteams": {"width": "Full"},
-                "style": _STYLE_BY_KIND.get(event.kind, "default"),
-                "body": body,
-                "actions": actions,
-            },
-        }],
+        "attachments": [
+            {
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "content": {
+                    "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                    "type": "AdaptiveCard",
+                    "version": "1.4",
+                    "msteams": {"width": "Full"},
+                    "style": _STYLE_BY_KIND.get(event.kind, "default"),
+                    "body": body,
+                    "actions": actions,
+                },
+            }
+        ],
     }
 
 

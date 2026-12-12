@@ -92,7 +92,7 @@ class EODResponse(BaseModel):
                 "position_count": 15,
                 "successful": 15,
                 "failed": 0,
-                "errors": []
+                "errors": [],
             }
         }
     )
@@ -130,9 +130,7 @@ class ScenarioAnalysisRequest(BaseModel):
         description="Shift type: parallel, twist, butterfly, custom",
     )
     magnitude_bp: int = Field(description="Shift magnitude in basis points")
-    position_date: datetime.date | None = Field(
-        default=None, description="Position snapshot date"
-    )
+    position_date: datetime.date | None = Field(default=None, description="Position snapshot date")
     custom_shifts: dict[str, Decimal] | None = Field(
         default=None, description="Custom term-specific shifts (term -> bp)"
     )
@@ -154,7 +152,7 @@ class ScenarioAnalysisResponse(BaseModel):
                 "scenario_value": 47856234.12,
                 "total_pnl": -2378333.77,
                 "pnl_percent": -4.73,
-                "position_count": 15
+                "position_count": 15,
             }
         }
     )
@@ -191,9 +189,7 @@ class ShiftLadderRequest(BaseModel):
         default=[-100, -50, -25, -10, 10, 25, 50, 100],
         description="List of shifts in basis points",
     )
-    position_date: datetime.date | None = Field(
-        default=None, description="Position snapshot date"
-    )
+    position_date: datetime.date | None = Field(default=None, description="Position snapshot date")
 
 
 class ShiftLadderResultItem(BaseModel):
@@ -208,9 +204,7 @@ class ShiftLadderResponse(BaseModel):
 
     portfolio_id: str = Field(description="Portfolio identifier")
     as_of: datetime.date = Field(description="Valuation date")
-    ladder: dict[int, ShiftLadderResultItem] = Field(
-        description="Shift (bp) to P&L mapping"
-    )
+    ladder: dict[int, ShiftLadderResultItem] = Field(description="Shift (bp) to P&L mapping")
 
 
 class RunEODTaskRequest(BaseModel):
