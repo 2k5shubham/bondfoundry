@@ -46,17 +46,13 @@ async def list_curves(
 ) -> PaginatedResponse[CurveResponse]:
     """List curves with pagination and filtering."""
     if filters.currency:
-        curves = await repository.get_by_currency(
-            filters.currency, tenant_id=actor.tenant_id, limit=pagination.limit
-        )
+        curves = await repository.get_by_currency(filters.currency, limit=pagination.limit)
     elif filters.date_from and filters.date_to:
         curves = await repository.get_by_date_range(
             filters.date_from, filters.date_to, limit=pagination.limit
         )
     else:
-        curves = await repository.list_all(
-            tenant_id=actor.tenant_id, limit=pagination.limit, offset=pagination.offset
-        )
+        curves = await repository.list_all(limit=pagination.limit, offset=pagination.offset)
 
     total = len(curves)
 
@@ -269,7 +265,7 @@ async def ingest_curve(
 
         if existing:
             # Update existing curve
-            await repository.delete(existing.id)
+            await repository.delete_curve_with_points(existing.id)
 
         # Create new curve in database
         source = CurveSource(request.source)

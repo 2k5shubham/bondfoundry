@@ -19,6 +19,10 @@ from fastworker import task
 
 logger = logging.getLogger("bondfoundry.workers.tasks")
 
+# The instrument catalog is tenant-shared; fastworker tasks run as the
+# engine actor, so they pass an explicit engine scope to the repository.
+_ENGINE_TENANT_SCOPE = "engine"
+
 T = TypeVar("T")
 
 
@@ -356,7 +360,9 @@ def batch_pricing_task(
 
             for isin in isins:
                 try:
-                    instrument = await instrument_repo.get_by_isin(isin)
+                    instrument = await instrument_repo.get_by_isin(
+                        isin, tenant_id=_ENGINE_TENANT_SCOPE
+                    )
                     if not instrument:
                         errors.append(f"{isin}: Instrument not found")
                         continue
@@ -444,7 +450,9 @@ def calculate_portfolio_risk_task(
                         if position_sizes and isin in position_sizes
                         else Decimal("1")
                     )
-                    instrument = await instrument_repo.get_by_isin(isin)
+                    instrument = await instrument_repo.get_by_isin(
+                        isin, tenant_id=_ENGINE_TENANT_SCOPE
+                    )
                     if not instrument:
                         errors.append(f"{isin}: Instrument not found")
                         continue

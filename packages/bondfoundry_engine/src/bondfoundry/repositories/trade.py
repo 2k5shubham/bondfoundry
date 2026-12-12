@@ -30,12 +30,41 @@ class TradeRepository(BaseRepository[Trade]):
         )
         return list(result.scalars().all())
 
-    async def get_by_isin(self, isin: str, limit: int = 1000, offset: int = 0) -> list[Trade]:
-        """Get trades by ISIN."""
+    async def get_by_isin(
+        self,
+        isin: str,
+        limit: int = 1000,
+        offset: int = 0,
+        *,
+        tenant_id: str | None = None,
+    ) -> list[Trade]:
+        """Get trades by ISIN (optionally restricted to one tenant)."""
+        stmt = select(self.model).where(self.model.isin == isin)
+        if tenant_id is not None:
+            stmt = stmt.where(self.model.tenant_id == tenant_id)
+        result = await self.session.execute(
+            stmt.options(selectinload(self.model.instrument))
+            .order_by(desc(self.model.trade_date))
+            .offset(offset)
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+
+    async def get_for_tenant(self, trade_id: int, *, tenant_id: str) -> Trade | None:
+        """Trade by id, ``None`` when it belongs to another tenant."""
+        result = await self.session.execute(
+            select(self.model).where(self.model.id == trade_id, self.model.tenant_id == tenant_id)
+        )
+        return result.scalar_one_or_none()
+
+    async def list_for_tenant(
+        self, *, tenant_id: str, limit: int = 1000, offset: int = 0
+    ) -> list[Trade]:
+        """All trades in ``tenant_id``, newest first."""
         result = await self.session.execute(
             select(self.model)
             .options(selectinload(self.model.instrument))
-            .where(self.model.isin == isin)
+            .where(self.model.tenant_id == tenant_id)
             .order_by(desc(self.model.trade_date))
             .offset(offset)
             .limit(limit)

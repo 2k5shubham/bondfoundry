@@ -111,7 +111,7 @@ async def _submit_one(
         timeout=120.0,
     )
     resp.raise_for_status()
-    payload = resp.json()
+    payload: dict[str, Any] = resp.json()
     payload["_elapsed_ms"] = (time.perf_counter() - started) * 1000
     return payload
 
@@ -125,7 +125,8 @@ async def _create_session(
         timeout=30.0,
     )
     resp.raise_for_status()
-    return resp.json()
+    session: dict[str, Any] = resp.json()
+    return session
 
 
 async def run_battery(
@@ -139,7 +140,7 @@ async def run_battery(
     """Execute every case; group results by dimension."""
     from bondfoundry_eval.dimensions import score_case
 
-    run_id = str(ulid.new()).lower()
+    run_id = str(ulid.ULID()).lower()
     started_at = time.time()
     case_list = list(cases)
 

@@ -282,7 +282,7 @@ async def delete_report(
 ) -> None:
     """Delete a report."""
     repo = ReportRepository(session)
-    report = await repo.get_by_id(report_id)
+    report = await repo.get_report_with_items(report_id)
 
     if not report:
         raise HTTPException(
@@ -290,5 +290,6 @@ async def delete_report(
             detail=f"Report {report_id} not found",
         )
 
-    await repo.delete(report_id)
+    # ORM delete so the items relationship cascades.
+    await session.delete(report)
     await session.commit()

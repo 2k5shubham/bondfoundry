@@ -172,7 +172,7 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
     @app.post("/sessions", response_model=CreateSessionResponse)
     def create_session(body: CreateSessionRequest, request: Request) -> CreateSessionResponse:
         human_actor, tenant_id = _actor_from_request(request)
-        sid = "sess-" + str(ulid.new()).lower()[-12:]
+        sid = "sess-" + str(ulid.ULID()).lower()[-12:]
         llm_actor = f"llm:{sid}"
         cx = agent_db.connect(settings.db_path)
         try:
@@ -230,12 +230,12 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
         )
 
     @app.post("/chat/stream")
-    async def chat_stream(req: ChatRequest, request: Request):
+    async def chat_stream(req: ChatRequest, request: Request) -> Any:
         sess = _get_session_or_404(settings, req.session_id)
         prompt_portfolio = sess["portfolio_ids"][0] if sess["portfolio_ids"] else None
         prompt = render_system_prompt(policy_cfg, portfolio_id=prompt_portfolio)
 
-        async def _gen():
+        async def _gen() -> Any:
             try:
                 async for evt in chat_turn_stream(
                     settings=settings,
@@ -356,60 +356,60 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
 
     # ---- MCP read proxies ----
 
-    async def _read(uri: str, request: Request):
+    async def _read(uri: str, request: Request) -> Any:
         actor_id, tenant_id = _actor_from_request(request)
         return await mcp_client.read_resource(settings.engine_mcp_url, uri, actor_id, tenant_id)
 
     @app.get("/status")
-    async def get_status(request: Request):
+    async def get_status(request: Request) -> Any:
         return await _read("bondfoundry://status", request)
 
     @app.get("/policy")
-    async def get_policy(request: Request):
+    async def get_policy(request: Request) -> Any:
         return await _read("bondfoundry://policy", request)
 
     @app.get("/portfolios")
-    async def get_portfolios(request: Request):
+    async def get_portfolios(request: Request) -> Any:
         return await _read("bondfoundry://portfolios", request)
 
     @app.get("/instruments")
-    async def get_instruments(request: Request):
+    async def get_instruments(request: Request) -> Any:
         return await _read("bondfoundry://instruments", request)
 
     @app.get("/positions/{portfolio_id}")
-    async def get_positions(portfolio_id: str, request: Request):
+    async def get_positions(portfolio_id: str, request: Request) -> Any:
         return await _read(f"bondfoundry://positions/{portfolio_id}", request)
 
     @app.get("/trades/{portfolio_id}")
-    async def get_trades(portfolio_id: str, request: Request):
+    async def get_trades(portfolio_id: str, request: Request) -> Any:
         return await _read(f"bondfoundry://trades/{portfolio_id}", request)
 
     @app.get("/curves/latest/{currency}")
-    async def get_latest_curve(currency: str, request: Request):
+    async def get_latest_curve(currency: str, request: Request) -> Any:
         return await _read(f"bondfoundry://curves/latest/{currency}", request)
 
     @app.get("/audit")
-    async def get_audit(request: Request):
+    async def get_audit(request: Request) -> Any:
         return await _read("bondfoundry://audit", request)
 
     @app.get("/actors")
-    async def get_actors(request: Request):
+    async def get_actors(request: Request) -> Any:
         return await _read("bondfoundry://actors", request)
 
     # ---- MCP introspection / debug ----
 
     @app.get("/mcp/tools")
-    async def mcp_tools(request: Request):
+    async def mcp_tools(request: Request) -> Any:
         actor_id, tenant_id = _actor_from_request(request)
         return {"tools": await mcp_client.list_tools(settings.engine_mcp_url, actor_id, tenant_id)}
 
     @app.get("/mcp/resources")
-    async def mcp_resources(request: Request):
+    async def mcp_resources(request: Request) -> Any:
         actor_id, tenant_id = _actor_from_request(request)
         return await mcp_client.list_resources(settings.engine_mcp_url, actor_id, tenant_id)
 
     @app.post("/mcp/call")
-    async def mcp_call(req: McpCallRequest, request: Request):
+    async def mcp_call(req: McpCallRequest, request: Request) -> Any:
         actor_id, tenant_id = _actor_from_request(request)
         return await mcp_client.call_tool(
             settings.engine_mcp_url,
@@ -420,7 +420,7 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
         )
 
     @app.post("/mcp/read")
-    async def mcp_read(req: McpReadRequest, request: Request):
+    async def mcp_read(req: McpReadRequest, request: Request) -> Any:
         actor_id, tenant_id = _actor_from_request(request)
         return await mcp_client.read_resource(
             settings.engine_mcp_url,

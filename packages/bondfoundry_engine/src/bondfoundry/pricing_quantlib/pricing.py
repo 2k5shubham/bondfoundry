@@ -21,7 +21,7 @@ logger = logging.getLogger("bondfoundry.pricing_quantlib.pricing")
 
 def _import_quantlib() -> Any | None:
     try:
-        import QuantLib as ql  # type: ignore[import-not-found]
+        import QuantLib as ql
     except ImportError:
         return None
     return ql
@@ -52,7 +52,7 @@ class QuantLibBondPricingEngine:
         yield_curve_points: list[tuple[Decimal, Decimal]],  # (term_years, rate)
         as_of: date,
         sector: str | None = None,
-    ) -> dict[str, Decimal]:
+    ) -> dict[str, Any]:
         """Return ``{clean, dirty, accrued, ytm}`` priced via QuantLib.
 
         Raises ``RuntimeError`` if QuantLib isn't installed. Callers
@@ -127,7 +127,7 @@ _QL_FREQUENCY_BY_COUPONS: dict[int, str] = {
 }
 
 
-def _to_ql_date(ql, py_date: date):
+def _to_ql_date(ql: Any, py_date: date) -> Any:
     return ql.Date(py_date.day, py_date.month, py_date.year)
 
 
@@ -137,7 +137,7 @@ def _add_years(start: date, years: float) -> date:
     return start + timedelta(days=int(years * 365.25))
 
 
-def _resolve_calendar(ql, tag: str):
+def _resolve_calendar(ql: Any, tag: str) -> Any:
     if tag == "UnitedStates.GovernmentBond":
         return ql.UnitedStates(ql.UnitedStates.GovernmentBond)
     if tag == "TARGET":
@@ -151,7 +151,7 @@ def _resolve_calendar(ql, tag: str):
     raise KeyError(f"unsupported calendar tag {tag!r}")
 
 
-def _resolve_day_count(ql, tag: str):
+def _resolve_day_count(ql: Any, tag: str) -> Any:
     if tag.startswith("ActualActual"):
         if tag.endswith("ISDA"):
             return ql.ActualActual(ql.ActualActual.ISDA)

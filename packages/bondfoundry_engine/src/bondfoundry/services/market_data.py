@@ -165,7 +165,7 @@ class MarketDataService:
                 )
 
             if existing:
-                await self.repository.delete(existing.id)
+                await self.repository.delete_curve_with_points(existing.id)
 
             # Persist new curve
             db_curve = await self._persist_curve(curve, source)

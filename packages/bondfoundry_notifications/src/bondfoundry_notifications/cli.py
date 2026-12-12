@@ -12,8 +12,10 @@ import asyncio
 import json
 import logging
 import os
+from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
 import asyncpg
 import click
@@ -102,7 +104,9 @@ async def _serve(database_url: str, include_payload: bool) -> None:
         await router.aclose()
 
 
-def _listener_factory(conn, router, include_payload):
+def _listener_factory(
+    conn: asyncpg.Connection, router: Any, include_payload: bool
+) -> Callable[[Any, int, str, str], None]:
     async def _handle(audit_id: str) -> None:
         record = await conn.fetchrow(
             "SELECT id, ts, tenant_id, actor_id, portfolio_id, tool, event_type, "
@@ -127,7 +131,9 @@ def _listener_factory(conn, router, include_payload):
 
     pending: set[asyncio.Task[None]] = set()
 
-    def _sync(_conn, _pid, _channel, payload):  # asyncpg listener callback signature
+    def _sync(
+        _conn: Any, _pid: int, _channel: str, payload: str
+    ) -> None:  # asyncpg listener signature
         task = asyncio.create_task(_handle(payload))
         pending.add(task)
         task.add_done_callback(pending.discard)

@@ -149,7 +149,9 @@ async def update_instrument(
     update_data = instrument_data.model_dump(exclude_unset=True, exclude_none=True)
 
     try:
-        updated_instrument = await repository.update(existing.id, **update_data)
+        updated_instrument = await repository.update_scoped(
+            existing.id, tenant_id=actor.tenant_id, **update_data
+        )
         return InstrumentResponse.model_validate(updated_instrument)
     except Exception as e:
         raise HTTPException(
@@ -179,7 +181,7 @@ async def delete_instrument(
         )
 
     try:
-        await repository.delete(existing.id)
+        await repository.delete_scoped(existing.id, tenant_id=actor.tenant_id)
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -211,7 +213,9 @@ async def bulk_upload_instruments(
             if existing:
                 if upload_data.overwrite_existing:
                     # Update existing
-                    await repository.update(existing.id, **instrument_data.model_dump())
+                    await repository.update_scoped(
+                        existing.id, tenant_id=actor.tenant_id, **instrument_data.model_dump()
+                    )
                     updated_count += 1
                 else:
                     errors.append(f"Row {i + 1}: Instrument {instrument_data.isin} already exists")

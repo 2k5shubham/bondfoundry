@@ -130,6 +130,32 @@ disallow_subclassing_any = true
 module = ["tests.*", "*.tests.*", "*.tests"]
 disallow_untyped_defs = false
 
+# Third-party libraries that ship without type information.
+[[tool.mypy.overrides]]
+module = [
+    "QuantLib",
+    "aioboto3",
+    "aiokafka",
+    "asyncpg",
+    "authlib.*",
+    "blpapi",
+    "fastworker",
+    "jsonschema",
+    "jsonschema.*",
+    "fastworker.*",
+    "psycopg2",
+    "psycopg2.*",
+    "quickfix",
+    "refinitiv.*",
+    "simplefix",
+]
+ignore_missing_imports = true
+
+# fastworker's @task / schedule decorators are untyped.
+[[tool.mypy.overrides]]
+module = ["bondfoundry.workers.*"]
+disallow_untyped_decorators = false
+
 [tool.pytest.ini_options]
 testpaths = ["packages"]
 python_files = ["test_*.py", "*_test.py"]

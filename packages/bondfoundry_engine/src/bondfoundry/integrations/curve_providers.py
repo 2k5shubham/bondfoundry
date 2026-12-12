@@ -388,14 +388,15 @@ class BloombergCurveProvider(BaseCurveProvider):
             return None
         import json
 
-        return json.loads(name.read_text())
+        loaded: dict[str, Any] = json.loads(name.read_text())
+        return loaded
 
     async def _fetch_hapi(
         self, curve_date: date, currency: str, ticker: str
     ) -> dict[str, Any] | None:
         """HAPI HTTP transport — used when BLOOMBERG_HAPI_URL is set."""
         assert self.hapi_url is not None
-        auth = None
+        auth: tuple[str, str] | None = None
         if self.hapi_user and self.hapi_password:
             auth = (self.hapi_user, self.hapi_password)
         async with httpx.AsyncClient(timeout=self.timeout) as client:
@@ -407,18 +408,19 @@ class BloombergCurveProvider(BaseCurveProvider):
                     "as_of": curve_date.isoformat(),
                     "tenors": list(self.TENORS.keys()),
                 },
-                auth=auth,
+                auth=auth if auth is not None else httpx.USE_CLIENT_DEFAULT,
                 headers={"User-Agent": f"bondfoundry/{self.app_name or 'hapi'}"},
             )
             if response.status_code != 200:
                 logger.warning("Bloomberg HAPI %s: %s", response.status_code, response.text[:200])
                 return None
-            return response.json()
+            payload: dict[str, Any] = response.json()
+            return payload
 
     def _fetch_blpapi(self, curve_date: date, currency: str, ticker: str) -> dict[str, Any] | None:
         """blpapi transport — used when running inside a Bloomberg-tenanted host."""
         try:
-            import blpapi  # type: ignore[import-not-found]  # noqa: F401
+            import blpapi  # noqa: F401
         except ImportError:
             logger.warning("blpapi SDK not installed; cannot use Bloomberg terminal transport")
             return None
@@ -553,7 +555,8 @@ class RefinitivCurveProvider(BaseCurveProvider):
             return None
         import json
 
-        return json.loads(name.read_text())
+        loaded: dict[str, Any] = json.loads(name.read_text())
+        return loaded
 
     async def _fetch_rdp(self, curve_date: date, currency: str, ric: str) -> dict[str, Any] | None:
         """RDP HTTP transport — when REFINITIV_RDP_BASE_URL is set."""
@@ -567,17 +570,22 @@ class RefinitivCurveProvider(BaseCurveProvider):
                     "as_of": curve_date.isoformat(),
                     "tenors": list(self.TENORS.keys()),
                 },
-                auth=(self.rdp_username, self.rdp_password) if self.rdp_username else None,
+                auth=(
+                    (self.rdp_username, self.rdp_password)
+                    if self.rdp_username and self.rdp_password
+                    else httpx.USE_CLIENT_DEFAULT
+                ),
             )
             if response.status_code != 200:
                 logger.warning("Refinitiv RDP %s: %s", response.status_code, response.text[:200])
                 return None
-            return response.json()
+            payload: dict[str, Any] = response.json()
+            return payload
 
     def _fetch_sdk(self, curve_date: date, currency: str, ric: str) -> dict[str, Any] | None:
         """Refinitiv Data SDK transport — production-only path."""
         try:
-            import refinitiv.data as rd  # type: ignore[import-not-found]  # noqa: F401
+            import refinitiv.data as rd  # noqa: F401
         except ImportError:
             logger.warning("refinitiv-data SDK not installed")
             return None

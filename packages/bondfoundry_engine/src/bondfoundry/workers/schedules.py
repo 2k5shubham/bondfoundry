@@ -26,4 +26,5 @@ def stale_curve_sweep() -> dict[str, Any]:
     import os
 
     auto = os.environ.get("BONDFOUNDRY_STALE_CURVE_AUTOREFRESH") in {"1", "true", "yes"}
-    return check_stale_curves_task(max_age_days=1, auto_refresh=auto)
+    result: dict[str, Any] = check_stale_curves_task(max_age_days=1, auto_refresh=auto)
+    return result

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -38,7 +38,7 @@ class AgentSettings(BaseSettings):
 
     environment: Environment = "dev"
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: Any) -> None:
         if "environment" not in kwargs and "BONDFOUNDRY_AGENT_ENVIRONMENT" not in os.environ:
             kwargs["environment"] = _default_environment()
         super().__init__(**kwargs)

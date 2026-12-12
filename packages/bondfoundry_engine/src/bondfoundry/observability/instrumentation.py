@@ -8,11 +8,12 @@ installed — it logs and continues.
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 logger = logging.getLogger("bondfoundry.observability.instrumentation")
 
 
-def instrument_fastapi(app) -> None:
+def instrument_fastapi(app: Any) -> None:
     try:
         from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
     except Exception:
@@ -36,7 +37,7 @@ def instrument_httpx() -> None:
         logger.exception("httpx instrumentation failed")
 
 
-def instrument_sqlalchemy(engine=None) -> None:
+def instrument_sqlalchemy(engine: Any = None) -> None:
     try:
         from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
     except Exception:

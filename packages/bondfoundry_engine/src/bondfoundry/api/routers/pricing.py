@@ -41,7 +41,6 @@ risk_engine = BondRiskEngine(pricing_engine, cashflow_engine)
 
 async def _get_curve_for_pricing(
     curve_repository: CurveRepositoryDep,
-    actor: ActorDep,
     instrument_currency: str,
     curve_id: int | None = None,
 ) -> YieldCurve:

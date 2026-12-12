@@ -14,6 +14,7 @@ from uuid import uuid4
 from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.types import ASGIApp
 
 from .logging import get_logger, set_correlation_id
 
@@ -36,7 +37,7 @@ class CorrelationIdMiddleware(BaseHTTPMiddleware):
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
     def __init__(
         self,
-        app: FastAPI,
+        app: ASGIApp,
         exclude_paths: list[str] | None = None,
     ):
         super().__init__(app)
@@ -111,7 +112,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 class RateLimitMiddleware(BaseHTTPMiddleware):
     def __init__(
         self,
-        app: FastAPI,
+        app: ASGIApp,
         requests_per_minute: int = 60,
         exclude_paths: list[str] | None = None,
         enabled: bool = True,

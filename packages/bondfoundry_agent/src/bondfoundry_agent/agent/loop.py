@@ -172,7 +172,7 @@ def _persist_pending_approval(
     reason = pv.get("reason", "UNKNOWN")
     op = envelope.get("op", {})
     portfolio_id = op.get("portfolio_id")
-    approval_id = str(ulid.new())
+    approval_id = str(ulid.ULID())
     PendingApprovalRepo.create(
         cx,
         approval_id=approval_id,

@@ -20,6 +20,7 @@ import logging
 import os
 import secrets
 import time
+from typing import Any
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -153,7 +154,7 @@ def _build_router(config: OIDCConfig) -> APIRouter:
         return response
 
     @router.get("/me", response_model=None)
-    async def auth_me(request: Request):
+    async def auth_me(request: Request) -> Response | dict[str, Any]:
         session = get_session_from_request(request)
         if session is None:
             actor_id = getattr(request.state, "actor_id", None)
@@ -189,7 +190,7 @@ def install_auth_routes(app: FastAPI) -> None:
         slim = APIRouter(prefix="/auth", tags=["auth"])
 
         @slim.get("/me", response_model=None)
-        async def auth_me_no_oidc(request: Request):
+        async def auth_me_no_oidc(request: Request) -> Response | dict[str, Any]:
             actor_id = getattr(request.state, "actor_id", None)
             if not actor_id:
                 return JSONResponse(

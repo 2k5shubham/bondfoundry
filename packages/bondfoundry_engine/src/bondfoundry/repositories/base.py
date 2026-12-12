@@ -15,12 +15,13 @@ from __future__ import annotations
 
 from typing import Any, Generic, TypeVar
 
-from sqlalchemy import Select, delete, func, select
+from sqlalchemy import Delete, Select, delete, false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models.base import Base
 
 T = TypeVar("T", bound=Base)
+_StmtT = TypeVar("_StmtT", Select[Any], Delete)
 
 
 class BaseRepository(Generic[T]):
@@ -32,11 +33,11 @@ class BaseRepository(Generic[T]):
 
     def scope_query(
         self,
-        stmt: Select,
+        stmt: _StmtT,
         *,
         tenant_id: str,
         portfolio_ids: list[str] | None = None,
-    ) -> Select:
+    ) -> _StmtT:
         """Apply tenant + portfolio filters to ``stmt``.
 
         ``portfolio_ids`` is required when the model has a
@@ -52,7 +53,7 @@ class BaseRepository(Generic[T]):
                     "portfolio_ids must be supplied to scope_query()."
                 )
             if not portfolio_ids:
-                stmt = stmt.where(False)  # deny-all
+                stmt = stmt.where(false())  # deny-all
             else:
                 stmt = stmt.where(self.model.portfolio_id.in_(portfolio_ids))  # type: ignore[attr-defined]
         return stmt
@@ -159,4 +160,4 @@ class BaseRepository(Generic[T]):
             portfolio_ids=portfolio_ids,
         )
         result = await self.session.execute(stmt)
-        return result.scalar_one()
+        return int(result.scalar_one())

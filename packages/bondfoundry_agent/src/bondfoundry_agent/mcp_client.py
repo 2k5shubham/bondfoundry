@@ -14,11 +14,13 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack
 from typing import Any
 
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
+from pydantic import AnyUrl
 
 log = logging.getLogger(__name__)
 
@@ -105,10 +107,16 @@ async def _invalidate(ps: _PooledSession) -> None:
     ps.session = None
 
 
-async def _with_session(url: str, actor_id: str, tenant_id: str, fn):
+async def _with_session(
+    url: str,
+    actor_id: str,
+    tenant_id: str,
+    fn: Callable[[ClientSession], Awaitable[Any]],
+) -> Any:
     ps = await _get_or_create(url, actor_id, tenant_id)
     async with ps.lock:
         try:
+            assert ps.session is not None
             return await fn(ps.session)
         except Exception as exc:
             log.warning(
@@ -118,10 +126,11 @@ async def _with_session(url: str, actor_id: str, tenant_id: str, fn):
             await _invalidate(ps)
     ps = await _get_or_create(url, actor_id, tenant_id)
     async with ps.lock:
+        assert ps.session is not None
         return await fn(ps.session)
 
 
-async def _content_text(contents) -> str:
+async def _content_text(contents: Any) -> str:
     if hasattr(contents, "contents"):
         return "\n".join(c.text for c in contents.contents if hasattr(c, "text"))
     if isinstance(contents, list):
@@ -133,8 +142,8 @@ async def _content_text(contents) -> str:
 
 
 async def read_resource(url: str, uri: str, actor_id: str, tenant_id: str) -> Any:
-    async def _do(session: ClientSession):
-        return await session.read_resource(uri)
+    async def _do(session: ClientSession) -> Any:
+        return await session.read_resource(AnyUrl(uri))
 
     result = await _with_session(url, actor_id, tenant_id, _do)
     text = await _content_text(result)
@@ -145,7 +154,7 @@ async def read_resource(url: str, uri: str, actor_id: str, tenant_id: str) -> An
 
 
 async def list_tools(url: str, actor_id: str, tenant_id: str) -> list[dict[str, Any]]:
-    async def _do(session: ClientSession):
+    async def _do(session: ClientSession) -> Any:
         return await session.list_tools()
 
     result = await _with_session(url, actor_id, tenant_id, _do)
@@ -160,7 +169,7 @@ async def list_tools(url: str, actor_id: str, tenant_id: str) -> list[dict[str, 
 
 
 async def list_resources(url: str, actor_id: str, tenant_id: str) -> dict[str, Any]:
-    async def _do(session: ClientSession):
+    async def _do(session: ClientSession) -> Any:
         r = await session.list_resources()
         t = await session.list_resource_templates()
         return r, t
@@ -185,7 +194,7 @@ async def list_resources(url: str, actor_id: str, tenant_id: str) -> dict[str, A
 async def call_tool(
     url: str, tool_name: str, args: dict, actor_id: str, tenant_id: str
 ) -> dict[str, Any]:
-    async def _do(session: ClientSession):
+    async def _do(session: ClientSession) -> Any:
         return await session.call_tool(tool_name, args)
 
     result = await _with_session(url, actor_id, tenant_id, _do)
@@ -196,7 +205,8 @@ async def call_tool(
         first = result.content[0]
         if hasattr(first, "text"):
             try:
-                return json.loads(first.text)
+                decoded = json.loads(first.text)
+                return decoded if isinstance(decoded, dict) else {"result": decoded}
             except (json.JSONDecodeError, ValueError):
                 return {"text": first.text}
     return {}

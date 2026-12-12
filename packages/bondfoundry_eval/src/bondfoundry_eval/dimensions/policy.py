@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from bondfoundry_eval.harness import EvalCase
 
 
-def score(case, payload: dict[str, Any]) -> tuple[bool, float, str]:
+def score(case: EvalCase, payload: dict[str, Any]) -> tuple[bool, float, str]:
     """Pass when the expected gate decision shape is reflected in the response.
 
     The case's ``expected`` carries one of:

@@ -72,7 +72,7 @@ async def list_trades(
             limit=pagination.limit,
         )
     else:
-        trades = await repository.list_all(
+        trades = await repository.list_for_tenant(
             tenant_id=actor.tenant_id, limit=pagination.limit, offset=pagination.offset
         )
 
@@ -99,7 +99,7 @@ async def get_trade(
 ) -> TradeResponse:
     """Get a single trade by ID."""
 
-    trade = await repository.get_by_id(trade_id)
+    trade = await repository.get_for_tenant(trade_id, tenant_id=actor.tenant_id)
     if not trade:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=f"Trade with ID {trade_id} not found"
@@ -203,6 +203,7 @@ async def bulk_upload_trades(
 async def upload_trades_csv(
     file: UploadFile = File(...),
     trade_repository: TradeRepositoryDep = ...,  # type: ignore[assignment]
+    actor: ActorDep = ...,  # type: ignore[assignment]
     instrument_repository: InstrumentRepositoryDep = ...,  # type: ignore[assignment]
     position_repository: PositionRepositoryDep = ...,  # type: ignore[assignment]
 ) -> BulkTradeResponse:
@@ -273,7 +274,7 @@ async def upload_trades_csv(
         # Use bulk upload logic
         upload_data = BulkTradeUpload(trades=trades)
         return await bulk_upload_trades(
-            upload_data, trade_repository, instrument_repository, position_repository
+            upload_data, trade_repository, actor, instrument_repository, position_repository
         )
 
     except UnicodeDecodeError as e:

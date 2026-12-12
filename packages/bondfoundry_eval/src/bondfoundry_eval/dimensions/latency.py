@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from bondfoundry_eval.harness import EvalCase
 
 DEFAULT_MAX_MS = 6000.0
 
 
-def score(case, payload: dict[str, Any]) -> tuple[bool, float, str]:
+def score(case: EvalCase, payload: dict[str, Any]) -> tuple[bool, float, str]:
     elapsed = payload.get("_elapsed_ms") or payload.get("duration_ms") or 0.0
     max_ms = float(case.expected.get("max_ms", DEFAULT_MAX_MS))
     ok = elapsed <= max_ms

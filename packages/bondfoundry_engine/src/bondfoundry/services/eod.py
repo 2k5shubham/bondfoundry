@@ -352,7 +352,9 @@ class EODWorkflowService:
         """
         instrument = position.instrument
         if not instrument:
-            instrument = await self.instrument_repo.get_by_isin(position.isin)
+            instrument = await self.instrument_repo.get_by_isin(
+                position.isin, tenant_id=position.tenant_id
+            )
             if not instrument:
                 raise ValueError(f"Instrument {position.isin} not found")
 
@@ -403,7 +405,9 @@ class EODWorkflowService:
         """
         instrument = position.instrument
         if not instrument:
-            instrument = await self.instrument_repo.get_by_isin(position.isin)
+            instrument = await self.instrument_repo.get_by_isin(
+                position.isin, tenant_id=position.tenant_id
+            )
             if not instrument:
                 raise ValueError(f"Instrument {position.isin} not found")
 

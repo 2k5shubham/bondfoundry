@@ -82,7 +82,7 @@ def get_broker_from_config() -> MessageBroker:
 
     # Get connection URL based on broker type
     if broker_type == BrokerType.REDIS:
-        connection_url = settings.redis_url
+        connection_url = getattr(settings, "redis_url", "redis://localhost:6379/0")
 
     elif broker_type == BrokerType.KAFKA:
         connection_url = getattr(settings, "kafka_bootstrap_servers", "localhost:9092")

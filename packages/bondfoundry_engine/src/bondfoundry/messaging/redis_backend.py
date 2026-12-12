@@ -82,7 +82,7 @@ class RedisMessageBroker(MessageBroker):
         data = {"data": json.dumps(message.to_dict())}
 
         # Add to Redis stream
-        message_id = await self._client.xadd(topic, data)  # type: ignore[arg-type]
+        message_id = await self._client.xadd(topic, data)
         logger.debug(f"Published message {message.id} to {topic}, redis_id={message_id}")
         return str(message_id)
 
@@ -145,7 +145,7 @@ class RedisMessageBroker(MessageBroker):
                 results = await self._client.xreadgroup(
                     groupname=self.consumer_group,
                     consumername=self.consumer_name,
-                    streams=streams,  # type: ignore[arg-type]
+                    streams=streams,
                     count=10,
                     block=1000,  # 1 second timeout
                 )
