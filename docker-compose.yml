@@ -15,15 +15,32 @@ services:
       timeout: 3s
       retries: 20
 
-  engine-rest:
+  # One-shot: apply Alembic migrations and seed the demo tenant / user / portfolio.
+  migrate:
     build:
       context: .
       dockerfile: Dockerfile.engine
     image: bondfoundry/engine:dev
-    command: ["bondfoundry-engine"]
+    command:
+      - sh
+      - -c
+      - alembic -c packages/bondfoundry_engine/alembic.ini upgrade head && bondfoundry-seed
     depends_on:
       postgres:
         condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-bondfoundry}
+    restart: "no"
+
+  engine-rest:
+    image: bondfoundry/engine:dev
+    command: ["bondfoundry-engine"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     env_file:
       - path: .env
         required: false
@@ -37,10 +54,10 @@ services:
 
   engine-mcp:
     image: bondfoundry/engine:dev
-    command: ["bondfoundry-mcp"]
+    command: ["bondfoundry-mcp", "--mode", "governed"]
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       engine-rest:
         condition: service_started
     env_file:

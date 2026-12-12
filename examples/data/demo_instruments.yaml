@@ -55,7 +55,7 @@ instruments:
     calendar: "UK"
 
   - isin: "XS1234567890"
-    issuer: "European Investment Bank"
+    issuer: "Illustrative Supranational"
     currency: "USD"
     coupon: 3.125
     frequency: "semiannual"

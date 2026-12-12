@@ -26,7 +26,7 @@ from bondfoundry.models import (
 logger = logging.getLogger("bondfoundry.scripts.seed")
 
 
-async def _seed() -> None:
+async def _seed(demo_book: bool = False) -> None:
     engine = database.get_engine()
     Session = async_sessionmaker(engine, expire_on_commit=False)
 
@@ -84,6 +84,13 @@ async def _seed() -> None:
                 )
             )
 
+    if demo_book:
+        from .demo_book import load_demo_book
+
+        async with Session() as session, session.begin():
+            added = await load_demo_book(session, tenant_id, portfolio_id)
+        logger.info("Loaded illustrative demo book", extra=added)
+
     logger.info(
         "Seeded demo data",
         extra={"tenant": tenant_id, "actor": actor_id, "portfolio": portfolio_id},
@@ -91,9 +98,19 @@ async def _seed() -> None:
 
 
 def main() -> None:
-    """Console-script entry point for ``bondfoundry-seed``."""
+    """Console-script entry point for ``bondfoundry-seed [--demo-book]``."""
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="bondfoundry-seed")
+    parser.add_argument(
+        "--demo-book",
+        action="store_true",
+        default=os.environ.get("BONDFOUNDRY_SEED_DEMO_BOOK", "").lower() in ("1", "true", "yes"),
+        help="Also load the illustrative instruments, curves, trades and positions.",
+    )
+    args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
-    asyncio.run(_seed())
+    asyncio.run(_seed(demo_book=args.demo_book))
 
 
 if __name__ == "__main__":

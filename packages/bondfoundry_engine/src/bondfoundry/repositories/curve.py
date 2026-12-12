@@ -41,16 +41,16 @@ class CurveRepository(BaseRepository[Curve]):
     async def get_latest_curve(
         self,
         currency: str,
-        curve_type: str = "PAR",
-        source: str = "ecb",
+        curve_type: str | None = None,
+        source: str | None = None,
         up_to_date: date | None = None,
     ) -> Curve | None:
-        """Get the latest available curve for currency."""
-        conditions = [
-            self.model.currency == currency,
-            self.model.type == curve_type,
-            self.model.source == source,
-        ]
+        """Latest curve for ``currency``, optionally restricted to a type and/or source."""
+        conditions = [self.model.currency == currency]
+        if curve_type is not None:
+            conditions.append(self.model.type == curve_type)
+        if source is not None:
+            conditions.append(self.model.source == source)
 
         if up_to_date:
             conditions.append(self.model.date <= up_to_date)
