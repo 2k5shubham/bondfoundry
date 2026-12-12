@@ -8,7 +8,7 @@ export default defineConfig({
     host: true,
     proxy: {
       // Proxy everything API-shaped at the BondFoundry agent service.
-      "^/(auth|chat|sessions|approvals|tenants|portfolios|policy|status|audit|instruments|positions|trades|curves|actors|mcp|eval|healthz)(/|$)": {
+      "^/(auth|chat|sessions|approvals|tenants|portfolios|policy|status|audit|instruments|positions|trades|curves|actors|mcp|healthz)(/|$)|^/eval/": {
         target: "http://localhost:9000",
         changeOrigin: true,
       },
