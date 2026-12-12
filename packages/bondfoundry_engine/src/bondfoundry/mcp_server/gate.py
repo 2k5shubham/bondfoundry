@@ -171,6 +171,9 @@ async def enforce(
                 framework_ref=framework_ref_for(tool).to_dict(),
             ),
         )
+        # Audit-before-act: the TOOL_INVOKE row is durable even if the
+        # handler later fails or its transaction is rolled back.
+        await session.commit()
         return GateOutcome(
             decision=decision, actor=actor, tenant_id=tenant_id, role=role, envelope=None
         )
@@ -209,6 +212,7 @@ async def enforce(
                 framework_ref=framework_ref_for(tool).to_dict(),
             ),
         )
+        await session.commit()
         return GateOutcome(
             decision=decision,
             actor=actor,
@@ -243,6 +247,9 @@ async def enforce(
             framework_ref=framework_ref_for(tool).to_dict(),
         ),
     )
+    # Commit before raising: the caller's session is discarded on error, and
+    # a denial that leaves no audit row would be a silent control failure.
+    await session.commit()
     raise PolicyViolation(envelope)
 
 
@@ -369,6 +376,10 @@ class ToolAuditScope:
                 correlation_id=self.correlation_id,
             )
         else:
+            # Discard the handler's partial writes; TOOL_INVOKE is already
+            # committed by enforce(), so only the failure row is added here.
+            await self.session.rollback()
+            await self.session.refresh(self.outcome.actor)
             await record_tool_fail(
                 self.session,
                 outcome=self.outcome,
@@ -378,3 +389,4 @@ class ToolAuditScope:
                 exception=exc,
                 correlation_id=self.correlation_id,
             )
+            await self.session.commit()

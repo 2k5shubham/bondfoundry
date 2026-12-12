@@ -114,3 +114,61 @@ def test_chained_insert_respects_append_only_trigger() -> None:
             await engine.dispose()
 
     asyncio.run(run())
+
+
+def test_policy_denial_is_audited_even_when_caller_discards_session() -> None:
+    """A Deny leaves a committed POLICY_VIOLATION row before the error is raised.
+
+    Tool handlers do not commit on error, so the gate must make the denial
+    durable itself. Uses a fresh tenant because audit rows cannot be deleted.
+    """
+    import asyncio
+    import uuid
+    from decimal import Decimal
+
+    from bondfoundry.mcp_server.auth import actor_id_var, tenant_id_var
+    from bondfoundry.mcp_server.gate import PolicyViolation, enforce
+    from bondfoundry.models import AuditEvent, Tenant
+    from bondfoundry.models.audit import AuditEventType
+    from bondfoundry_policy.config import PolicyConfig
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    assert URL is not None
+    tenant = f"test-deny-{uuid.uuid4().hex[:8]}"
+    config = PolicyConfig(
+        materiality_usd=Decimal("1000000"),
+        require_rationale_above_usd=Decimal("250000"),
+        llm_blocked_tools=frozenset(),
+    )
+
+    async def run() -> None:
+        engine = create_async_engine(URL.replace("postgresql://", "postgresql+asyncpg://"))
+        Session = async_sessionmaker(engine, expire_on_commit=False)
+        try:
+            async with Session() as session:
+                session.add(Tenant(id=tenant, name="deny test"))
+                await session.commit()
+            actor_id_var.set("llm:test-agent")
+            tenant_id_var.set(tenant)
+            async with Session() as session:
+                with pytest.raises(PolicyViolation):
+                    await enforce(session, tool="delete_instrument", config=config)
+                await session.rollback()  # what a failing handler's scope does
+            async with Session() as session:
+                rows = (
+                    (
+                        await session.execute(
+                            select(AuditEvent).where(AuditEvent.tenant_id == tenant)
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+            assert [r.event_type for r in rows] == [AuditEventType.POLICY_VIOLATION]
+            assert rows[0].tool == "delete_instrument"
+            assert rows[0].row_hash is not None
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
