@@ -1,0 +1,476 @@
+"""Stateless fixed-income analytics for the desk toolkit.
+
+Everything here is a pure function over explicit inputs — bond terms,
+a curve (or a flat yield) and a valuation date. No database, no network,
+no policy gate. The same functions back:
+
+- the ``bondfoundry-mcp --mode desk`` MCP server (Claude, Cursor, ...)
+- the ``bondfoundry-desk`` CLI (CSV / Excel / Parquet in and out)
+- notebooks and framework integrations (LangChain, OpenAI Agents SDK)
+
+Prices come from the engine's own cashflow generator and
+:class:`~bondfoundry.engines.BondPricingEngine`, so they match the governed
+``price_bond`` MCP tool for the same instrument and curve. Risk is computed
+here by central finite differences (±1bp) on the same discounting code at
+full precision, rather than on 4-decimal rounded prices.
+
+Model notes (also surfaced in every result under ``model``):
+
+- Discounting is off a linearly-interpolated curve with annual
+  compounding, ``DF(t) = 1 / (1 + r(t)) ** t``; ``t`` uses the bond's
+  day-count basis. A flat yield is a one-point curve.
+- Settlement defaults to valuation date + 2 weekdays (no holiday calendar).
+- Prices are per 100 face. DV01 and P&L are scaled to ``notional``
+  (face amount, in bond currency). Key-rate durations bump one curve node
+  at a time, so with a flat yield there is a single bucket.
+- The optional QuantLib cross-check reprices with ``ql.FixedRateBond`` on
+  a zero curve built from the same points (requires the ``quantlib``
+  extra). Large differences usually mean convention mismatch, not a bug —
+  treat it as a sanity check, not a second source of truth.
+"""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import Any, Literal
+
+from dateutil.relativedelta import relativedelta
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from ..domain.entities import CurvePoint, ScenarioShift, YieldCurve
+from ..engines import BondPricingEngine, BondRiskEngine, CashflowEngine
+from ..models.instrument import (
+    CouponFrequency,
+    DayCountConvention,
+    Instrument,
+    InstrumentType,
+)
+
+Frequency = Literal["annual", "semiannual", "quarterly", "monthly"]
+DayCount = Literal["ACT/ACT", "ACT/360", "ACT/365", "30/360", "30E/360"]
+ShiftType = Literal["parallel", "twist", "butterfly"]
+
+MODEL_DESCRIPTION = (
+    "bondfoundry builtin DCF: linear-interpolated curve, annual compounding, "
+    "day-count year fractions, T+2 weekday settlement"
+)
+
+_FREQ_MONTHS = {"annual": 12, "semiannual": 6, "quarterly": 3, "monthly": 1}
+
+_cashflow_engine = CashflowEngine()
+_pricing_engine = BondPricingEngine(_cashflow_engine)
+_risk_engine = BondRiskEngine(_pricing_engine, _cashflow_engine)
+
+
+# ---------------------------------------------------------------------------
+# Inputs
+# ---------------------------------------------------------------------------
+
+
+class BondTerms(BaseModel):
+    """Static terms of a fixed-rate or zero-coupon bullet bond."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    coupon_pct: Decimal = Field(
+        ge=0,
+        le=100,
+        description="Annual coupon rate in percent (4.25 means 4.25%). Use 0 for a zero-coupon bond.",
+    )
+    maturity_date: date = Field(description="Final maturity / redemption date (YYYY-MM-DD).")
+    issue_date: date | None = Field(
+        default=None,
+        description=(
+            "Issue / accrual start date. Optional: when omitted the last regular coupon "
+            "date on or before the valuation date is used, which gives the right accrued "
+            "interest for a seasoned bond with a regular schedule."
+        ),
+    )
+    frequency: Frequency = Field(default="semiannual", description="Coupon frequency.")
+    day_count: DayCount = Field(default="ACT/ACT", description="Day-count convention.")
+    currency: str = Field(
+        default="USD", min_length=3, max_length=3, description="ISO 4217 currency code."
+    )
+    face_value: Decimal = Field(
+        default=Decimal("100"), gt=0, description="Face value per bond (price quotes are per 100)."
+    )
+    isin: str | None = Field(
+        default=None, description="Optional identifier echoed back in results (any 12-char ISIN)."
+    )
+
+    @model_validator(mode="after")
+    def _check_dates(self) -> BondTerms:
+        if self.issue_date is not None and self.issue_date >= self.maturity_date:
+            raise ValueError("issue_date must be before maturity_date")
+        return self
+
+
+class CurveNode(BaseModel):
+    """One point on a zero / par curve."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tenor_years: Decimal = Field(gt=0, description="Tenor in years (0.25 = 3M, 10 = 10Y).")
+    rate_pct: Decimal = Field(description="Rate in percent (4.10 means 4.10%).")
+
+
+class MarketInput(BaseModel):
+    """Either a curve or a flat yield (exactly one)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    curve: list[CurveNode] | None = Field(
+        default=None,
+        description="Curve nodes, any order. Linearly interpolated, flat extrapolation.",
+    )
+    flat_yield_pct: Decimal | None = Field(
+        default=None, description="Single flat yield in percent, used instead of a curve."
+    )
+
+    @model_validator(mode="after")
+    def _one_of(self) -> MarketInput:
+        if (self.curve is None) == (self.flat_yield_pct is None):
+            raise ValueError("provide exactly one of `curve` or `flat_yield_pct`")
+        if self.curve is not None and len(self.curve) == 0:
+            raise ValueError("`curve` must contain at least one node")
+        return self
+
+
+# ---------------------------------------------------------------------------
+# Builders
+# ---------------------------------------------------------------------------
+
+
+def _q(value: Decimal | None, places: str = "0.0001") -> str | None:
+    if value is None:
+        return None
+    return str(value.quantize(Decimal(places)))
+
+
+def default_settlement(valuation_date: date) -> date:
+    """Valuation date + 2 weekdays (no holiday calendar)."""
+    d = valuation_date
+    added = 0
+    while added < 2:
+        d += timedelta(days=1)
+        if d.weekday() < 5:
+            added += 1
+    return d
+
+
+def _default_issue_date(terms: BondTerms, on_or_before: date) -> date:
+    months = _FREQ_MONTHS[terms.frequency]
+    d = terms.maturity_date
+    while d > on_or_before:
+        d = d - relativedelta(months=months)
+    return d
+
+
+def build_instrument(terms: BondTerms, valuation_date: date) -> Instrument:
+    """Transient (unsaved) engine :class:`Instrument` for ``terms``."""
+    if terms.maturity_date <= valuation_date:
+        raise ValueError("maturity_date must be after the valuation date")
+    issue = terms.issue_date or _default_issue_date(terms, valuation_date)
+    is_zero = terms.coupon_pct == 0
+    return Instrument(
+        isin=(terms.isin or "XXDESK000000")[:12],
+        issuer="desk",
+        currency=terms.currency.upper(),
+        instrument_type=InstrumentType.ZERO_COUPON if is_zero else InstrumentType.FIXED,
+        coupon=terms.coupon_pct,
+        frequency=CouponFrequency(terms.frequency),
+        day_count=DayCountConvention(terms.day_count),
+        issue_date=issue,
+        maturity_date=terms.maturity_date,
+        face_value=terms.face_value,
+        deflation_floor=True,
+    )
+
+
+def build_curve(market: MarketInput, valuation_date: date, currency: str = "USD") -> YieldCurve:
+    """Engine :class:`YieldCurve` from desk-friendly percent inputs."""
+    if market.flat_yield_pct is not None:
+        nodes = [CurveNode(tenor_years=Decimal("1"), rate_pct=market.flat_yield_pct)]
+    else:
+        assert market.curve is not None
+        nodes = market.curve
+    points = [
+        CurvePoint(
+            term=n.tenor_years,
+            rate=n.rate_pct / Decimal("100"),
+            maturity_date=valuation_date + timedelta(days=int(float(n.tenor_years) * 365.25)),
+        )
+        for n in sorted(nodes, key=lambda n: n.tenor_years)
+    ]
+    return YieldCurve(date=valuation_date, currency=currency.upper(), points=points, type="ZERO")
+
+
+# ---------------------------------------------------------------------------
+# Analytics
+# ---------------------------------------------------------------------------
+
+
+def price(
+    terms: BondTerms,
+    market: MarketInput,
+    valuation_date: date,
+    settlement_date: date | None = None,
+    quantlib_cross_check: bool = False,
+) -> dict[str, Any]:
+    """Clean / dirty price, accrued interest and yield to maturity (per 100 face)."""
+    inst = build_instrument(terms, valuation_date)
+    curve = build_curve(market, valuation_date, terms.currency)
+    settle = settlement_date or default_settlement(valuation_date)
+    res = _pricing_engine.price_bond(inst, curve, valuation_date, settlement_date=settle)
+    out: dict[str, Any] = {
+        "isin": terms.isin,
+        "currency": terms.currency.upper(),
+        "valuation_date": valuation_date.isoformat(),
+        "settlement_date": settle.isoformat(),
+        "clean_price": _q(res.clean_price),
+        "dirty_price": _q(res.dirty_price),
+        "accrued_interest": _q(res.accrued_interest),
+        "ytm_pct": _q(res.yield_to_maturity * 100) if res.yield_to_maturity is not None else None,
+        "model": MODEL_DESCRIPTION,
+    }
+    if quantlib_cross_check:
+        out["quantlib"] = _quantlib_price(terms, market, valuation_date)
+    return out
+
+
+def _quantlib_price(terms: BondTerms, market: MarketInput, valuation_date: date) -> dict[str, Any]:
+    from ..pricing_quantlib import QuantLibBondPricingEngine
+
+    if not QuantLibBondPricingEngine.is_available():
+        return {"available": False, "note": "install the `quantlib` extra to enable"}
+    if market.flat_yield_pct is not None:
+        pts = [(Decimal("1"), market.flat_yield_pct / 100)]
+    else:
+        assert market.curve is not None
+        pts = [
+            (n.tenor_years, n.rate_pct / 100)
+            for n in sorted(market.curve, key=lambda n: n.tenor_years)
+        ]
+    inst = build_instrument(terms, valuation_date)
+    try:
+        res = QuantLibBondPricingEngine().price_bond(
+            currency=terms.currency.upper(),
+            issue_date=inst.issue_date,
+            maturity_date=terms.maturity_date,
+            coupon_rate=terms.coupon_pct / 100,
+            face_value=Decimal("100"),
+            coupon_frequency=12 // _FREQ_MONTHS[terms.frequency],
+            yield_curve_points=pts,
+            as_of=valuation_date,
+        )
+    except Exception as exc:  # QuantLib raises RuntimeError on bad schedules/conventions
+        return {"available": True, "error": f"{type(exc).__name__}: {exc}"}
+    return {
+        "available": True,
+        "clean_price": _q(Decimal(res["clean"])),
+        "dirty_price": _q(Decimal(res["dirty"])),
+        "accrued_interest": _q(Decimal(res["accrued"])),
+        "ytm_pct": _q(Decimal(res["ytm"]) * 100),
+        "model": "QuantLib FixedRateBond on a linear zero curve, market conventions by currency",
+    }
+
+
+def yield_from_price(
+    terms: BondTerms,
+    clean_price: Decimal,
+    valuation_date: date,
+    settlement_date: date | None = None,
+) -> dict[str, Any]:
+    """Yield to maturity implied by a clean price (Newton-Raphson)."""
+    inst = build_instrument(terms, valuation_date)
+    settle = settlement_date or default_settlement(valuation_date)
+    ytm = _pricing_engine._calculate_ytm(inst, clean_price, settle)
+    accrued = _cashflow_engine.calculate_accrued_interest(inst, settle) / terms.face_value * 100
+    return {
+        "isin": terms.isin,
+        "clean_price": str(clean_price),
+        "dirty_price": _q(clean_price + accrued),
+        "accrued_interest": _q(accrued),
+        "ytm_pct": _q(ytm * 100) if ytm is not None else None,
+        "settlement_date": settle.isoformat(),
+        "model": MODEL_DESCRIPTION,
+    }
+
+
+_REF_FACE = Decimal("100000000")  # internal face for full-precision PVs
+_BP = Decimal("0.0001")
+
+
+def _shift(curve: YieldCurve, bumps: dict[int, Decimal] | Decimal) -> YieldCurve:
+    pts = []
+    for i, p in enumerate(curve.points):
+        b = bumps if isinstance(bumps, Decimal) else bumps.get(i, Decimal("0"))
+        pts.append(CurvePoint(term=p.term, rate=p.rate + b, maturity_date=p.maturity_date))
+    return YieldCurve(date=curve.date, currency=curve.currency, points=pts, type=curve.type)
+
+
+class _Valuer:
+    """Dirty PV of ``_REF_FACE`` face, reusing one cashflow schedule."""
+
+    def __init__(self, terms: BondTerms, valuation_date: date) -> None:
+        self.inst = build_instrument(
+            terms.model_copy(update={"face_value": _REF_FACE}), valuation_date
+        )
+        self.settle = default_settlement(valuation_date)
+        self.flows = _cashflow_engine.generate_cashflows(self.inst, self.settle)
+
+    def pv(self, curve: YieldCurve) -> Decimal:
+        return _pricing_engine._calculate_present_value(self.flows, curve, self.settle, self.inst)
+
+
+def risk(
+    terms: BondTerms,
+    market: MarketInput,
+    valuation_date: date,
+    notional: Decimal = Decimal("1000000"),
+    include_key_rate_durations: bool = False,
+) -> dict[str, Any]:
+    """DV01, modified duration, convexity and optional key-rate durations (central differences)."""
+    v = _Valuer(terms, valuation_date)
+    curve = build_curve(market, valuation_date, terms.currency)
+    pv0 = v.pv(curve)
+    pv_up, pv_dn = v.pv(_shift(curve, _BP)), v.pv(_shift(curve, -_BP))
+    scale = notional / _REF_FACE
+    dv01 = (pv_dn - pv_up) / 2 * scale
+    duration = (pv_dn - pv_up) / (2 * pv0 * _BP)
+    convexity = (pv_up + pv_dn - 2 * pv0) / (pv0 * _BP * _BP)
+    krds = None
+    if include_key_rate_durations:
+        krds = []
+        for i, node in enumerate(curve.points):
+            up = v.pv(_shift(curve, {i: _BP}))
+            dn = v.pv(_shift(curve, {i: -_BP}))
+            krds.append(
+                {
+                    "tenor_years": str(node.term),
+                    "duration": _q((dn - up) / (2 * pv0 * _BP)),
+                    "dv01": _q((dn - up) / 2 * scale, "0.01"),
+                }
+            )
+    return {
+        "isin": terms.isin,
+        "currency": terms.currency.upper(),
+        "valuation_date": valuation_date.isoformat(),
+        "notional": str(notional),
+        "market_value": _q(pv0 * scale, "0.01"),
+        "dv01": _q(dv01, "0.01"),
+        "modified_duration": _q(duration),
+        "convexity": _q(convexity, "0.01"),
+        "key_rate_durations": krds,
+        "units": (
+            "market_value (dirty) and dv01 in bond currency on `notional`; dv01 per 1bp parallel; "
+            "modified_duration in years"
+        ),
+        "model": MODEL_DESCRIPTION,
+    }
+
+
+def cashflows(
+    terms: BondTerms, valuation_date: date, settlement_date: date | None = None
+) -> dict[str, Any]:
+    """Remaining coupon and principal cashflows per ``face_value``."""
+    inst = build_instrument(terms, valuation_date)
+    settle = settlement_date or default_settlement(valuation_date)
+    flows = _cashflow_engine.generate_cashflows(inst, settle)
+    return {
+        "isin": terms.isin,
+        "settlement_date": settle.isoformat(),
+        "face_value": str(terms.face_value),
+        "cashflows": [
+            {"date": cf.payment_date.isoformat(), "amount": _q(cf.amount), "type": cf.type.value}
+            for cf in flows
+        ],
+    }
+
+
+def scenario(
+    terms: BondTerms,
+    market: MarketInput,
+    valuation_date: date,
+    shift_type: ShiftType = "parallel",
+    shift_bp: int = 100,
+    notional: Decimal = Decimal("1000000"),
+) -> dict[str, Any]:
+    """Full-revaluation P&L of a curve shock (parallel / twist / butterfly) on a position."""
+    v = _Valuer(terms, valuation_date)
+    curve = build_curve(market, valuation_date, terms.currency)
+    shift = ScenarioShift(
+        name=f"{shift_type} {shift_bp:+d}bp", shift_type=shift_type, magnitude=Decimal(shift_bp)
+    )
+    shocked = _risk_engine._apply_scenario_shift(curve, shift)
+    pnl = (v.pv(shocked) - v.pv(curve)) * notional / _REF_FACE
+    return {
+        "isin": terms.isin,
+        "scenario": shift.name,
+        "notional": str(notional),
+        "pnl": _q(pnl, "0.01"),
+        "currency": terms.currency.upper(),
+        "shocked_curve": [
+            {"tenor_years": str(p.term), "rate_pct": _q(p.rate * 100)} for p in shocked.points
+        ],
+        "model": MODEL_DESCRIPTION,
+    }
+
+
+def shift_ladder(
+    terms: BondTerms,
+    market: MarketInput,
+    valuation_date: date,
+    shifts_bp: list[int] | None = None,
+    notional: Decimal = Decimal("1000000"),
+) -> dict[str, Any]:
+    """Full-revaluation P&L across a fan of parallel shifts (default -100..+100bp)."""
+    v = _Valuer(terms, valuation_date)
+    curve = build_curve(market, valuation_date, terms.currency)
+    pv0 = v.pv(curve)
+    scale = notional / _REF_FACE
+    shifts = shifts_bp or [-100, -50, -25, -10, 10, 25, 50, 100]
+    ladder = [
+        {
+            "shift_bp": bp,
+            "pnl": _q((v.pv(_shift(curve, Decimal(bp) * _BP)) - pv0) * scale, "0.01"),
+        }
+        for bp in sorted(shifts)
+    ]
+    return {
+        "isin": terms.isin,
+        "notional": str(notional),
+        "currency": terms.currency.upper(),
+        "ladder": ladder,
+        "model": MODEL_DESCRIPTION,
+    }
+
+
+def interpolate(market: MarketInput, tenor_years: Decimal, valuation_date: date) -> dict[str, Any]:
+    """Linearly interpolated rate and annual-compounding discount factor at ``tenor_years``."""
+    curve = build_curve(market, valuation_date)
+    rate = curve.get_rate(tenor_years)
+    return {
+        "tenor_years": str(tenor_years),
+        "rate_pct": _q(rate * 100),
+        "discount_factor": _q(curve.discount_factor(tenor_years), "0.000001"),
+    }
+
+
+__all__ = [
+    "MODEL_DESCRIPTION",
+    "BondTerms",
+    "CurveNode",
+    "MarketInput",
+    "build_curve",
+    "build_instrument",
+    "cashflows",
+    "default_settlement",
+    "interpolate",
+    "price",
+    "risk",
+    "scenario",
+    "shift_ladder",
+    "yield_from_price",
+]

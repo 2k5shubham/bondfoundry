@@ -1,0 +1,235 @@
+"""Desk analytics, governance and FIX helpers — pure functions, no database."""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal as D
+
+import pytest
+from bondfoundry.audit.chain import ZERO_HASH, compute_row_hash
+from bondfoundry.desk import analytics, fix, governance
+from bondfoundry.desk.analytics import BondTerms, CurveNode, MarketInput
+
+VD = date(2025, 6, 2)
+UST = BondTerms(coupon_pct=D("4.25"), maturity_date=date(2033, 11, 15), isin="US91282CJL54")
+CURVE = MarketInput(
+    curve=[
+        CurveNode(tenor_years=D(t), rate_pct=D(r))
+        for t, r in [("0.25", "4.3"), ("2", "3.9"), ("5", "4.0"), ("10", "4.45"), ("30", "4.9")]
+    ]
+)
+
+
+class TestPricing:
+    def test_flat_yield_round_trips_to_ytm(self) -> None:
+        p = analytics.price(UST, MarketInput(flat_yield_pct=D("4.40")), VD)
+        assert D(p["ytm_pct"]) == pytest.approx(D("4.40"), abs=D("0.01"))
+        assert D(p["dirty_price"]) - D(p["clean_price"]) == D(p["accrued_interest"])
+
+    def test_par_bond_prices_at_par_on_coupon_date(self) -> None:
+        # Annual 5% coupon discounted at a flat 5% annually-compounded yield on a coupon date.
+        bond = BondTerms(
+            coupon_pct=D("5"),
+            maturity_date=date(2030, 6, 2),
+            issue_date=date(2025, 6, 2),
+            frequency="annual",
+            day_count="30/360",
+        )
+        p = analytics.price(
+            bond, MarketInput(flat_yield_pct=D("5")), VD, settlement_date=date(2025, 6, 2)
+        )
+        assert D(p["clean_price"]) == pytest.approx(D("100"), abs=D("0.01"))
+        assert D(p["accrued_interest"]) == 0
+
+    def test_zero_coupon_matches_closed_form(self) -> None:
+        bond = BondTerms(
+            coupon_pct=D("0"),
+            maturity_date=date(2030, 6, 4),
+            issue_date=date(2020, 6, 4),
+            day_count="30/360",
+        )
+        p = analytics.price(bond, MarketInput(flat_yield_pct=D("4")), VD)
+        expected = D(100) / (D("1.04") ** 5)  # settles 2025-06-04, exactly 5y 30/360
+        assert D(p["clean_price"]) == pytest.approx(expected, abs=D("0.001"))
+
+    def test_yield_from_price_inverts_price(self) -> None:
+        p = analytics.price(UST, MarketInput(flat_yield_pct=D("4.65")), VD)
+        y = analytics.yield_from_price(UST, D(p["clean_price"]), VD)
+        assert D(y["ytm_pct"]) == pytest.approx(D("4.65"), abs=D("0.01"))
+
+    def test_seasoned_bond_default_issue_date_gives_accrued(self) -> None:
+        cf = analytics.cashflows(UST, VD)
+        assert cf["cashflows"][0]["date"] == "2025-11-15"
+        assert cf["cashflows"][-1]["type"] == "principal"
+        p = analytics.price(UST, CURVE, VD)
+        # settles 2025-06-04: 20 days of a 184-day half-year coupon of 2.125
+        assert D(p["accrued_interest"]) == pytest.approx(D("2.125") * 20 / 184, abs=D("0.001"))
+
+    def test_matured_bond_rejected(self) -> None:
+        with pytest.raises(ValueError, match="maturity_date"):
+            analytics.price(
+                BondTerms(coupon_pct=D("1"), maturity_date=date(2024, 1, 1)),
+                MarketInput(flat_yield_pct=D("4")),
+                VD,
+            )
+
+    def test_market_requires_exactly_one_input(self) -> None:
+        with pytest.raises(ValueError):
+            MarketInput()
+        with pytest.raises(ValueError):
+            MarketInput(flat_yield_pct=D("4"), curve=CURVE.curve)
+
+
+class TestRisk:
+    def test_krds_sum_to_dv01(self) -> None:
+        r = analytics.risk(UST, CURVE, VD, D("10000000"), include_key_rate_durations=True)
+        total = sum(D(k["dv01"]) for k in r["key_rate_durations"])
+        assert total == pytest.approx(D(r["dv01"]), abs=D("0.05"))
+
+    def test_dv01_matches_small_parallel_shift(self) -> None:
+        r = analytics.risk(UST, CURVE, VD, D("10000000"))
+        ladder = analytics.shift_ladder(UST, CURVE, VD, [-1, 1], D("10000000"))["ladder"]
+        central = (D(ladder[0]["pnl"]) - D(ladder[1]["pnl"])) / 2
+        assert D(r["dv01"]) == pytest.approx(central, abs=D("0.02"))
+
+    def test_duration_and_convexity_are_sane_for_8y_bond(self) -> None:
+        r = analytics.risk(UST, CURVE, VD)
+        assert D("6") < D(r["modified_duration"]) < D("8")
+        assert D(r["convexity"]) > 0
+
+    def test_dv01_scales_linearly_with_notional(self) -> None:
+        a = analytics.risk(UST, CURVE, VD, D("1000000"))
+        b = analytics.risk(UST, CURVE, VD, D("5000000"))
+        assert D(b["dv01"]) == pytest.approx(D(a["dv01"]) * 5, abs=D("0.05"))
+
+    def test_scenario_signs(self) -> None:
+        up = analytics.scenario(UST, CURVE, VD, "parallel", 50, D("1000000"))
+        down = analytics.scenario(UST, CURVE, VD, "parallel", -50, D("1000000"))
+        assert D(up["pnl"]) < 0 < D(down["pnl"])
+        twist = analytics.scenario(UST, CURVE, VD, "twist", 50)
+        assert twist["shocked_curve"][0]["rate_pct"] < "4.3"  # short end lower
+
+    def test_interpolate(self) -> None:
+        r = analytics.interpolate(CURVE, D("7.5"), VD)
+        assert D(r["rate_pct"]) == pytest.approx(D("4.225"), abs=D("0.0001"))
+
+
+class TestGovernance:
+    @pytest.mark.parametrize(
+        ("tool", "kind", "role", "notional", "rationale", "expected", "reason"),
+        [
+            ("price_bond", "llm", None, None, None, "Allow", None),
+            ("create_trade", "llm", "trader", "500000", None, "Allow", None),
+            (
+                "create_trade",
+                "llm",
+                "trader",
+                "25000000",
+                None,
+                "RequireHumanApproval",
+                "MATERIALITY_OVER_THRESHOLD",
+            ),
+            ("create_trade", "human", "trader", "25000000", None, "Deny", "MISSING_RATIONALE"),
+            ("ingest_curve", "human", "viewer", None, None, "Deny", "INSUFFICIENT_ROLE"),
+            (
+                "purge_trades",
+                "llm",
+                "manager",
+                None,
+                "x" * 30,
+                "Deny",
+                "DESTRUCTIVE_REQUIRES_HUMAN",
+            ),
+            (
+                "purge_trades",
+                "human",
+                "manager",
+                None,
+                "quarter-end clean-up approved by COO",
+                "RequireDualHumanApproval",
+                "DESTRUCTIVE_REQUIRES_DUAL_HITL",
+            ),
+        ],
+    )
+    def test_decision_matrix(
+        self,
+        tool: str,
+        kind: str,
+        role: str | None,
+        notional: str | None,
+        rationale: str | None,
+        expected: str,
+        reason: str | None,
+    ) -> None:
+        res = governance.check_policy(
+            tool,
+            kind,
+            role,
+            D(notional) if notional else None,
+            None,
+            rationale,  # type: ignore[arg-type]
+        )
+        assert res["decision"] == expected
+        assert (res["clause"] or {}).get("reason") == reason
+        assert res["framework_ref"]["framework"] == "FINOS-AIGF"
+
+    def test_unknown_tool_fails_loudly(self) -> None:
+        with pytest.raises(ValueError, match="TOOL_TIER"):
+            governance.check_policy("rm_rf", "human", "manager")
+
+    def test_governed_tool_catalogue(self) -> None:
+        tools = {t["tool"]: t for t in governance.governed_tools()}
+        assert tools["purge_trades"]["tier"] == "T3"
+        assert tools["create_trade"]["tier"] == "T2"
+        assert "AIR-SEC-24" in tools["create_trade"]["aigf_risks"]
+
+    def test_aigf_lookup_by_id_and_keyword(self) -> None:
+        by_id = governance.aigf_lookup("AIR-SEC-24")
+        assert by_id["mapping"] and "create_trade" in by_id["tools_tagged"]
+        by_kw = governance.aigf_lookup("audit")
+        assert any(r["air_id"] == "AIR-DET-21" for r in by_kw["mapping"])
+
+    def test_verify_audit_chain_detects_tamper(self) -> None:
+        rows = []
+        prev = ZERO_HASH
+        for i in range(1, 4):
+            row = {
+                "id": i,
+                "ts": f"2026-05-01T00:00:0{i}Z",
+                "tenant_id": "demo",
+                "actor_id": "llm:s1",
+                "actor_kind": "llm",
+                "tool": "price_bond",
+                "tier": 0,
+                "event_type": "TOOL_INVOKE",
+                "notional_usd": "0",
+            }
+            row["prev_hash"] = prev
+            row["row_hash"] = prev = compute_row_hash(prev, row)
+            rows.append(row)
+        assert governance.verify_audit_chain(rows)["ok"] is True
+        rows[1]["notional_usd"] = "999999"
+        res = governance.verify_audit_chain(rows)
+        assert res["ok"] is False
+        assert res["tenants"][0]["first_divergent_id"] == 2
+
+
+class TestFix:
+    def test_build_then_validate_round_trip(self) -> None:
+        built = fix.build_new_order("US91282CJL54", "BUY", D("25000000"), D("99.10"))
+        res = fix.validate_new_order(built["fix"], materiality_usd=D("1000000"))
+        assert res["valid"] is True
+        assert res["order"]["side"] == "BUY"
+        assert res["gateway_translation"]["approx_notional"] == "24775000.00"
+        assert res["gateway_translation"]["above_materiality"] is True
+
+    def test_unknown_tag_rejected(self) -> None:
+        built = fix.build_new_order("US91282CJL54", "SELL", D("1000000"), D("101"))
+        tampered = built["fix"].replace("|59=0|", "|59=0|9999=x|")
+        res = fix.validate_new_order(tampered)
+        assert res["valid"] is False
+        assert "unexpected tag 9999" in res["reason"]
+
+    def test_garbage_is_rejected_not_raised(self) -> None:
+        res = fix.validate_new_order("hello world, not fix")
+        assert res["valid"] is False

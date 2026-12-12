@@ -1,0 +1,161 @@
+"""MCP protocol-level tests for the desk server, plus metadata checks on the governed server."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+from bondfoundry.mcp_server.desk_server import build_desk_app
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+from mcp.shared.memory import create_connected_server_and_client_session
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+
+DESK_TOOLS = {
+    "price_bond",
+    "yield_from_price",
+    "bond_risk",
+    "bond_cashflows",
+    "run_scenario",
+    "run_shift_ladder",
+    "interpolate_curve",
+    "check_policy",
+    "list_governed_tools",
+    "aigf_lookup",
+    "verify_audit_chain",
+    "validate_fix_order",
+    "build_fix_order",
+}
+
+BOND = {"coupon_pct": 4.25, "maturity_date": "2033-11-15", "isin": "US91282CJL54"}
+
+
+@pytest.fixture
+def desk():
+    return build_desk_app()._mcp_server
+
+
+async def test_desk_lists_read_only_tools_with_schemas(desk) -> None:
+    async with create_connected_server_and_client_session(desk) as client:
+        tools = (await client.list_tools()).tools
+    assert {t.name for t in tools} == DESK_TOOLS
+    for t in tools:
+        assert t.description and len(t.description) > 40, t.name
+        assert t.annotations is not None and t.annotations.readOnlyHint is True, t.name
+        assert t.inputSchema["type"] == "object"
+    price = next(t for t in tools if t.name == "price_bond")
+    bond_schema = json.dumps(price.inputSchema)
+    assert "coupon_pct" in bond_schema and "flat_yield_pct" in bond_schema
+
+
+async def test_desk_price_bond_structured_result(desk) -> None:
+    async with create_connected_server_and_client_session(desk) as client:
+        res = await client.call_tool(
+            "price_bond",
+            {"bond": BOND, "valuation_date": "2025-06-02", "flat_yield_pct": 4.4},
+        )
+    assert not res.isError
+    out = res.structuredContent
+    assert out is not None
+    assert out["settlement_date"] == "2025-06-04"
+    assert abs(float(out["ytm_pct"]) - 4.40) < 0.01
+
+
+async def test_desk_rejects_bad_input_as_tool_error(desk) -> None:
+    async with create_connected_server_and_client_session(desk) as client:
+        res = await client.call_tool(
+            "price_bond",
+            {
+                "bond": BOND,
+                "valuation_date": "2025-06-02",
+                "flat_yield_pct": 4.4,
+                "curve": [{"tenor_years": 1, "rate_pct": 4}],
+            },
+        )
+    assert res.isError
+    assert "exactly one" in res.content[0].text
+
+
+async def test_desk_policy_and_fix_tools(desk) -> None:
+    async with create_connected_server_and_client_session(desk) as client:
+        pol = await client.call_tool(
+            "check_policy",
+            {"tool": "create_trade", "actor_kind": "llm", "role": "trader", "notional_usd": 5e7},
+        )
+        built = await client.call_tool(
+            "build_fix_order",
+            {"isin": "US91282CJL54", "side": "BUY", "quantity": 25000000, "price": 99.1},
+        )
+        assert built.structuredContent is not None
+        checked = await client.call_tool(
+            "validate_fix_order", {"message": built.structuredContent["fix"]}
+        )
+    assert pol.structuredContent is not None
+    assert pol.structuredContent["decision"] == "RequireHumanApproval"
+    assert checked.structuredContent is not None
+    assert checked.structuredContent["valid"] is True
+
+
+async def test_desk_resources_and_prompts(desk) -> None:
+    async with create_connected_server_and_client_session(desk) as client:
+        uris = {str(r.uri) for r in (await client.list_resources()).resources}
+        prompts = {p.name for p in (await client.list_prompts()).prompts}
+        policy = await client.read_resource("bondfoundry://desk/policy")
+        prompt = await client.get_prompt("pre_trade_check", {})
+    assert {
+        "bondfoundry://desk/policy",
+        "bondfoundry://desk/tools",
+        "bondfoundry://desk/aigf-mapping",
+        "bondfoundry://desk/model",
+    } <= uris
+    assert {"price_and_risk", "pre_trade_check", "explain_control"} <= prompts
+    assert json.loads(policy.contents[0].text)["materiality_usd"]  # type: ignore[union-attr]
+    assert "check_policy" in prompt.messages[0].content.text  # type: ignore[union-attr]
+
+
+async def test_desk_server_over_stdio_subprocess() -> None:
+    """The real console entry point speaks MCP over stdio with nothing else on stdout."""
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "bondfoundry.mcp_server.main", "--mode", "desk"],
+        cwd=str(REPO_ROOT),
+        env={**os.environ, "PYTHONUNBUFFERED": "1"},
+    )
+    async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
+        init = await session.initialize()
+        assert init.serverInfo.name == "bondfoundry-desk"
+        tools = await session.list_tools()
+        assert {t.name for t in tools.tools} == DESK_TOOLS
+        res = await session.call_tool("list_governed_tools", {})
+        assert not res.isError
+
+
+async def test_governed_server_tool_metadata_tracks_tiers() -> None:
+    """Annotations on the governed server are derived from the policy tier registry."""
+    from bondfoundry.mcp_server.server import build_app, build_http_app
+    from bondfoundry_policy import TOOL_TIER, Tier
+
+    mcp = build_app()
+    tools = {t.name: t for t in mcp._tool_manager.list_tools()}
+    assert {"price_bond", "create_trade", "purge_trades"} <= set(tools)
+    for name, tool in tools.items():
+        tier = TOOL_TIER[name]
+        assert tool.annotations is not None
+        assert tool.annotations.readOnlyHint is (tier is Tier.T0), name
+        assert tool.annotations.destructiveHint is (tier is Tier.T3), name
+        assert f"Tier {tier.value}" in (tool.description or ""), name
+    # The served HTTP app carries the identity middleware and a health route.
+    app = build_http_app(mcp)
+    assert any(getattr(r, "path", None) == "/healthz" for r in app.router.routes)
+    assert app.user_middleware, "identity middleware must be on the served app"
+
+
+def test_cli_rejects_unknown_mode() -> None:
+    from bondfoundry.mcp_server.main import run
+
+    with pytest.raises(SystemExit):
+        run(["--mode", "nope"])
