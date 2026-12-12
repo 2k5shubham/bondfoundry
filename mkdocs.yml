@@ -7,8 +7,8 @@ site_description: >-
   requires.
 site_author: BondFoundry contributors
 site_url: https://bondfoundry.dev
-repo_url: https://github.com/bondfoundry/bondfoundry
-repo_name: bondfoundry/bondfoundry
+repo_url: https://github.com/esploro-group/bondfoundry
+repo_name: esploro-group/bondfoundry
 edit_uri: edit/main/documentation/
 copyright: MIT licensed. Copyright &copy; 2026 BondFoundry contributors.
 

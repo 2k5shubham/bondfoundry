@@ -88,7 +88,7 @@ def create_app() -> FastAPI:
         docs_url=docs_url,
         redoc_url=redoc_url,
         openapi_tags=TAGS_METADATA,
-        contact={"name": "BondFoundry", "url": "https://github.com/bondfoundry/bondfoundry"},
+        contact={"name": "BondFoundry", "url": "https://github.com/esploro-group/bondfoundry"},
         license_info={"name": "MIT", "url": "https://opensource.org/licenses/MIT"},
         lifespan=lifespan,
     )

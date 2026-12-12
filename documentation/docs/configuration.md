@@ -1,7 +1,7 @@
 # Configuration
 
 All BondFoundry settings live in `BONDFOUNDRY_*` environment
-variables. See [`.env.example`](https://github.com/neul-labs/bondfoundry/blob/main/.env.example)
+variables. See [`.env.example`](https://github.com/esploro-group/bondfoundry/blob/main/.env.example)
 in the repo for the full template, and the
 [reference page](reference/env-vars.md) for the headline knobs.
 

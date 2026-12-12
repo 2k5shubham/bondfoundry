@@ -2,7 +2,7 @@
 
 This page summarises what is shipped, what is in flight, and what is
 intentionally deferred. The full roadmap lives in
-[`ROADMAP.md`](https://github.com/neul-labs/bondfoundry/blob/main/ROADMAP.md).
+[`ROADMAP.md`](https://github.com/esploro-group/bondfoundry/blob/main/ROADMAP.md).
 
 ## What's shipped vs. planned
 

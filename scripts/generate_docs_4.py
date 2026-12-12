@@ -279,8 +279,8 @@ write_raw(
 <div class="md-copyright">
   <small>
     {{ config.copyright }}
-    &middot; <a href="https://github.com/bondfoundry/bondfoundry">source</a>
-    &middot; <a href="https://github.com/bondfoundry/bondfoundry/blob/main/SECURITY.md">security policy</a>
+    &middot; <a href="https://github.com/esploro-group/bondfoundry">source</a>
+    &middot; <a href="https://github.com/esploro-group/bondfoundry/blob/main/SECURITY.md">security policy</a>
   </small>
 </div>
 """,

@@ -26,7 +26,7 @@ A guide for developers who want to understand, extend, or contribute to BondFoun
 
 ```bash
 # Clone the repository
-git clone https://github.com/bondfoundry/bondfoundry.git
+git clone https://github.com/esploro-group/bondfoundry.git
 cd bondfoundry
 
 # Install dependencies

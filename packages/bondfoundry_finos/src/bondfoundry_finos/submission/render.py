@@ -374,7 +374,7 @@ _BODY = textwrap.dedent(
 
     ## Reference implementation
 
-    BondFoundry — <https://github.com/bondfoundry/bondfoundry>.
+    BondFoundry — <https://github.com/esploro-group/bondfoundry>.
     """
 )
 

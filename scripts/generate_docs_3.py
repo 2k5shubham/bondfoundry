@@ -880,7 +880,7 @@ PAGES: list[tuple[str, str, str]] = [
      # Quick start
 
      ```bash
-     git clone https://github.com/bondfoundry/bondfoundry
+     git clone https://github.com/esploro-group/bondfoundry
      cd bondfoundry
      cp .env.example .env
 

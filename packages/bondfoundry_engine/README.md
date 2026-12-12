@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![FINOS AIGF v2.0](https://img.shields.io/badge/FINOS-AIGF%20v2.0-blue)](https://air.finos.org/)
 
-**Docs**: <https://bondfoundry.dev> · **Source**: <https://github.com/Skelf-Research/bondfoundry> · **Issues**: <https://github.com/Skelf-Research/bondfoundry/issues>
+**Docs**: <https://bondfoundry.dev> · **Source**: <https://github.com/esploro-group/bondfoundry> · **Issues**: <https://github.com/esploro-group/bondfoundry/issues>
 
 ## What is this?
 
@@ -93,9 +93,9 @@ Append-only audit log designed against SOC 2 Type 2, SR 11-7 (US model risk), MA
 ## Links
 
 - Documentation: <https://bondfoundry.dev>
-- Source: <https://github.com/Skelf-Research/bondfoundry>
-- Issues: <https://github.com/Skelf-Research/bondfoundry/issues>
-- Changelog: <https://github.com/Skelf-Research/bondfoundry/blob/main/ROADMAP.md>
+- Source: <https://github.com/esploro-group/bondfoundry>
+- Issues: <https://github.com/esploro-group/bondfoundry/issues>
+- Changelog: <https://github.com/esploro-group/bondfoundry/blob/main/ROADMAP.md>
 
 ## License
 

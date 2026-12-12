@@ -1,12 +1,12 @@
 site_name: Bondfoundry
 site_description: An AI assistant for the buy-side fixed-income desk.
-site_url: https://docs.neullabs.com/bondfoundry/
+site_url: https://docs.esploro.group/bondfoundry/
 
 docs_dir: docs
 site_dir: site
 
-repo_url: https://github.com/neul-labs/bondfoundry
-repo_name: neul-labs/bondfoundry
+repo_url: https://github.com/esploro-group/bondfoundry
+repo_name: esploro-group/bondfoundry
 edit_uri: edit/main/documentation/docs/
 
 theme:

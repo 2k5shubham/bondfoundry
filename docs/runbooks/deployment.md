@@ -40,7 +40,7 @@ Before deployment:
 
 ```bash
 # Clone repository
-git clone https://github.com/bondfoundry/bondfoundry.git
+git clone https://github.com/esploro-group/bondfoundry.git
 cd bondfoundry
 
 # Create production environment file

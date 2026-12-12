@@ -36,6 +36,6 @@ BondFoundry is that artifact. The 12 primitives in [the mapping table](aigf-mapp
 
 ## Engaging with us
 
-- Open issues + PRs on [BondFoundry](https://github.com/bondfoundry/bondfoundry).
+- Open issues + PRs on [BondFoundry](https://github.com/esploro-group/bondfoundry).
 - Reach the maintainers via the FINOS AI Readiness SIG (bi-weekly).
 - Conformance questions: `finos@bondfoundry.dev`.

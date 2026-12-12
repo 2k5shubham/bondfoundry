@@ -13,7 +13,7 @@ Thank you for your interest in contributing to BondFoundry! This guide will help
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/Skelf-Research/bondfoundry.git
+   git clone https://github.com/esploro-group/bondfoundry.git
    cd bondfoundry
    ```
 
@@ -178,8 +178,8 @@ See [docs/roadmap.md](docs/roadmap.md) for detailed milestone descriptions.
 ## Getting Help
 
 - 📖 Check the [documentation](docs/)
-- 🐛 [Create an issue](https://github.com/Skelf-Research/bondfoundry/issues) for bugs
-- 💡 [Start a discussion](https://github.com/Skelf-Research/bondfoundry/discussions) for questions
+- 🐛 [Create an issue](https://github.com/esploro-group/bondfoundry/issues) for bugs
+- 💡 [Start a discussion](https://github.com/esploro-group/bondfoundry/discussions) for questions
 - 📧 Contact the maintainers
 
 ## License

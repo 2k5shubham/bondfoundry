@@ -5,7 +5,7 @@ description: 60-second quick start — docker compose up to a working BondFoundr
 # Quick start
 
 ```bash
-git clone https://github.com/bondfoundry/bondfoundry
+git clone https://github.com/esploro-group/bondfoundry
 cd bondfoundry
 cp .env.example .env
 

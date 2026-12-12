@@ -6,7 +6,7 @@
 [![Python](https://img.shields.io/pypi/pyversions/bondfoundry-notifications.svg)](https://pypi.org/project/bondfoundry-notifications/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-**Docs**: <https://bondfoundry.dev> · **Source**: <https://github.com/Skelf-Research/bondfoundry> · **Issues**: <https://github.com/Skelf-Research/bondfoundry/issues>
+**Docs**: <https://bondfoundry.dev> · **Source**: <https://github.com/esploro-group/bondfoundry> · **Issues**: <https://github.com/esploro-group/bondfoundry/issues>
 
 ## What is this?
 
@@ -116,9 +116,9 @@ PII guarding (MAR / MNPI), encrypted credential storage, per-tenant routing cont
 ## Links
 
 - Documentation: <https://bondfoundry.dev>
-- Source: <https://github.com/Skelf-Research/bondfoundry>
-- Issues: <https://github.com/Skelf-Research/bondfoundry/issues>
-- Changelog: <https://github.com/Skelf-Research/bondfoundry/blob/main/ROADMAP.md>
+- Source: <https://github.com/esploro-group/bondfoundry>
+- Issues: <https://github.com/esploro-group/bondfoundry/issues>
+- Changelog: <https://github.com/esploro-group/bondfoundry/blob/main/ROADMAP.md>
 
 ## License
 

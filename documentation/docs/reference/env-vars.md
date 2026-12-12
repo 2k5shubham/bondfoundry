@@ -2,7 +2,7 @@
 
 All BondFoundry settings live in `BONDFOUNDRY_*` environment
 variables. The canonical template is
-[`.env.example`](https://github.com/neul-labs/bondfoundry/blob/main/.env.example).
+[`.env.example`](https://github.com/esploro-group/bondfoundry/blob/main/.env.example).
 
 ## Headline knobs
 

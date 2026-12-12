@@ -67,7 +67,7 @@ that fired the decision verbatim — not a translated paraphrase.
 
 ## See also
 
-- [`bondfoundry_policy/gate.py`](https://github.com/bondfoundry/bondfoundry/blob/main/packages/bondfoundry_policy/src/bondfoundry_policy/gate.py)
+- [`bondfoundry_policy/gate.py`](https://github.com/esploro-group/bondfoundry/blob/main/packages/bondfoundry_policy/src/bondfoundry_policy/gate.py)
 - [The approval envelope](the-approval-envelope.md)
 - [Tier routing](tier-routing.md)
 - [Materiality](materiality.md)

@@ -35,9 +35,9 @@ dependencies = [
 [project.urls]
 Homepage      = "https://bondfoundry.dev"
 Documentation = "https://bondfoundry.dev"
-Repository    = "https://github.com/Skelf-Research/bondfoundry"
-Issues        = "https://github.com/Skelf-Research/bondfoundry/issues"
-Changelog     = "https://github.com/Skelf-Research/bondfoundry/blob/main/ROADMAP.md"
+Repository    = "https://github.com/esploro-group/bondfoundry"
+Issues        = "https://github.com/esploro-group/bondfoundry/issues"
+Changelog     = "https://github.com/esploro-group/bondfoundry/blob/main/ROADMAP.md"
 
 [project.optional-dependencies]
 engine = ["bondfoundry-engine>=0.3.0,<0.4.0"]
