@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from decimal import Decimal
+from types import TracebackType
 
 from bondfoundry_policy import (
     ActorContext,
@@ -353,7 +354,12 @@ class ToolAuditScope:
     async def __aenter__(self) -> ToolAuditScope:
         return self
 
-    async def __aexit__(self, exc_type, exc, tb) -> None:
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         if exc is None:
             await record_tool_allow(
                 self.session,

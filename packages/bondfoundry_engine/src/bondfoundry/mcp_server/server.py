@@ -1,7 +1,7 @@
-"""FastMCP factory for the BondFoundry engine.
+"""FastMCP factory for the *governed* BondFoundry engine MCP server.
 
-Exposes 15 tools and 9 resources over the MCP streamable-http transport
-at ``/mcp``. The agent service calls this server with two transport-
+Exposes the policy-gated tool surface (see ``tool_docs.py``) and the
+``bondfoundry://`` resources over streamable HTTP at ``/mcp`` (or stdio). The agent service calls this server with two transport-
 bound headers: ``X-Actor-Id`` and ``X-Tenant-Id``. Identity cannot
 travel in the payload — the LLM cannot impersonate.
 """
@@ -12,6 +12,10 @@ import logging
 
 from bondfoundry_policy import PolicyConfig, load_policy_config
 from mcp.server.fastmcp import FastMCP
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
 
 from ..config import get_settings
 from .auth import install_actor_middleware
@@ -49,12 +53,27 @@ def build_app(config: PolicyConfig | None = None) -> FastMCP:
     register_tools(mcp, cfg)
     register_resources(mcp, cfg)
 
-    # Actor + tenant identity middleware lives on the streamable-http app.
-    http_app = mcp.streamable_http_app()
-    install_actor_middleware(http_app)
-
     logger.info(
         "FastMCP app constructed",
-        extra={"server_name": SERVER_NAME, "tools_registered": 15, "resources_registered": 9},
+        extra={
+            "server_name": SERVER_NAME,
+            "tools_registered": len(mcp._tool_manager.list_tools()),
+        },
     )
     return mcp
+
+
+async def _healthz(_request: Request) -> JSONResponse:
+    return JSONResponse({"status": "ok", "server": SERVER_NAME})
+
+
+def build_http_app(mcp: FastMCP) -> Starlette:
+    """Streamable-HTTP ASGI app with identity middleware and ``/healthz``.
+
+    ``FastMCP.run("streamable-http")`` builds a fresh Starlette app on every
+    call, so middleware must be installed on the app we actually serve.
+    """
+    app = mcp.streamable_http_app()
+    app.router.routes.append(Route("/healthz", _healthz, methods=["GET"]))
+    install_actor_middleware(app)
+    return app

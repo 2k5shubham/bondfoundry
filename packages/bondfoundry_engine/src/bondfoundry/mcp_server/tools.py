@@ -20,12 +20,15 @@ from typing import Any
 from bondfoundry_policy import PolicyConfig
 from mcp.server.fastmcp import FastMCP
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import selectinload
 
 from ..database import database
 from ..domain.entities import CurvePoint, ScenarioShift, YieldCurve
 from ..engines import BondPricingEngine, BondRiskEngine, CashflowEngine
 from ..models import (
     AuditEvent,
+    Curve,
     Instrument,
     Position,
     Trade,
@@ -36,6 +39,7 @@ from ..repositories import (
     InstrumentRepository,
 )
 from .gate import enforce, record_tool_allow
+from .tool_docs import tool_meta
 
 logger = logging.getLogger("bondfoundry.mcp_server.tools")
 
@@ -44,15 +48,20 @@ _pricing_engine = BondPricingEngine(_cashflow_engine)
 _risk_engine = BondRiskEngine(_pricing_engine, _cashflow_engine)
 
 
-def _session_factory():
-    from sqlalchemy.ext.asyncio import async_sessionmaker
-
+def _session_factory() -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(database.get_engine(), expire_on_commit=False)
 
 
-async def _curve_for(session, currency: str, curve_id: int | None) -> YieldCurve:
-    repo = CurveRepository(session)
-    db_curve = await repo.get_by_id(curve_id) if curve_id else await repo.get_latest_curve(currency)
+async def _curve_for(session: AsyncSession, currency: str, curve_id: int | None) -> YieldCurve:
+    db_curve: Curve | None
+    if curve_id:
+        db_curve = (
+            await session.execute(
+                select(Curve).options(selectinload(Curve.points)).where(Curve.id == curve_id)
+            )
+        ).scalar_one_or_none()
+    else:
+        db_curve = await CurveRepository(session).get_latest_curve(currency)
     if db_curve is None:
         raise ValueError(f"no curve available for currency {currency!r}")
     return YieldCurve(
@@ -79,7 +88,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
     # T0 — read / compute
     # ============================================================
 
-    @mcp.tool(name="price_bond")
+    @mcp.tool(name="price_bond", **tool_meta("price_bond"))
     async def price_bond(
         isin: str, as_of: str, portfolio_id: str, curve_id: int | None = None
     ) -> dict[str, Any]:
@@ -120,7 +129,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="calculate_risk")
+    @mcp.tool(name="calculate_risk", **tool_meta("calculate_risk"))
     async def calculate_risk(
         isin: str,
         as_of: str,
@@ -180,7 +189,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="run_scenario")
+    @mcp.tool(name="run_scenario", **tool_meta("run_scenario"))
     async def run_scenario(
         isin: str,
         as_of: str,
@@ -230,7 +239,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="run_shift_ladder")
+    @mcp.tool(name="run_shift_ladder", **tool_meta("run_shift_ladder"))
     async def run_shift_ladder(
         isin: str,
         as_of: str,
@@ -273,7 +282,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="batch_price")
+    @mcp.tool(name="batch_price", **tool_meta("batch_price"))
     async def batch_price(
         isins: list[str],
         as_of: str,
@@ -327,7 +336,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="interpolate_curve")
+    @mcp.tool(name="interpolate_curve", **tool_meta("interpolate_curve"))
     async def interpolate_curve(
         currency: str, tenor: str, portfolio_id: str | None = None
     ) -> dict[str, Any]:
@@ -359,7 +368,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="list_instruments")
+    @mcp.tool(name="list_instruments", **tool_meta("list_instruments"))
     async def list_instruments(limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
         async with Session() as session:
             outcome = await enforce(
@@ -392,7 +401,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="get_instrument")
+    @mcp.tool(name="get_instrument", **tool_meta("get_instrument"))
     async def get_instrument(isin: str) -> dict[str, Any] | None:
         async with Session() as session:
             outcome = await enforce(
@@ -428,7 +437,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="list_positions")
+    @mcp.tool(name="list_positions", **tool_meta("list_positions"))
     async def list_positions(portfolio_id: str, as_of: str | None = None) -> list[dict[str, Any]]:
         async with Session() as session:
             outcome = await enforce(
@@ -460,7 +469,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="list_trades")
+    @mcp.tool(name="list_trades", **tool_meta("list_trades"))
     async def list_trades(
         portfolio_id: str, since: str | None = None, limit: int = 100
     ) -> list[dict[str, Any]]:
@@ -503,7 +512,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="query_audit")
+    @mcp.tool(name="query_audit", **tool_meta("query_audit"))
     async def query_audit(
         since: str | None = None,
         actor_id: str | None = None,
@@ -554,7 +563,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
     # T1 — reversible writes
     # ============================================================
 
-    @mcp.tool(name="ingest_curve")
+    @mcp.tool(name="ingest_curve", **tool_meta("ingest_curve"))
     async def ingest_curve(
         currency: str,
         portfolio_id: str,
@@ -593,7 +602,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="generate_eod_report")
+    @mcp.tool(name="generate_eod_report", **tool_meta("generate_eod_report"))
     async def generate_eod_report(
         portfolio_id: str, as_of: str, force_recalculate: bool = False
     ) -> dict[str, Any]:
@@ -636,7 +645,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
     # T2 — above-materiality writes (HITL routing handled by gate)
     # ============================================================
 
-    @mcp.tool(name="create_instrument")
+    @mcp.tool(name="create_instrument", **tool_meta("create_instrument"))
     async def create_instrument(
         isin: str,
         issuer: str,
@@ -686,7 +695,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="create_trade")
+    @mcp.tool(name="create_trade", **tool_meta("create_trade"))
     async def create_trade(
         portfolio_id: str,
         isin: str,
@@ -750,18 +759,19 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="upload_trades_csv")
+    @mcp.tool(name="upload_trades_csv", **tool_meta("upload_trades_csv"))
     async def upload_trades_csv(
         portfolio_id: str, rows: list[dict[str, Any]], rationale: str | None = None
     ) -> dict[str, Any]:
         async with Session() as session:
-            notional = sum(
+            notional: Decimal = sum(
                 (
                     Decimal(str(r.get("quantity", "0")))
                     * Decimal(str(r.get("price", "0")))
                     / Decimal("100")
-                )
-                for r in rows
+                    for r in rows
+                ),
+                Decimal("0"),
             )
             outcome = await enforce(
                 session,
@@ -808,7 +818,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
     # T3 — destructive / irreversible (dual-HITL via gate)
     # ============================================================
 
-    @mcp.tool(name="delete_instrument")
+    @mcp.tool(name="delete_instrument", **tool_meta("delete_instrument"))
     async def delete_instrument(isin: str, rationale: str) -> dict[str, Any]:
         async with Session() as session:
             outcome = await enforce(
@@ -841,7 +851,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="purge_trades")
+    @mcp.tool(name="purge_trades", **tool_meta("purge_trades"))
     async def purge_trades(portfolio_id: str, before_date: str, rationale: str) -> dict[str, Any]:
         async with Session() as session:
             outcome = await enforce(
@@ -862,7 +872,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
                 Trade.trade_date < date.fromisoformat(before_date),
             )
             result = await session.execute(stmt)
-            count = result.rowcount or 0  # type: ignore[attr-defined]
+            count = getattr(result, "rowcount", 0) or 0
             payload = {"deleted": count, "portfolio_id": portfolio_id}
             await record_tool_allow(
                 session,
@@ -875,7 +885,7 @@ def register_tools(mcp: FastMCP, config: PolicyConfig) -> None:
             await session.commit()
             return payload
 
-    @mcp.tool(name="update_portfolio_policy")
+    @mcp.tool(name="update_portfolio_policy", **tool_meta("update_portfolio_policy"))
     async def update_portfolio_policy(
         portfolio_id: str,
         materiality_usd: str,
