@@ -3,23 +3,21 @@ FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1
 
 WORKDIR /app
 
 RUN pip install --no-cache-dir uv==0.11.11
 
-COPY pyproject.toml uv.lock* ./
-COPY packages/bondfoundry_policy/pyproject.toml packages/bondfoundry_policy/README.md ./packages/bondfoundry_policy/
-COPY packages/bondfoundry_authlib/pyproject.toml packages/bondfoundry_authlib/README.md ./packages/bondfoundry_authlib/
-COPY packages/bondfoundry_agent/pyproject.toml packages/bondfoundry_agent/README.md ./packages/bondfoundry_agent/
-
-COPY packages/bondfoundry_policy ./packages/bondfoundry_policy
-COPY packages/bondfoundry_authlib ./packages/bondfoundry_authlib
-COPY packages/bondfoundry_agent ./packages/bondfoundry_agent
+# The root pyproject is a uv workspace whose metapackage depends on every
+# member, so the whole packages/ tree must be present for `uv sync --frozen`.
+COPY pyproject.toml uv.lock README.md LICENSE ./
+COPY packages ./packages
 COPY config ./config
 
-RUN uv sync --frozen --all-packages --no-dev || uv sync --all-packages --no-dev
+RUN uv sync --frozen --no-dev --package bondfoundry-agent
 
 ENV PATH="/app/.venv/bin:$PATH"
 

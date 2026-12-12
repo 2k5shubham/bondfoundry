@@ -24,7 +24,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-bondfoundry}
       BONDFOUNDRY_POLICY_FILE: /app/config/policy.yaml
@@ -41,7 +43,9 @@ services:
         condition: service_healthy
       engine-rest:
         condition: service_started
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-bondfoundry}
       BONDFOUNDRY_POLICY_FILE: /app/config/policy.yaml
@@ -56,7 +60,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-bondfoundry}
       BONDFOUNDRY_FASTWORKER_CONTROL_PLANE: tcp://0.0.0.0:6000
@@ -68,7 +74,9 @@ services:
     command: ["bondfoundry-worker"]
     depends_on:
       - control-plane
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-bondfoundry}
       BONDFOUNDRY_FASTWORKER_CONTROL_PLANE: tcp://control-plane:6000
@@ -82,7 +90,9 @@ services:
     depends_on:
       engine-mcp:
         condition: service_started
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       BONDFOUNDRY_ENGINE_MCP_URL: http://engine-mcp:8001/mcp
       BONDFOUNDRY_POLICY_FILE: /app/config/policy.yaml
@@ -117,7 +127,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-bondfoundry}
       BONDFOUNDRY_NOTIFICATIONS_KEY: ${BONDFOUNDRY_NOTIFICATIONS_KEY:-}
@@ -130,7 +142,9 @@ services:
     depends_on:
       engine-mcp:
         condition: service_started
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       BONDFOUNDRY_MCP_URL: http://engine-mcp:8001/mcp
       BONDFOUNDRY_FIX_HOST: 0.0.0.0
