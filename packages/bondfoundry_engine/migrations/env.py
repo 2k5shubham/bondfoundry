@@ -50,7 +50,10 @@ if config.config_file_name is not None:
 
 # Set database URL from environment
 settings = get_settings()
-config.set_main_option("sqlalchemy.url", settings.database_url)
+# Alembic runs synchronously (psycopg2); the app uses asyncpg. Accept either URL form.
+config.set_main_option(
+    "sqlalchemy.url", settings.database_url.replace("postgresql+asyncpg://", "postgresql://")
+)
 
 # add your model's MetaData object here
 # for 'autogenerate' support

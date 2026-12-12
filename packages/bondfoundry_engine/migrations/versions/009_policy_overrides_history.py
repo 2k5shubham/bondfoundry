@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 # revision identifiers, used by Alembic.
 revision = "009_policy_overrides_history"
-down_revision = "008_audit_hash_chain"
+down_revision = "008"
 branch_labels = None
 depends_on = None
 
