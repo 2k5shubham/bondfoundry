@@ -1,6 +1,7 @@
 name: Publish images
 
 # Builds and pushes ghcr.io/esploro-group/bondfoundry-<component>.
+# Workers run from the engine image (command: bondfoundry-worker).
 #   v* tags  -> :<version>, :<major>.<minor>, :latest
 #   main     -> :edge, :sha-<short>
 on:
@@ -29,8 +30,6 @@ jobs:
             dockerfile: Dockerfile.engine
           - component: agent
             dockerfile: Dockerfile.agent
-          - component: worker
-            dockerfile: Dockerfile.worker
           - component: web
             dockerfile: Dockerfile.web
           - component: mcp

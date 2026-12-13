@@ -1,5 +1,6 @@
-# Convenience alias — the engine image already ships the fastworker entrypoints.
-# Kept as a separate Dockerfile so docker-compose can target it cleanly when
-# operators want to scale workers independently of the engine REST/MCP.
-FROM bondfoundry/engine:dev
+# Convenience alias: the engine image already ships the fastworker entrypoints.
+# Kept as a separate Dockerfile so operators can scale workers independently of
+# the engine REST/MCP. docker compose runs workers from the engine image directly.
+ARG ENGINE_IMAGE=ghcr.io/esploro-group/bondfoundry-engine:edge
+FROM ${ENGINE_IMAGE}
 CMD ["bondfoundry-worker"]
