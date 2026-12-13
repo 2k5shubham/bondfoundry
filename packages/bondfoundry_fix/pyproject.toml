@@ -29,8 +29,8 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage      = "https://bondfoundry.dev"
-Documentation = "https://bondfoundry.dev"
+Homepage      = "https://bondfoundry.esploro.group"
+Documentation = "https://docs.esploro.group/bondfoundry/"
 Repository    = "https://github.com/esploro-group/bondfoundry"
 Issues        = "https://github.com/esploro-group/bondfoundry/issues"
 Changelog     = "https://github.com/esploro-group/bondfoundry/blob/main/ROADMAP.md"

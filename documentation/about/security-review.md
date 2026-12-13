@@ -10,4 +10,4 @@ The canonical document is [`SECURITY.md`](https://github.com/esploro-group/bondf
 - The `oidc` backend terminates IdP token validation at the agent. JWKS verification happens on every Bearer-token request.
 - The audit log is append-only at the database level (Postgres triggers reject `UPDATE` and `DELETE`).
 - The agent never imports the engine package directly. All access goes through MCP HTTP with transport-bound identity headers (`X-Actor-Id` + `X-Tenant-Id`).
-- Report vulnerabilities to `security@bondfoundry.dev`.
+- Report vulnerabilities to `hello@esploro.group`.

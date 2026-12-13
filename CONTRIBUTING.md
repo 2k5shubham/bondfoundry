@@ -1,187 +1,87 @@
 # Contributing to BondFoundry
 
-Thank you for your interest in contributing to BondFoundry! This guide will help you get started with development.
+Thanks for helping. BondFoundry is maintained by [Esploro](https://www.esploro.group).
+Bug reports, documentation fixes and pull requests are all welcome.
 
-## Prerequisites
+## Setup
 
-- Python 3.11+
-- Docker and Docker Compose
-- [uv](https://github.com/astral-sh/uv) package manager
-- Git
+You need [uv](https://docs.astral.sh/uv/), Python 3.12, and Node 22 for the web UI.
+Docker is optional (Postgres and the full stack).
 
-## Development Setup
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/esploro-group/bondfoundry.git
-   cd bondfoundry
-   ```
-
-2. **Install dependencies**
-   ```bash
-   uv sync --all-extras
-   ```
-
-3. **Set up environment variables**
-   ```bash
-   cp .env.example .env
-   # Edit .env with your preferred settings
-   ```
-
-4. **Install pre-commit hooks**
-   ```bash
-   uv run pre-commit install
-   ```
-
-5. **Start the development environment**
-   ```bash
-   docker compose up -d postgres redis
-   ```
-
-## Development Workflow
-
-### Running the Application
-
-```bash
-# Start all services
-docker compose up --build
-
-# Or run API locally with external deps
-docker compose up -d postgres redis
-uv run uvicorn bondfoundry.main:app --reload
+```sh
+git clone https://github.com/esploro-group/bondfoundry
+cd bondfoundry
+uv sync --all-extras --all-packages
+uv run pre-commit install        # optional: ruff on commit
 ```
 
-### Testing
+## Repository layout
 
-```bash
-# Run all tests
-uv run pytest
+| Path | What it is |
+|---|---|
+| `packages/bondfoundry_policy` | The policy gate: a pure function, no I/O. |
+| `packages/bondfoundry_engine` | Pricing, risk, curves, trades, the MCP servers (`mcp_server/`), the desk toolkit and CLI (`desk/`), Alembic migrations. |
+| `packages/bondfoundry_agent` | The Claude-backed agent service the web UI talks to. |
+| `packages/bondfoundry_authlib` | Header-trust and OIDC auth for the FastAPI services. |
+| `packages/bondfoundry_eval` | The four-dimension eval harness and its batteries. |
+| `packages/bondfoundry_finos` | FINOS AIGF v2.0 mapping, coverage, evidence-pack and chain-verify CLI. |
+| `packages/bondfoundry_fix` | FIX 4.4 acceptor and message validation. |
+| `packages/bondfoundry_notifications` | Slack and Teams dispatch of audit events. |
+| `web/` | Vue 3 workspace UI. |
+| `documentation/` | The docs site (`mkdocs.yml` at the root). |
+| `examples/` | Notebooks, framework integrations, demo data. |
 
-# Run with coverage
-uv run pytest --cov
+## Checks
 
-# Run specific test file
-uv run pytest tests/test_specific.py
-```
+CI runs all of these; run them before opening a pull request.
 
-### Code Quality
-
-```bash
-# Lint code
+```sh
 uv run ruff check .
-
-# Format code
-uv run ruff format .
-
-# Type checking
-uv run mypy src/
+uv run ruff format --check .
+uv run mypy packages/*/src
+uv run pytest                              # Postgres tests skip without DATABASE_URL
+bash scripts/smoke/integrations.sh         # CLI, exports, MCP clients, notebooks
+uv run --group docs mkdocs build --strict
+(cd web && npm ci && npm run build)
 ```
 
-### Database Migrations
+To include the Postgres tests (migrations, enum labels, the audit chain against the
+append-only trigger), point `DATABASE_URL` at a scratch database:
 
-```bash
-# Create new migration
-uv run alembic revision --autogenerate -m "description"
-
-# Run migrations
-uv run alembic upgrade head
+```sh
+docker run -d --name bf-test-pg -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:16-alpine
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/postgres uv run pytest
 ```
 
-## Project Structure
+Generated files have their own targets, and CI fails if they drift:
+`make finos-render` (FINOS mapping docs) and `make eval-render` (eval batteries).
 
-```
-bondfoundry/
-├── src/bondfoundry/           # Main application code
-│   ├── api/                   # FastAPI routers and dependencies
-│   │   └── routers/           # API endpoint modules
-│   ├── domain/                # Domain entities (Pydantic models)
-│   ├── engines/               # Pricing, risk, and cashflow engines
-│   ├── integrations/          # External data adapters (curve providers)
-│   ├── models/                # SQLAlchemy database models
-│   ├── repositories/          # Data access layer
-│   ├── schemas/               # API request/response schemas
-│   ├── services/              # Business logic services
-│   └── workers.py             # Dramatiq background tasks
-├── tests/                     # Test suite
-│   ├── unit/                  # Unit tests
-│   ├── integration/           # Integration tests
-│   └── api/                   # API tests
-├── migrations/                # Alembic database migrations
-├── examples/                  # Sample data and scripts
-├── scripts/                   # CLI utilities
-└── docs/                      # Documentation
-    ├── adr/                   # Architecture Decision Records
-    └── runbooks/              # Operational runbooks
+## Database migrations
+
+```sh
+uv run alembic -c packages/bondfoundry_engine/alembic.ini revision -m "describe the change"
+uv run alembic -c packages/bondfoundry_engine/alembic.ini upgrade head
 ```
 
-## Milestone Guidelines
+`audit_events` is append-only: Postgres triggers reject `UPDATE` and `DELETE`. A
+migration that changes those triggers is a control change; say so in the pull request.
 
-BondFoundry follows a milestone-based development approach. Each milestone must include:
+## Pull requests
 
-1. **Implementation** - Working code that meets the milestone goals
-2. **Tests** - Unit, integration, and API tests with good coverage
-3. **Documentation** - Updated README, docs/, and inline documentation
-4. **Quality** - Code passes linting, type checking, and formatting
+- One logical change per pull request, with tests for behaviour changes.
+- Conventional commit subjects are appreciated (`fix:`, `feat:`, `docs:`).
+- A change to a governed tool's tier, the policy gate or the audit chain needs a test
+  that shows the control still holds.
+- Never commit secrets, customer data or real positions. Demo data in `examples/` is
+  illustrative.
 
-### Current Milestones
+## Getting help
 
-- ✅ **Milestone 0**: Repository Foundation
-- ✅ **Milestone 1**: Domain & Persistence Layer
-- ✅ **Milestone 2**: Trade & Instrument APIs
-- ✅ **Milestone 3**: Market Data & Curve Engine
-- ✅ **Milestone 4**: Pricing & Risk Engine
-- ✅ **Milestone 5**: End-of-Day & Scenario Workflows
-- 🚧 **Milestone 6**: User Experience Layer (next)
-- ⏳ **Milestone 7**: Production Hardening
-
-See [docs/roadmap.md](docs/roadmap.md) for detailed milestone descriptions.
-
-## Coding Standards
-
-- **Type hints**: All functions must have type hints
-- **Docstrings**: Public functions need docstrings
-- **Error handling**: Use proper exception handling with meaningful messages
-- **Testing**: New features require corresponding tests
-- **Security**: Never commit secrets or sensitive data
-
-## Pull Request Process
-
-1. **Create feature branch**
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-
-2. **Make changes**
-   - Follow coding standards
-   - Add tests for new functionality
-   - Update documentation as needed
-
-3. **Test locally**
-   ```bash
-   uv run pytest
-   uv run mypy src/
-   uv run ruff check .
-   ```
-
-4. **Commit with conventional commits**
-   ```bash
-   git commit -m "feat: add trade ingestion endpoint"
-   git commit -m "fix: handle missing instrument data"
-   git commit -m "docs: update API documentation"
-   ```
-
-5. **Push and create PR**
-   ```bash
-   git push origin feature/your-feature-name
-   ```
-
-## Getting Help
-
-- 📖 Check the [documentation](docs/)
-- 🐛 [Create an issue](https://github.com/esploro-group/bondfoundry/issues) for bugs
-- 💡 [Start a discussion](https://github.com/esploro-group/bondfoundry/discussions) for questions
-- 📧 Contact the maintainers
+- Bugs and feature requests: [GitHub issues](https://github.com/esploro-group/bondfoundry/issues)
+- Security issues: see [SECURITY.md](SECURITY.md), do not open a public issue.
+- Everything else: hello@esploro.group
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the same license as the project.
+By contributing, you agree that your contributions are licensed under the
+[MIT License](LICENSE).

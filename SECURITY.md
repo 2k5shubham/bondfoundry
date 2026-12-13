@@ -6,7 +6,7 @@ adopters can decide what's safe for their environment.
 
 ## Reporting a vulnerability
 
-Email `security@bondfoundry.dev` (or open a GitHub security advisory in
+Email `hello@esploro.group` (or open a GitHub security advisory in
 this repo). Please include:
 
 - Affected component (`bondfoundry_engine`, `bondfoundry_agent`, `bondfoundry_policy`, `bondfoundry_authlib`, `web`)

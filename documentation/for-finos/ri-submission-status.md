@@ -34,7 +34,7 @@ We follow the AI Readiness SIG's bi-weekly cadence; meeting notes land in GitHub
 
 ## DCO
 
-Every commit is DCO-signed. The contributing maintainer profile is BondFoundry contributors. See [CONTRIBUTING.md](https://github.com/esploro-group/bondfoundry/blob/main/CONTRIBUTING.md).
+Pull requests to FINOS repositories must be DCO-signed (`git commit -s`); submissions from this project will be. See [CONTRIBUTING.md](https://github.com/esploro-group/bondfoundry/blob/main/CONTRIBUTING.md).
 
 ## What happens after Approved-Specification
 

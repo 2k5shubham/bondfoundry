@@ -1,16 +1,21 @@
-# BondFoundry is a FINOS AI Governance Framework v2.0 reference implementation
+# BondFoundry and the FINOS AI Governance Framework v2.0
+
+> BondFoundry is an independent open-source project. It implements and maps controls to
+> the FINOS AI Governance Framework (AIGF) v2.0, but it is not a FINOS project and is not
+> affiliated with or endorsed by FINOS. No mitigation has been submitted to FINOS yet; see
+> [RI submission status](documentation/for-finos/ri-submission-status.md).
 
 **FINOS AIGF v2.0 risks covered: 23 / 23. FINOS AIGF v2.0 mitigations implemented: 6 / 6 (agentic) + 7 cross-cutting. Tier-3 hash-chained audit log: yes. Adjacent frameworks cross-referenced: NIST AI RMF, NIST AI 600-1, NIST SP 800-53r5, EU AI Act, ISO/IEC 42001, SR 11-7, FFIEC IT Handbook, OWASP LLM Top-10 2025, OWASP ML Top-10 2023, MAS FEAT, MAS Veritas, SEC Rule 17a-4.**
 
 ## What this is
 
-BondFoundry is the working reference implementation of the [FINOS AI Governance Framework v2.0](https://air-governance-framework.finos.org/). Every gate decision, every audit row, and every eval case carries a structured `framework_ref` pointing to the AIGF v2.0 risks + mitigations it satisfies. Auditors `grep` by AIR-ID; the evidence-pack generator bundles everything an external reviewer needs.
+BondFoundry is a working, unofficial reference implementation of the [FINOS AI Governance Framework v2.0](https://air-governance-framework.finos.org/). Every gate decision, every audit row, and every eval case carries a structured `framework_ref` pointing to the AIGF v2.0 risks + mitigations it satisfies. Auditors `grep` by AIR-ID; the evidence-pack generator bundles everything an external reviewer needs.
 
 The fixed-income workload (pricing, risk, curves, trades, positions, reports) is the demo that proves the governance plumbing survives a non-trivial domain. Adopters fork BondFoundry, swap the workload for their own (AP, treasury, KYC, customer support), and inherit the governance machinery pre-mapped to FINOS.
 
 ## Why us
 
-No working reference implementation of AIGF v2.0 currently exists. [`finos/air-accelerator`](https://github.com/finos/air-accelerator) is the slot waiting to be filled. [`finos/aigf-mcp-server`](https://github.com/finos/aigf-mcp-server) only serves framework content. [`ai-reference-architecture-library`](https://github.com/finos/ai-reference-architecture-library) is diagrams. BondFoundry is the first runnable implementation that maps every v2.0 risk to a concrete primitive in code, with a four-dimension eval harness that gates the coverage in CI.
+When this was written we were not aware of a runnable reference implementation of AIGF v2.0. [`finos/aigf-mcp-server`](https://github.com/finos/aigf-mcp-server) only serves framework content. [`ai-reference-architecture-library`](https://github.com/finos/ai-reference-architecture-library) is diagrams. BondFoundry aims to fill that gap with a runnable implementation that maps every v2.0 risk to a concrete primitive in code, with a four-dimension eval harness and a CI gate on catalog coverage.
 
 ## Navigation
 

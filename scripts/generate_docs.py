@@ -39,7 +39,7 @@ PAGES: list[tuple[str, str, str]] = [
      - Public eval leaderboard updated weekly from CI runs
 
      We follow the [Contributor Covenant 2.1](../../CODE_OF_CONDUCT.md).
-     File a confidential concern at `conduct@bondfoundry.dev`.
+     File a confidential concern at `hello@esploro.group`.
      """,
     ),
     (
@@ -87,7 +87,7 @@ PAGES: list[tuple[str, str, str]] = [
      - The `oidc` backend terminates IdP token validation at the agent. JWKS verification happens on every Bearer-token request.
      - The audit log is append-only at the database level (Postgres triggers reject `UPDATE` and `DELETE`).
      - The agent never imports the engine package directly. All access goes through MCP HTTP with transport-bound identity headers (`X-Actor-Id` + `X-Tenant-Id`).
-     - Report vulnerabilities to `security@bondfoundry.dev`.
+     - Report vulnerabilities to `hello@esploro.group`.
      """,
     ),
     (

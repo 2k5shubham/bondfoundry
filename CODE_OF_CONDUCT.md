@@ -34,7 +34,7 @@ Examples of unacceptable behavior:
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior
-may be reported to the maintainers at `conduct@bondfoundry.dev`. All
+may be reported to the maintainers at `hello@esploro.group`. All
 complaints will be reviewed and investigated promptly and fairly.
 
 This Code of Conduct is adapted from the [Contributor Covenant][cc],
