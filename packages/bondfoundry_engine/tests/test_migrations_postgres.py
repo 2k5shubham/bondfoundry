@@ -135,7 +135,8 @@ def test_policy_denial_is_audited_even_when_caller_discards_session() -> None:
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
     assert URL is not None
-    tenant = f"test-deny-{uuid.uuid4().hex[:8]}"
+    run_id = uuid.uuid4().hex[:8]
+    tenant = f"test-deny-{run_id}"
     config = PolicyConfig(
         materiality_usd=Decimal("1000000"),
         require_rationale_above_usd=Decimal("250000"),
@@ -149,7 +150,7 @@ def test_policy_denial_is_audited_even_when_caller_discards_session() -> None:
             async with Session() as session:
                 session.add(Tenant(id=tenant, name="deny test"))
                 await session.commit()
-            actor_id_var.set("llm:test-agent")
+            actor_id_var.set(f"llm:test-agent-{run_id}")
             tenant_id_var.set(tenant)
             async with Session() as session:
                 with pytest.raises(PolicyViolation):
