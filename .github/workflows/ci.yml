@@ -40,7 +40,9 @@ jobs:
       - name: Forbid reference-project names in produced artifacts
         run: |
           set -e
-          if git grep -inIE 'closegate|neul[- ]?labs|recon[_-]?operator' \
+          # Sibling Esploro projects (sigc, closegate, ...) may be linked
+          # from the README's "Part of Esploro" section.
+          if git grep -inIE 'neul[- ]?labs|recon[_-]?operator' \
               -- packages/ web/ documentation/ docs/ README.md ROADMAP.md \
                  SECURITY.md COMPLIANCE.md CONTRIBUTING.md CODE_OF_CONDUCT.md \
                  mkdocs.yml docker-compose.yml docker-compose.prod.yml \
@@ -93,6 +95,58 @@ jobs:
         with:
           file: ./coverage.xml
           fail_ci_if_error: false
+
+  integrations-smoke:
+    name: Integrations smoke (CLI, exports, MCP clients, notebooks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Sync workspace
+        run: uv sync --all-extras --all-packages
+      - name: Run integration smokes
+        run: bash scripts/smoke/integrations.sh
+
+  web:
+    name: Web UI typecheck + build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+
+  mcp-server-json:
+    name: MCP registry server.json is valid
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+      - name: Validate against the published schema
+        run: |
+          uv run --no-project --with jsonschema --with requests python - <<'PY'
+          import json, jsonschema, requests
+          doc = json.load(open("mcp/server.json"))
+          schema = requests.get(doc["$schema"], timeout=30).json()
+          jsonschema.validate(doc, schema)
+          assert len(doc["description"]) <= 100, "description must be <= 100 chars"
+          print("server.json OK:", doc["name"], doc["version"])
+          PY
 
   aigf-coverage-gate:
     name: AIGF v2.0 catalog coverage

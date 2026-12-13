@@ -1,0 +1,36 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.esploro-group/bondfoundry",
+  "title": "BondFoundry",
+  "description": "Fixed-income desk tools: bond pricing and risk, policy-gate dry runs, FINOS AIGF lookup, FIX checks.",
+  "version": "0.3.0",
+  "websiteUrl": "https://bondfoundry.esploro.group",
+  "repository": {
+    "url": "https://github.com/esploro-group/bondfoundry",
+    "source": "github",
+    "subfolder": "packages/bondfoundry_engine"
+  },
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/esploro-group/bondfoundry/main/documentation/assets/logo-mark.svg",
+      "mimeType": "image/svg+xml"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/esploro-group/bondfoundry-mcp:0.3.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "BONDFOUNDRY_POLICY_FILE",
+          "description": "Path (inside the container) to a policy.yaml used by check_policy. Defaults to the bundled config/policy.yaml.",
+          "isRequired": false,
+          "format": "filepath"
+        }
+      ]
+    }
+  ]
+}

@@ -20,7 +20,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.engine
-    image: bondfoundry/engine:dev
+    image: ghcr.io/esploro-group/bondfoundry-engine:${BONDFOUNDRY_TAG:-dev}
     command:
       - sh
       - -c
@@ -33,10 +33,13 @@ services:
         required: false
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-bondfoundry}
+      # Load the illustrative demo book (instruments, curves, trades). Set to
+      # false for an empty tenant.
+      BONDFOUNDRY_SEED_DEMO_BOOK: ${BONDFOUNDRY_SEED_DEMO_BOOK:-true}
     restart: "no"
 
   engine-rest:
-    image: bondfoundry/engine:dev
+    image: ghcr.io/esploro-group/bondfoundry-engine:${BONDFOUNDRY_TAG:-dev}
     command: ["bondfoundry-engine"]
     depends_on:
       migrate:
@@ -53,7 +56,7 @@ services:
       - ./config:/app/config:ro
 
   engine-mcp:
-    image: bondfoundry/engine:dev
+    image: ghcr.io/esploro-group/bondfoundry-engine:${BONDFOUNDRY_TAG:-dev}
     command: ["bondfoundry-mcp", "--mode", "governed"]
     depends_on:
       migrate:
@@ -72,7 +75,7 @@ services:
       - ./config:/app/config:ro
 
   control-plane:
-    image: bondfoundry/engine:dev
+    image: ghcr.io/esploro-group/bondfoundry-engine:${BONDFOUNDRY_TAG:-dev}
     command: ["bondfoundry-control-plane"]
     depends_on:
       postgres:
@@ -87,7 +90,7 @@ services:
       - "6000:6000"
 
   worker:
-    image: bondfoundry/engine:dev
+    image: ghcr.io/esploro-group/bondfoundry-engine:${BONDFOUNDRY_TAG:-dev}
     command: ["bondfoundry-worker"]
     depends_on:
       - control-plane
@@ -102,7 +105,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.agent
-    image: bondfoundry/agent:dev
+    image: ghcr.io/esploro-group/bondfoundry-agent:${BONDFOUNDRY_TAG:-dev}
     command: ["bondfoundry-agent"]
     depends_on:
       engine-mcp:
@@ -123,7 +126,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.web
-    image: bondfoundry/web:dev
+    image: ghcr.io/esploro-group/bondfoundry-web:${BONDFOUNDRY_TAG:-dev}
     depends_on:
       - agent
     ports:
@@ -139,7 +142,7 @@ services:
       COLLECTOR_OTLP_ENABLED: "true"
 
   notifications:
-    image: bondfoundry/engine:dev
+    image: ghcr.io/esploro-group/bondfoundry-engine:${BONDFOUNDRY_TAG:-dev}
     command: ["bondfoundry-notifications"]
     depends_on:
       postgres:
@@ -154,7 +157,7 @@ services:
       BONDFOUNDRY_WORKSPACE_URL: http://localhost:5173
 
   fix-gateway:
-    image: bondfoundry/engine:dev
+    image: ghcr.io/esploro-group/bondfoundry-engine:${BONDFOUNDRY_TAG:-dev}
     command: ["bondfoundry-fix-acceptor"]
     depends_on:
       engine-mcp:
