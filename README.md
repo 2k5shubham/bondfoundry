@@ -1,200 +1,274 @@
 <p align="center">
-  <img src="documentation/assets/logo.svg" width="240" alt="BondFoundry" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="documentation/assets/logo-dark.svg">
+    <img src="documentation/assets/logo.svg" width="260" alt="BondFoundry" />
+  </picture>
 </p>
 
-<h3 align="center">An AI assistant for the buy-side fixed-income desk — and the working reference implementation of the FINOS AI Governance Framework v2.0.</h3>
+<h3 align="center">A governed AI analyst for the fixed-income desk.</h3>
 
 <p align="center">
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
-  <a href="pyproject.toml"><img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-blue.svg"></a>
-  <a href="FINOS.md"><img alt="FINOS AIGF v2.0" src="https://img.shields.io/badge/FINOS%20AIGF-v2.0-7c3aed.svg"></a>
-  <a href="FINOS.md"><img alt="AIGF coverage" src="https://img.shields.io/badge/AIGF%20coverage-23%2F23-4c1.svg"></a>
-  <a href="documentation/for-finos/tier3-decision-audit.md"><img alt="AIR-DET-21 Tier 3" src="https://img.shields.io/badge/AIR--DET--21-Tier%203-4c1.svg"></a>
-  <a href="ROADMAP.md"><img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-orange.svg"></a>
+  Bond pricing, risk and trade tools that an AI agent can call, behind a policy gate that decides
+  what it may do on its own and records every decision in a tamper-evident audit log.
 </p>
 
 <p align="center">
-  <img src="documentation/assets/hero-policy-gate.svg" width="720" alt="BondFoundry — agent actions flow through a single pure-function policy gate, into a hash-chained tamper-evident audit log, with HITL routing on above-materiality writes." />
+  <a href="https://github.com/esploro-group/bondfoundry/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/esploro-group/bondfoundry/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-14324f.svg"></a>
+  <a href="pyproject.toml"><img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-14324f.svg"></a>
+  <a href="mcp/README.md"><img alt="MCP server: stdio and streamable HTTP" src="https://img.shields.io/badge/MCP-stdio%20%7C%20HTTP-b79b52.svg"></a>
+  <a href="FINOS.md"><img alt="Mapped to FINOS AIGF v2.0" src="https://img.shields.io/badge/FINOS%20AIGF%20v2.0-mapped-b79b52.svg"></a>
+  <a href="ROADMAP.md"><img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-b79b52.svg"></a>
 </p>
 
-> **30-second pitch.** BondFoundry is a self-hosted AI assistant for buy-side fixed-income desks — Claude-backed pricing, risk, scenario analysis, curve ingestion, and HITL-gated trade booking over a real FIX 4.4 connection. It's also the working reference implementation of [FINOS AI Governance Framework v2.0](https://air-governance-framework.finos.org/): every gate decision, every audit row, every eval case carries a structured `framework_ref` pointing to the AIGF v2.0 risks + mitigations it satisfies. Two truths, one codebase — the bond desk gets a credible agent surface, the auditor gets a complete control mapping.
+BondFoundry gives an LLM agent the tools a buy-side fixed-income desk uses every day:
+price a bond, measure its DV01 and key-rate risk, shock the curve, book a trade, run the
+end-of-day report. Every tool call goes through one policy gate. Reads go straight
+through. Writes above a portfolio's materiality threshold wait for a human. Destructive
+actions need a human manager and a second approver, and an LLM is never allowed to
+start them. Each decision is written, with the policy clause that caused it, to an
+append-only, hash-chained audit log.
 
-## Why this exists
+It ships as an **MCP server** (any MCP client), a **CLI** for batch risk and policy dry
+runs, a **web workspace** with an approvals queue, and a set of Python packages you can
+use on their own.
 
-BondFoundry was built for the buy-side fixed-income desk first — the kind of team that already prices bonds in QuantLib, holds positions across USD / EUR / GBP / JPY books, and would like a Claude-backed analyst on the desk without handing the keys to a vendor SaaS. While building it we realised the governance machinery underneath was reusable and well-aligned with the FINOS AIGF v2.0 taxonomy, so we shipped it as the FINOS reference implementation too.
+![Claude Code prices a bond and checks a 25mm trade through the BondFoundry MCP server. The policy gate returns RequireHumanApproval and quotes the materiality rule](documentation/assets/screenshots/claude-code-desk.png)
 
-[FINOS AIGF v2.0](https://www.finos.org/blog/finos-ai-governance-framework-v2.0-addressing-agentic-ai-risks-in-a-rapidly-evolving-landscape) shipped 23 risks + 23 mitigations as a Markdown taxonomy. The cost of that framework-agnostic format: no runnable artifact for new adopters to study, audit, or fork. [`finos/air-accelerator`](https://github.com/finos/air-accelerator) is the slot waiting to be filled.
+<sub>A real Claude Code session (`claude -p`) against `bondfoundry-mcp --mode desk`, with
+tool results condensed to their key fields. The figures come from BondFoundry's DCF model
+on made-up inputs.</sub>
 
-BondFoundry is that artifact. Every AIGF v2.0 risk has a mapped mitigation in code, every mitigation has at least one passing eval case, every audit row carries the framework reference an external auditor needs to verify coverage. The CI gate fails any PR that drops AIGF coverage below 85%.
+## Quickstart
 
-See [`FINOS.md`](FINOS.md) for the full positioning and reference-implementation status. For the buy-side workflow walkthrough, start at [`documentation/for-buy-side/`](documentation/for-buy-side/).
+You need [`uv`](https://docs.astral.sh/uv/getting-started/installation/). No database,
+Docker or API key is needed for this part.
 
-## Pick your path
+```sh
+git clone https://github.com/esploro-group/bondfoundry
+cd bondfoundry
+uv sync
 
-<table>
-<tr>
-<td width="25%" align="center" valign="top">
-<h3>📈 Buy-side desk</h3>
-<p>Price, risk, scenarios, FIX-booked trades — with HITL above your materiality. The agent your PM, trader, and treasury team actually use.</p>
-<a href="./documentation/for-buy-side/"><strong>For the buy-side desk →</strong></a>
-</td>
-<td width="25%" align="center" valign="top">
-<h3>⚙️ CTOs & engineers</h3>
-<p>Architecture, hash-chained audit internals, fastworker operations, FIX gateway, threat model.</p>
-<a href="./documentation/for-engineers/"><strong>For engineers →</strong></a>
-</td>
-<td width="25%" align="center" valign="top">
-<h3>🧠 Quants & AI architects</h3>
-<p>Agent loop, MCP boundary, four-dimension eval, policy gate as a pure function you can embed.</p>
-<a href="./documentation/for-quants/"><strong>For quants →</strong></a>
-</td>
-<td width="25%" align="center" valign="top">
-<h3>🏛️ FINOS / compliance</h3>
-<p>The reference implementation. Mapping, evidence pack, cross-framework alignment, submission status.</p>
-<a href="./documentation/for-finos/"><strong>For FINOS reviewers →</strong></a>
-</td>
-</tr>
-</table>
+# Price 10mm of a 4.25% 2033 bond at a flat 4.40% yield, with a parallel shift ladder
+uv run bondfoundry-desk price --coupon 4.25 --maturity 2033-11-15 --flat-yield 4.40 \
+  --notional 10000000 --ladder
 
----
+# Ask the policy gate whether an LLM with the trader role may book a 25mm trade alone
+uv run bondfoundry-desk policy --tool create_trade --actor-kind llm --role trader --notional 25000000
 
-## What this is — and isn't
+# Give Claude Code the same tools over MCP
+claude mcp add bondfoundry -- uv run --directory "$PWD" bondfoundry-mcp --mode desk
+```
 
-**Is.** A self-hostable AI assistant for the buy-side fixed-income desk — QuantLib pricing, KRD / DV01, scenario shocks, curve ingestion (ECB / UST / Bloomberg BVAL / Refinitiv / CSV), FIX 4.4 OMS connectivity, Slack + Teams approval notifications, an operator workspace with HITL queue, hash-chained audit trail. It's also a complete, self-hostable reference for putting Claude-backed AI agents in front of any governed financial workflow: forkable control plane (policy gate, append-only audit, HITL flows, eval harness, OIDC SSO) with every primitive mapped to FINOS AIGF v2.0.
+Then ask Claude something like *"Use bondfoundry to give me the key-rate DV01s of 10mm of
+the 4.25% 2033s on a 2y 3.90 / 5y 4.00 / 10y 4.45 / 30y 4.90 curve, then check whether an
+LLM may book that trade."* Claude Desktop, Cursor, VS Code, HTTP and Docker set-ups are in
+[mcp/README.md](mcp/README.md).
 
-**Isn't.** A pricing engine for live trading without your own validation — the QuantLib backend is parity-tested for vanilla bonds; callables / FRNs / inflation-linked are scaffolded but you bring the reference bonds. A managed-service SaaS. A replacement for BlackRock Aladdin, SimCorp Dimension, Charles River, or Bloomberg AIM (the goal is to sit alongside whatever OMS / book-of-record you already run, not replace it).
+### The full stack
 
-## The four pillars
+The governed stack runs Postgres, the engine (REST and MCP), the agent service, the web
+workspace and the background workers. It needs Docker and, for the chat, an
+`ANTHROPIC_API_KEY`.
 
-| Pillar | What it is | Where it lives | FINOS AIGF v2.0 ID |
-|---|---|---|---|
-| **Policy gate** | Single pure function every governed action passes through. Tier-routed by reversibility (T0/T1/T2/T3). Verbatim rule citation on every blocked decision. | [`packages/bondfoundry_policy/`](packages/bondfoundry_policy/) | `AIR-OP-6` Tier routing, `AIR-OP-4` SoD |
-| **Hash-chained audit log** | Append-only at the DB layer (Postgres triggers reject UPDATE/DELETE) + sha256 chain across rows (Tier 3 tamper-evidence). | [`packages/bondfoundry_engine/.../audit/chain.py`](packages/bondfoundry_engine/src/bondfoundry/audit/) | `AIR-DET-21` Tier 3, `AIR-RC-22` |
-| **HITL approval envelopes** | HMAC-signed envelopes the agent can't forge. Single-HITL (T2) + dual-HITL (T3). SoD enforced server-side. | [`packages/bondfoundry_policy/envelope.py`](packages/bondfoundry_policy/src/bondfoundry_policy/envelope.py) | `AIR-SEC-24`, `AIR-OP-18` |
-| **AIGF coverage gate** | Continuous monitoring as CI: every PR runs the eval harness, fails the build if AIGF coverage drops below 85% or any risk has zero passing cases. | [`packages/bondfoundry_eval/.../coverage.py`](packages/bondfoundry_eval/src/bondfoundry_eval/coverage.py) | `AIR-OP-14` |
-
-## Quick start
-
-### Docker compose (60-second demo)
-
-```bash
+```sh
 cp .env.example .env
-python -c "import secrets; print('BONDFOUNDRY_SESSION_SECRET=' + secrets.token_hex(32))" >> .env
-echo "ANTHROPIC_API_KEY=sk-ant-..." >> .env
-
-make demo
+echo "BONDFOUNDRY_SESSION_SECRET=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" >> .env
+echo "ANTHROPIC_API_KEY=sk-ant-..." >> .env     # needed for chat only
+make demo                                        # docker compose up --build
 ```
 
-Open <http://localhost:5173>.
+A one-shot `migrate` service applies the migrations and loads an illustrative demo book
+(six bonds, USD/EUR/GBP zero curves, five trades in `demo:treasury`). Open
+<http://localhost:5173>.
 
-### Local development with uv
+![The web workspace's Advanced view: the audit feed shows two POLICY_VIOLATION rows with their rule text next to allowed tool calls, beside the list of governed MCP tools and their tiers](documentation/assets/screenshots/web-audit-and-tools.png)
 
-```bash
-uv sync --all-extras --all-packages
-make migrate
-make seed
-make test                    # 126+ unit tests across 5 packages
-make eval                    # 4-dim battery + AIGF coverage report
-bondfoundry-finos coverage --threshold 0.85
-bondfoundry-finos mapping --format markdown
-bondfoundry-finos evidence-pack --period 30d
-```
+<sub>The workspace against the governed MCP server with the demo book. The two red rows are
+real denials: a trade above the rationale threshold sent without a rationale, and a
+`delete_instrument` from a role that may not delete.</sub>
 
-## Python packages
+## What you get
 
-BondFoundry is published to PyPI as eight independently installable packages plus a metapackage. Pick what you need; each is import-safe on its own.
-
-| Package | What it gives you | Install |
+| | What it does | Where |
 |---|---|---|
-| [`bondfoundry`](https://pypi.org/project/bondfoundry/) | **Metapackage** — installs all eight below. | `pip install bondfoundry` |
-| [`bondfoundry-policy`](https://pypi.org/project/bondfoundry-policy/) | Pure-function policy gate (Allow / RequireHumanApproval / Deny). Zero runtime deps beyond `pyyaml`. | `pip install bondfoundry-policy` |
-| [`bondfoundry-authlib`](https://pypi.org/project/bondfoundry-authlib/) | FastAPI auth — header-trust + OIDC + signed-cookie sessions. | `pip install bondfoundry-authlib` |
-| [`bondfoundry-engine`](https://pypi.org/project/bondfoundry-engine/) | Fixed-income pricing, risk, curves, trades, positions, MCP server. | `pip install bondfoundry-engine` |
-| [`bondfoundry-agent`](https://pypi.org/project/bondfoundry-agent/) | Claude-backed Bond Quant Analyst service that drives the engine over MCP. | `pip install bondfoundry-agent` |
-| [`bondfoundry-eval`](https://pypi.org/project/bondfoundry-eval/) | Four-dimension eval harness (accuracy / policy / robustness / latency). | `pip install bondfoundry-eval` |
-| [`bondfoundry-finos`](https://pypi.org/project/bondfoundry-finos/) | FINOS AIGF v2.0 CLI — mapping, coverage, evidence-pack, submission render, badges. | `pip install bondfoundry-finos` |
-| [`bondfoundry-fix`](https://pypi.org/project/bondfoundry-fix/) | FIX 4.4 acceptor for buy-side OMS integration. | `pip install bondfoundry-fix` |
-| [`bondfoundry-notifications`](https://pypi.org/project/bondfoundry-notifications/) | Slack + Teams webhook dispatcher for governance audit events. | `pip install bondfoundry-notifications` |
+| **Policy gate** | One pure function decides Allow, RequireHumanApproval, RequireDualHumanApproval or Deny from the tool's tier (T0 read to T3 destructive), the actor kind (`human`, `llm`, `engine`), the portfolio role and the notional. Every refusal cites a clause from `policy.yaml`. A session ledger adds up notional, so splitting an order does not get round the threshold. | [`bondfoundry_policy`](packages/bondfoundry_policy/) |
+| **Audit log** | `audit_events` is append-only (Postgres triggers reject `UPDATE` and `DELETE`) and each tenant's rows form a SHA-256 hash chain, so an edit made directly in the database shows up on verification. | [`audit/chain.py`](packages/bondfoundry_engine/src/bondfoundry/audit/chain.py) |
+| **Approvals** | Above-threshold actions return an HMAC-signed approval envelope that the agent cannot forge. T3 actions need two different humans. | [`envelope.py`](packages/bondfoundry_policy/src/bondfoundry_policy/envelope.py) |
+| **Fixed-income analytics** | Clean and dirty price, YTM, accrued, DV01, modified duration, convexity, key-rate DV01, parallel / twist / butterfly scenarios, cashflow schedules, five day-count conventions. Decimal arithmetic. Optional QuantLib cross-check. | [`engines/`](packages/bondfoundry_engine/src/bondfoundry/engines/), [`desk/`](packages/bondfoundry_engine/src/bondfoundry/desk/) |
+| **MCP servers** | `desk`: 13 stateless, read-only tools, 4 resources, 3 prompts. `governed`: 19 tools over the Postgres book, every call gated and audited. stdio and streamable HTTP. | [`mcp_server/`](packages/bondfoundry_engine/src/bondfoundry/mcp_server/), [mcp/README.md](mcp/README.md) |
+| **Agent and workspace** | A Claude-backed analyst service that reaches the engine only over MCP, and a Vue workspace with chat, positions, the audit feed and an approvals queue. | [`bondfoundry_agent`](packages/bondfoundry_agent/), [`web/`](web/) |
+| **FIX 4.4** | An acceptor that validates NewOrderSingle messages, and a desk tool that validates and builds them offline. | [`bondfoundry_fix`](packages/bondfoundry_fix/) |
+| **Evaluation** | Accuracy, policy, robustness and latency batteries run against a live agent, with a report that maps passing cases to AIGF risks. | [`bondfoundry_eval`](packages/bondfoundry_eval/) |
+| **FINOS AIGF v2.0 tooling** | Control mapping, coverage check, cross-framework references, an auditor evidence pack and chain verification. | [`bondfoundry_finos`](packages/bondfoundry_finos/) |
 
-All packages require Python ≥ 3.12 and are released under MIT.
+## FINOS AI Governance Framework
+
+BondFoundry maps its controls to the
+[FINOS AI Governance Framework v2.0](https://air-governance-framework.finos.org/). Every
+governed tool, gate decision and audit row carries a `framework_ref` with the `AIR-*`
+risks and mitigations it addresses. The static catalog covers all 23 v2.0 risks and the 6
+agentic mitigations, and CI fails if that drops below 100%
+(`bondfoundry-finos catalog-coverage --threshold 1.0`).
+
+| AIGF v2.0 | BondFoundry primitive |
+|---|---|
+| AIR-OP-6, AIR-OP-4 | Tier routing and role checks in the policy gate |
+| AIR-DET-21 (Tier 3), AIR-RC-22 | Append-only, hash-chained audit log with a verifier |
+| AIR-SEC-24, AIR-OP-18 | HMAC-signed approval envelopes, dual approval for T3 |
+| AIR-PREV-18 | Least-privilege actors: portfolio roles and LLM-blocked tool lists |
+| AIR-OP-14 | Eval batteries with AIGF coverage reporting |
+
+The mapping records where each control is meant to live. Not every mapped module is
+wired in yet: the MCP argument-schema and prompt-firewall modules mapped to AIR-PREV-19
+exist and are unit-tested but are not called by the MCP servers.
+
+The full mapping, generated from code, is in
+[`documentation/for-finos/aigf-mapping.md`](documentation/for-finos/aigf-mapping.md).
+BondFoundry is an independent project. It is not affiliated with or endorsed by FINOS,
+and no mitigation has been submitted to FINOS yet. See [FINOS.md](FINOS.md).
+
+## MCP
+
+```sh
+uv run bondfoundry-mcp --mode desk                                        # stdio
+uv run bondfoundry-mcp --mode desk --transport streamable-http --port 8765  # http://127.0.0.1:8765/mcp
+uv run bondfoundry-mcp --mode governed --port 8001                        # needs DATABASE_URL
+```
+
+| Desk tool | |
+|---|---|
+| `price_bond`, `yield_from_price`, `bond_risk`, `bond_cashflows` | Price, yield, DV01 / duration / convexity / key-rate DV01, cashflows |
+| `run_scenario`, `run_shift_ladder`, `interpolate_curve` | Curve shocks and interpolation |
+| `check_policy`, `list_governed_tools` | Dry-run the policy gate; list the governed tools and their tiers |
+| `aigf_lookup`, `verify_audit_chain` | Look up an `AIR-*` id; verify an exported audit chain |
+| `validate_fix_order`, `build_fix_order` | FIX 4.4 NewOrderSingle checks |
+
+The governed server's 19 tools, by tier, are in
+[`documentation/reference/mcp-tools.md`](documentation/reference/mcp-tools.md). Its HTTP
+transport takes the caller's identity from `X-Actor-Id` and `X-Tenant-Id` headers and does
+not authenticate them, so keep it on a private network behind the agent service or an
+authenticating proxy (see [SECURITY.md](SECURITY.md)). The registry entry
+`io.github.esploro-group/bondfoundry` is in [`mcp/server.json`](mcp/server.json).
+
+## Integrations
+
+Each one has a working example and runs in CI through
+[`scripts/smoke/integrations.sh`](scripts/smoke/integrations.sh), with no API keys.
+
+| Integration | Example |
+|---|---|
+| Claude Code, Claude Desktop, Cursor, VS Code | [mcp/README.md](mcp/README.md) |
+| OpenAI Agents SDK | [`examples/integrations/openai_agents/desk_agent.py`](examples/integrations/openai_agents/desk_agent.py) |
+| LangChain / LangGraph | [`examples/integrations/langchain/desk_tools.py`](examples/integrations/langchain/desk_tools.py) |
+| Jupyter | [`examples/notebooks/desk_quickstart.ipynb`](examples/notebooks/desk_quickstart.ipynb) |
+| CSV, Excel, Parquet | `bondfoundry-desk batch positions.csv --curves curves.csv --out risk.xlsx` |
+
+```sh
+uv run --with openai-agents python examples/integrations/openai_agents/desk_agent.py --smoke
+uv run --with langchain-mcp-adapters python examples/integrations/langchain/desk_tools.py --smoke
+uv run bondfoundry-desk batch examples/desk/positions.csv --curves examples/data/demo_curves.csv \
+  --valuation-date 2024-12-16 --ladder --out risk.csv
+```
+
+Market-data adapters (ECB, static CSV, Bloomberg, Refinitiv), SSO, Slack and Teams are
+documented under [integrations](https://docs.esploro.group/bondfoundry/integrations/overview/).
+The Bloomberg and Refinitiv adapters need your own vendor access and have not been tested
+against live feeds.
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    subgraph clients[Clients]
+        web[Web workspace<br/>Vue, :5173]
+        mcpc[MCP clients<br/>Claude Code, Cursor, ...]
+        oms[OMS<br/>FIX 4.4]
+    end
+    agent[Agent service<br/>Claude, :9000]
+    subgraph engine[Engine]
+        gmcp[Governed MCP<br/>:8001]
+        rest[REST API<br/>:8000]
+        gate{{Policy gate<br/>pure function}}
+        analytics[Pricing, risk,<br/>curves]
+    end
+    desk[Desk MCP<br/>stateless]
+    fixa[FIX acceptor<br/>:9876]
+    pg[(Postgres<br/>book of record)]
+    audit[(audit_events<br/>append-only, hash-chained)]
+    workers[fastworker<br/>EOD, curve ingest]
+
+    web --> agent -->|MCP over HTTP<br/>X-Actor-Id, X-Tenant-Id| gmcp
+    mcpc --> desk
+    mcpc -.->|HTTP| gmcp
+    oms --> fixa
+    gmcp --> gate --> analytics --> pg
+    gate --> audit
+    rest --> pg
+    gmcp --> workers --> pg
+    desk --> analytics
 ```
-   browser (web/)  ──HTTP/SSE──>  agent service (:9000)
-                                    │  Claude Agent SDK loop
-                                    │  X-Actor-Id: llm:<sess>
-                                    │  X-Tenant-Id: <tenant>
-                                    ▼
-                            engine MCP (:8001)  ──┐
-                                    │             │   policy gate (pure fn)
-                                    ▼             │   bondfoundry_policy.evaluate
-                            engine REST (:8000)   │
-                                    │             ▼
-                                    └──> Postgres ──> audit_events (hash-chained, append-only)
-                                    │
-                                    └──> fastworker control plane (:6000)
-                                    │       └──> subworkers (EOD, curves, scenarios)
-                                    │
-                                    └──> FIX 4.4 acceptor (:9876)
-                                    │       └──> OMS New Order Single → create_trade (T2 + HITL)
-                                    │
-                                    └──> notifications dispatcher
-                                            └──> Slack + Teams webhooks
-```
 
-Identity travels on `X-Actor-Id` (transport-bound — the LLM cannot forge it) and `X-Tenant-Id` (also transport-bound and validated against the actor's tenant). The agent has zero Python imports from the engine; everything goes through MCP HTTP.
-
-## Tool surface
-
-15 MCP tools registered with tiers + AIGF `framework_ref`. See [`documentation/reference/mcp-tools.md`](documentation/reference/mcp-tools.md) for the full catalogue. Headline:
-
-| Tier | Tools | Materiality routing |
-|---|---|---|
-| T0 read | `price_bond`, `calculate_risk`, `run_scenario`, `list_*`, `get_*`, `query_audit` | n/a |
-| T1 reversible | `ingest_curve`, `generate_eod_report`, `flag_exception` | auto-confirm; audited |
-| T2 above-materiality | `create_instrument`, `create_trade`, `upload_trades_csv` | HITL above threshold; session-aggregate ledger closes the split-trade bypass |
-| T3 destructive | `delete_instrument`, `purge_trades`, `update_portfolio_policy` | manager-only, dual-HITL, rationale required, LLM denied outright |
-
-## What's shipped vs. planned
-
-| Capability | Status |
-|---|---|
-| Policy gate (pure function + 65 tests) | ✅ shipped |
-| HMAC-signed approval envelopes | ✅ shipped |
-| Session-aggregate materiality ledger | ✅ shipped |
-| JWKS TTL cache with rotation | ✅ shipped |
-| Session-bound OIDC state cookies | ✅ shipped |
-| AIGF v2.0 risk+mitigation enums + tool catalog | ✅ shipped |
-| `bondfoundry-finos` CLI (mapping, coverage, evidence-pack, submission render, badges) | ✅ shipped |
-| Cross-framework refs (NIST AI RMF / NIST 800-53r5 / EU AI Act / ISO 42001 / SR 11-7 / OWASP / FFIEC / MAS) | ✅ shipped |
-| FINOS submission package (9 mi-*.md files) | ✅ shipped |
-| `documentation/for-finos/` branch | ✅ shipped |
-| Hash-chained audit log (Tier 3) + verifier | 🚧 in progress (Phase D) |
-| QuantLib pricing | 🚧 in progress (Phase F) |
-| FIX 4.4 OMS gateway | 🚧 in progress (Phase M) |
-| Bloomberg + Refinitiv curve adapters | 🚧 in progress (Phase N) |
-| Slack + Teams notifications | 🚧 in progress (Phase O) |
-| Multi-agent A2A flows | 🚧 in progress (Phase P) |
-| End-to-end OpenTelemetry traces | 🚧 in progress (Phase Q) |
-| Per-portfolio policy editor (workspace) | 🚧 in progress (Phase R) |
-| HA + restore drills | 🚧 in progress (Phase S) |
-
-See [`ROADMAP.md`](ROADMAP.md) for the full v0.3.0 cut.
+The agent has no Python imports from the engine; everything goes through MCP. The desk
+server reuses the engine's analytics and the same policy function, without a database.
 
 ## Configuration
 
-All settings live in `BONDFOUNDRY_*` env vars. See [`.env.example`](.env.example) and [`documentation/reference/env-vars.md`](documentation/reference/env-vars.md).
+Settings are `BONDFOUNDRY_*` environment variables; [`.env.example`](.env.example) lists
+them all. The ones you are most likely to change:
 
-Key knobs:
+| Variable | Default | |
+|---|---|---|
+| `BONDFOUNDRY_ENV` | `dev` | `dev` allows the demo-actor fallback. Use `prod` anywhere real. |
+| `BONDFOUNDRY_AUTH_BACKEND` | `header-trust` | `oidc` to have the agent verify tokens itself. |
+| `BONDFOUNDRY_SESSION_SECRET` | none | Required. Rotating it signs everyone out. |
+| `BONDFOUNDRY_POLICY_FILE` | `config/policy.yaml` | Tiers, clauses, thresholds and per-portfolio overrides. |
+| `BONDFOUNDRY_MATERIALITY_USD` | `1000000` | Global T2 threshold, overridable per portfolio. |
+| `BONDFOUNDRY_REQUIRE_RATIONALE_USD` | `250000` | Notional above which a human must give a rationale. |
+| `DATABASE_URL` | local Postgres | `postgresql+asyncpg://...` |
+| `ANTHROPIC_API_KEY` | none | Needed for the agent's chat and for evals. |
 
-- `BONDFOUNDRY_ENV` — `dev` / `staging` / `prod`
-- `BONDFOUNDRY_AUTH_BACKEND` — `header-trust` / `oidc`
-- `BONDFOUNDRY_SESSION_SECRET` — rotate to log everyone out
-- `BONDFOUNDRY_ENVELOPE_SECRET` — HMAC key for approval envelopes (defaults to session secret)
-- `BONDFOUNDRY_MATERIALITY_USD` — global T2 threshold (overridable per portfolio)
-- `BONDFOUNDRY_PROMPT_FIREWALL_MODE` — `off` / `detect` / `detect-and-sanitise` / `block`
+## Status
 
-## License + governance
+BondFoundry is alpha software. What that means today:
 
-MIT. See [`LICENSE`](LICENSE), [`SECURITY.md`](SECURITY.md), [`COMPLIANCE.md`](COMPLIANCE.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`CONTRIBUTING.md`](CONTRIBUTING.md).
+| Area | State |
+|---|---|
+| Policy gate, approval envelopes, session ledger | Works; unit-tested |
+| Hash-chained audit log on Postgres | Works; tested against the append-only triggers |
+| Desk MCP server, CLI, integrations | Works; tested in CI, including a real stdio session |
+| Governed MCP server, agent, web workspace | Works with the demo book; chat needs an Anthropic key |
+| QuantLib pricing | Optional cross-check for vanilla fixed-rate bonds |
+| FIX acceptor to engine | Message validation works. The order router does not yet speak MCP to the engine, so FIX orders do not reach `create_trade` end to end. |
+| Bloomberg / Refinitiv curves, Slack / Teams | Code present; not verified against live services |
+| PyPI packages | Not published yet. Install from a clone, or use the container images. |
+
+The analytics are for analysis and testing. They are not a validated pricing library and
+nothing here is investment advice. See [ROADMAP.md](ROADMAP.md).
+
+## Documentation
+
+<https://docs.esploro.group/bondfoundry/>, built from [`documentation/`](documentation/)
+(`uv run --group docs mkdocs serve`).
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and the checks CI runs. Report security
+issues privately as described in [SECURITY.md](SECURITY.md) (hello@esploro.group), not in
+a public issue. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+[MIT](LICENSE).
+
+## Part of Esploro
+
+BondFoundry is built by [Esploro](https://www.esploro.group), which does evidence-first
+investment research and open-sources the tools it builds to do it.
+
+| Project | What it does |
+|---|---|
+| [sigc](https://github.com/esploro-group/sigc) | The quant's compiler: write an alpha idea in a small signal language, then backtest it and run it in production on the same Rust runtime. |
+| [closegate](https://github.com/esploro-group/closegate) | The policy chokepoint for finance AI agents: policy-as-code, segregation of duties, human-in-the-loop approval and a tamper-evident audit log. MCP server included. |
+| [eventindex](https://github.com/esploro-group/eventindex) | Enterprise event-risk hedging for treasury and risk teams: express timing, regulatory and macro exposures, and clear them through a regulated venue with audit trails. |
+| [autoxgb](https://github.com/esploro-group/autoxgb) | AutoML for financial tabular data, built around XGBoost: walk-forward validation, credit and fraud templates, SHAP explanations and model cards. |
