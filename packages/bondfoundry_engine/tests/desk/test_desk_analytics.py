@@ -223,12 +223,30 @@ class TestFix:
         assert res["gateway_translation"]["approx_notional"] == "24775000.00"
         assert res["gateway_translation"]["above_materiality"] is True
 
+    @staticmethod
+    def _reframe(pipe_msg: str) -> str:
+        """Recompute BodyLength (9) and CheckSum (10) after editing a message."""
+        fields = [f for f in pipe_msg.split("|") if f]
+        body = "\x01".join(f for f in fields if f.split("=")[0] not in ("8", "9", "10")) + "\x01"
+        head = f"8=FIX.4.4\x019={len(body.encode())}\x01"
+        checksum = sum((head + body).encode()) % 256
+        return f"{head}{body}10={checksum:03d}\x01"
+
     def test_unknown_tag_rejected(self) -> None:
         built = fix.build_new_order("US91282CJL54", "SELL", D("1000000"), D("101"))
-        tampered = built["fix"].replace("|59=0|", "|59=0|9999=x|")
+        tampered = self._reframe(built["fix"].replace("|59=0|", "|59=0|9999=x|"))
         res = fix.validate_new_order(tampered)
         assert res["valid"] is False
         assert "unexpected tag 9999" in res["reason"]
+
+    def test_bad_checksum_and_body_length_are_dropped(self) -> None:
+        built = fix.build_new_order("US91282CJL54", "SELL", D("1000000"), D("101"))["fix"]
+        edited = built.replace("|38=1000000|", "|38=2000000|")
+        res = fix.validate_new_order(edited)
+        assert res["valid"] is False and "CheckSum (10)" in res["reason"]
+        res = fix.validate_new_order(built.replace("|38=1000000|", "|38=10000000|"))
+        assert res["valid"] is False and "BodyLength (9)" in res["reason"]
+        assert fix.validate_new_order(self._reframe(edited))["valid"] is True
 
     def test_garbage_is_rejected_not_raised(self) -> None:
         res = fix.validate_new_order("hello world, not fix")

@@ -15,9 +15,7 @@ from typing import Any, Literal
 SOH = "\x01"
 
 
-def _parse(raw: str) -> Any:
-    import simplefix
-
+def _normalise(raw: str) -> str:
     text = raw.strip()
     if SOH not in text:
         # Accept the human-readable "|" or "^" delimited form people paste from logs.
@@ -27,6 +25,34 @@ def _parse(raw: str) -> Any:
                 break
     if not text.endswith(SOH):
         text += SOH
+    return text
+
+
+def _framing_error(text: str) -> str | None:
+    """Check BodyLength (9) and CheckSum (10) the way a FIX session layer does."""
+    data = text.encode("ascii")
+    start = data.find(b"\x019=")
+    end = data.rfind(b"\x0110=")
+    if start < 0 or end < 0:
+        return "missing BodyLength (9) or CheckSum (10)"
+    body_start = data.index(b"\x01", start + 1) + 1
+    try:
+        declared_len = int(data[start + 3 : body_start - 1])
+        declared_sum = int(data[end + 4 :].rstrip(b"\x01"))
+    except ValueError:
+        return "BodyLength (9) and CheckSum (10) must be integers"
+    actual_len = end + 1 - body_start
+    if declared_len != actual_len:
+        return f"BodyLength (9) is {declared_len}, message body is {actual_len} bytes"
+    actual_sum = sum(data[: end + 1]) % 256
+    if declared_sum != actual_sum:
+        return f"CheckSum (10) is {declared_sum:03d}, computed {actual_sum:03d}"
+    return None
+
+
+def _parse(text: str) -> Any:
+    import simplefix
+
     parser = simplefix.FixParser()
     parser.append_buffer(text.encode("ascii"))
     msg = parser.get_message()
@@ -39,10 +65,15 @@ def validate_new_order(raw: str, materiality_usd: Decimal | None = None) -> dict
     """Validate a FIX 4.4 NewOrderSingle exactly as the BondFoundry acceptor does."""
     from bondfoundry_fix.fields import FixValidationError, validate_new_order_single
 
+    text = _normalise(raw)
     try:
-        msg = _parse(raw)
+        msg = _parse(text)
     except ValueError as exc:
         return {"valid": False, "reject": "BusinessMessageReject (35=j)", "reason": str(exc)}
+    framing = _framing_error(text)
+    if framing is not None:
+        # A session layer drops a garbled message before any business validation.
+        return {"valid": False, "reject": "dropped by the FIX session layer", "reason": framing}
     try:
         order = validate_new_order_single(msg)
     except FixValidationError as exc:
