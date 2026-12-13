@@ -186,6 +186,8 @@ nav:
     - Database conventions: for-engineers/database-conventions.md
   - Integrations:
     - Overview: integrations/overview.md
+    - MCP clients: integrations/mcp-clients.md
+    - Agent frameworks, notebooks, exports: integrations/agent-frameworks.md
     - Bring your own: integrations/bring-your-own.md
     - CSV and batch: integrations/csv-and-batch.md
     - Market data — ECB: integrations/market-data-ecb.md

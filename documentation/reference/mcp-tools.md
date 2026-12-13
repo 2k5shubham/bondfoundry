@@ -6,6 +6,8 @@ description: Reference for every MCP tool exposed by the BondFoundry engine.
 
 All tools live in `mcp__bondfoundry__<name>` namespace. Each carries a tier and routes through the policy gate.
 
+This page covers the governed server (`bondfoundry-mcp --mode governed`). The stateless desk server (`--mode desk`: pricing, risk, policy dry runs, AIGF lookups, FIX validation, no database) is described in [MCP clients](../integrations/mcp-clients.md).
+
 ## T0 — read / compute
 
 | Tool | Args | Returns |
