@@ -3,6 +3,21 @@
 Thanks for helping. BondFoundry is maintained by [Esploro](https://www.esploro.group).
 Bug reports, documentation fixes and pull requests are all welcome.
 
+## Finding and claiming work
+
+- All open work is on the roadmap board: <https://github.com/orgs/esploro-group/projects/1>.
+- New here? Start with a [`good first issue`](https://github.com/esploro-group/bondfoundry/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+  Issues labelled [`agent-ready`](https://github.com/esploro-group/bondfoundry/issues?q=is%3Aissue+is%3Aopen+label%3Aagent-ready)
+  list the files involved and "Done when" criteria.
+- Fixed-income or governance practitioners: issues labelled
+  [`domain-review`](https://github.com/esploro-group/bondfoundry/issues?q=is%3Aissue+is%3Aopen+label%3Adomain-review)
+  need your judgement, not code. Researchers: see the
+  [`research`](https://github.com/esploro-group/bondfoundry/issues?q=is%3Aissue+is%3Aopen+label%3Aresearch) issues.
+- To claim an issue, comment on it saying you're working on it. A maintainer will assign it to you.
+  If you stop, say so in a comment so someone else can pick it up.
+- Keep each pull request to one issue and link it with `Fixes #N`.
+- [AGENTS.md](AGENTS.md) lists the layout, commands and conventions, for people and coding agents alike.
+
 ## Setup
 
 You need [uv](https://docs.astral.sh/uv/), Python 3.12, and Node 22 for the web UI.
@@ -79,6 +94,7 @@ migration that changes those triggers is a control change; say so in the pull re
 
 - Bugs and feature requests: [GitHub issues](https://github.com/esploro-group/bondfoundry/issues)
 - Security issues: see [SECURITY.md](SECURITY.md), do not open a public issue.
+- Questions and ideas: [GitHub Discussions](https://github.com/esploro-group/bondfoundry/discussions)
 - Everything else: hello@esploro.group
 
 ## License
