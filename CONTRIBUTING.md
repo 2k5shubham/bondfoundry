@@ -71,6 +71,29 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/postgres uv run pyte
 Generated files have their own targets, and CI fails if they drift:
 `make finos-render` (FINOS mapping docs) and `make eval-render` (eval batteries).
 
+## Benchmark book risk
+
+Run `uv run python scripts/bench/batch_risk.py --positions 1000` on both revisions
+on the same machine. The script reports wall time and positions/second for `run_batch`,
+including CSV input but excluding book generation and curve loading. It prices synthetic
+USD fixed-rate positions maturing in 2026–2054 on the 2024-12-16 demo curve, with
+parallel DV01, duration and convexity (no ladder or key rates). Use `--seed` to vary
+the book, or `--positions 200 --save-book book.csv` to reproduce the regression input
+with the default seed (30). A row error or missing yield fails the benchmark.
+
+The batch is serial. Each currency has its own bounded discount caches for the
+base curve and both parallel shifts, discarded after the run. Fractional discounts
+use Decimal `exp(-t * ln(1+r))`. Coupon amounts are rounded separately at the
+quoted and risk reference faces. The Newton solver stays entirely in
+Decimal: each trial reuses discount factors for equal gaps between payments
+and sums PV and slope together. It still checks the rounded PV against the
+dirty target (tolerance 0.00001, at most 100 iterations). PV and yield retain
+their original 0.0001 rounding (yield as a fraction, not a percent). Curve PVs
+and bumps use the curve, not the rounded output yield; accrual uses coupon
+dates. This is a printed-output
+regression check on the fixed book, not a guarantee of identical intermediate
+values or rounding for every possible input.
+
 ## Database migrations
 
 ```sh
