@@ -18,6 +18,10 @@ from typing import NoReturn
 
 TASK_MODULE = "bondfoundry.workers.tasks"
 
+# fastworker ships a ``fastworker`` console script but no ``__main__`` module, so
+# ``python -m fastworker`` fails. Call its CLI entry point with this interpreter.
+FASTWORKER_CLI = [sys.executable, "-c", "from fastworker.cli import main; main()"]
+
 
 def control_plane() -> NoReturn:
     """Run ``fastworker control-plane`` with BondFoundry tasks registered."""
@@ -33,9 +37,7 @@ def control_plane() -> NoReturn:
 
         acquire_leader_lock(database_url)
     cmd = [
-        sys.executable,
-        "-m",
-        "fastworker",
+        *FASTWORKER_CLI,
         "control-plane",
         "--task-modules",
         TASK_MODULE,
@@ -49,9 +51,7 @@ def worker() -> NoReturn:
     """Run a fastworker subworker."""
     discovery = os.environ.get("BONDFOUNDRY_FASTWORKER_CONTROL_PLANE", "tcp://localhost:6000")
     cmd = [
-        sys.executable,
-        "-m",
-        "fastworker",
+        *FASTWORKER_CLI,
         "worker",
         "--task-modules",
         TASK_MODULE,
