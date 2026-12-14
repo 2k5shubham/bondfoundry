@@ -65,7 +65,7 @@ older ruff and mypy versions than CI uses.
 - Every state-changing governed tool calls `mcp_server/gate.py:enforce` before doing anything, and every refusal quotes the policy clause.
 - New repository queries on tenant data take a `tenant_id` and filter on it (see `repositories/trade.py`).
 - A change to a tool's tier, the policy gate or the audit chain needs a test showing the control still holds.
-- When you add or change a FINOS mapping row, cite code that actually runs and regenerate with `make finos-render`.
+- When you add or change a FINOS mapping row, cite code that actually runs, set its `status` (`wired`, `partial`, `not wired` or `missing`, with a `status_note` unless it is `wired`) and regenerate with `make finos-render`. Wiring a module in means updating its row's status too.
 - Tests should not need network access, API keys or a running stack; mark the ones that do with the `e2e` or `integration` markers.
 
 ## Do not touch
