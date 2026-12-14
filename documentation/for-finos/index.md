@@ -4,19 +4,23 @@ description: BondFoundry is the working reference implementation of FINOS AI Gov
 
 # For FINOS reviewers
 
-BondFoundry is the [FINOS AI Governance Framework v2.0](https://air-governance-framework.finos.org/) reference implementation. Every governed action passes through a single pure-function policy gate; every gate decision writes an audit row carrying a structured `framework_ref` that names the AIGF controls + risks the decision satisfies.
+BondFoundry is an unofficial, partial implementation of the [FINOS AI Governance Framework v2.0](https://air-governance-framework.finos.org/). Every governed action passes through a single pure-function policy gate; every gate decision writes an audit row carrying a structured `framework_ref` that names the AIGF controls and risks the decision relates to. It is not affiliated with or endorsed by FINOS.
 
 ## Coverage at a glance
 
 | AIGF v2.0 surface | Status |
 |---|---|
-| 23 risks mapped to BondFoundry primitives | ✅ |
-| 6 net-new v2.0 agentic mitigations implemented | ✅ |
-| 8 partial-gap closures (AIR-RC-1, AIR-SEC-2/10/25, AIR-OP-5/7/16/17) | ✅ |
-| AIR-DET-21 Tier 3 (hash-chained, tamper-evident, cross-session correlated) | ✅ |
-| Cross-framework refs (NIST AI RMF / NIST 800-53r5 / EU AI Act / ISO 42001 / SR 11-7 / OWASP / FFIEC / MAS) | ✅ |
-| FINOS-template mi-*.md files for submission | ✅ (9 mitigations) |
-| Coverage CI gate (≥ 85% or fail) | ✅ |
+| Every v2.0 risk and agentic mitigation has a mapping row | Yes (29 rows) |
+| Rows whose cited code runs in a shipped server or CLI | 6 wired, 7 partial |
+| Rows whose cited module exists but is not called yet | 15 ([#2](https://github.com/esploro-group/bondfoundry/issues/2)) |
+| Rows citing code that does not exist | 1 (`governance/fairness.py`, [#7](https://github.com/esploro-group/bondfoundry/issues/7)) |
+| v2.0 agentic mitigations running | AIR-DET-21 wired, AIR-PREV-18 partial; AIR-PREV-19, -20, -22, -23 not wired |
+| AIR-DET-21 Tier 3 (hash-chained, tamper-evident audit log) | Wired |
+| Cross-framework refs (NIST AI RMF / NIST 800-53r5 / EU AI Act / ISO 42001 / SR 11-7 / OWASP / FFIEC / MAS) | Rendered from code |
+| FINOS-template mi-*.md files | 9 drafts; none submitted |
+| Coverage CI gate | Static catalog coverage at 100% in CI; the live-eval gate needs a running agent and is not in CI |
+
+Statuses come from the generated [control mapping](aigf-mapping.md).
 
 ## What to read
 

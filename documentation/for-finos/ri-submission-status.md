@@ -13,11 +13,11 @@ BondFoundry's contributions to the [FINOS AI Governance Framework](https://githu
 | `mi-24` | HMAC-signed approval envelopes | AIR-SEC-24 | Pre-Draft | (not yet opened) | Implementation: `bondfoundry_policy/envelope.py`. Tests pass. |
 | `mi-25` | Hash-chained tamper-evident audit log | AIR-DET-21, AIR-RC-22 | Pre-Draft | (not yet opened) | Tier-3 reference. Implementation: `bondfoundry_engine/audit/chain.py`. |
 | `mi-26` | Session-aggregate materiality ledger | AIR-OP-6, AIR-OP-7 | Pre-Draft | (not yet opened) | Closes the split-trade bypass. |
-| `mi-28` | MCP server allowlist + manifest pinning | AIR-SEC-26 | Pre-Draft | (not yet opened) |  |
-| `mi-29` | Agent-state hash chain | AIR-SEC-27 | Pre-Draft | (not yet opened) | Extends Tier-3 to the agent process. |
-| `mi-30` | Least-privilege runtime tool allowlist | AIR-PREV-18, AIR-SEC-24 | Pre-Draft | (not yet opened) |  |
+| `mi-28` | MCP server allowlist + manifest pinning | AIR-SEC-26 | Pre-Draft | (not yet opened) | **Not wired:** `supply_chain.py` is unit-tested but the agent does not call it ([#2](https://github.com/esploro-group/bondfoundry/issues/2)). |
+| `mi-29` | Agent-state hash chain | AIR-SEC-27 | Pre-Draft | (not yet opened) | Extends Tier-3 to the agent process. **Not wired:** the verifier exists but the agent store does not write the chain ([#2](https://github.com/esploro-group/bondfoundry/issues/2)). |
+| `mi-30` | Least-privilege runtime tool allowlist | AIR-PREV-18, AIR-SEC-24 | Pre-Draft | (not yet opened) | **Not wired:** `least_privilege.py` is not called by the agent loop ([#2](https://github.com/esploro-group/bondfoundry/issues/2)). |
 | `mi-31` | `framework_ref` evidence schema | AIR-DET-21 | Pre-Draft | (not yet opened) | **Proposed standard.** Cross-cutting. |
-| `mi-32` | Continuous AIGF coverage gate | AIR-OP-14 | Pre-Draft | (not yet opened) | CI enforcement at ≥ 85%. |
+| `mi-32` | Continuous AIGF coverage gate | AIR-OP-14 | Pre-Draft | (not yet opened) | CI enforces static catalog coverage at 100%. The ≥ 85% live-eval threshold needs a running agent and is not in CI. |
 | `mi-33` | Auditor evidence-pack generator | AIR-RC-22, AIR-RC-23 | Pre-Draft | (not yet opened) |  |
 
 Mitigation files are rendered to [`packages/bondfoundry_finos/src/bondfoundry_finos/submission/outputs/`](../../packages/bondfoundry_finos/src/bondfoundry_finos/submission/outputs/) by `bondfoundry-finos submission render`. PR diff is a straight file comparison against `finos/ai-governance-framework/docs/_mitigations/`.

@@ -4,9 +4,12 @@ description: Deep dives on the six FINOS AIGF v2.0 agentic mitigations (AIR-PREV
 
 # v2.0 agentic mitigations — BondFoundry deep dives
 
-FINOS AIGF v2.0 added six net-new mitigations for agentic AI. BondFoundry implements all six. This page walks each one in depth.
+FINOS AIGF v2.0 added six net-new mitigations for agentic AI. This page describes how BondFoundry is designed to handle each one. Not all of that design runs yet: each section starts with its status, taken from the [control mapping](aigf-mapping.md). Wiring in the rest is tracked in [#2](https://github.com/esploro-group/bondfoundry/issues/2).
 
 ## AIR-PREV-18 — Least-privilege agent identity
+
+!!! warning "Status: partial"
+    Transport-bound identity and the gate's portfolio-role checks run today (over HTTP the identity headers are not authenticated, [#1](https://github.com/esploro-group/bondfoundry/issues/1)). The runtime allowlist filter in `least_privilege.py` is not called by the agent loop yet.
 
 **The risk it addresses.** An LLM session, by default, inherits the full tool catalogue of the deployment. A trader who can only see one portfolio shouldn't be able to ask the agent to read another tenant's positions just because the global tool list includes `list_positions`.
 
@@ -19,6 +22,9 @@ FINOS AIGF v2.0 added six net-new mitigations for agentic AI. BondFoundry implem
 
 ## AIR-PREV-19 — Tool-chain validation
 
+!!! warning "Status: not wired"
+    `schema.py` and `prompt_firewall.py` exist and are unit-tested, but no MCP server calls them yet. The behaviour below is the intended design.
+
 **The risk.** A malformed tool call — adversarial JSON, oversized fields, structurally valid but semantically nonsensical args — can crash the engine or leave it in a half-mutation state.
 
 **How BondFoundry implements it.** `packages/bondfoundry_engine/.../mcp_server/schema.py` ships a JSONSchema validator per tool. The MCP layer validates before `enforce()`. Schema violations write a `SCHEMA_VIOLATION` audit row + return 400.
@@ -26,6 +32,9 @@ FINOS AIGF v2.0 added six net-new mitigations for agentic AI. BondFoundry implem
 Paired with `prompt_firewall.py` (pattern + classifier detection on free-text fields), this closes the input-side of tool-chain manipulation.
 
 ## AIR-PREV-20 — MCP server security governance
+
+!!! warning "Status: not wired"
+    `supply_chain.py` exists and is unit-tested, but the agent does not call it when it connects. The behaviour below is the intended design.
 
 **The risk.** An attacker substitutes a malicious MCP server at the URL the agent is configured to call.
 
@@ -38,17 +47,26 @@ On `init_pool()` the agent fetches `mcp/server.json`, verifies the sha matches t
 
 ## AIR-PREV-22 — Multi-agent isolation
 
+!!! warning "Status: not wired"
+    `multi_agent.py` and the `a2a/` router exist, but the agent service does not mount or call them. The behaviour below is the intended design.
+
 **The risk.** Cross-agent message flows leak data across tenant boundaries or let one agent's compromise contaminate another.
 
 **How BondFoundry implements it.** `packages/bondfoundry_engine/.../governance/multi_agent.py` (registry) plus `packages/bondfoundry_agent/.../a2a/router.py` (messaging). Cross-tenant A2A is denied at the gate (`Deny(TENANT_SCOPE_VIOLATION)`). Within a tenant, every A2A message writes a `MULTI_AGENT_MESSAGE` audit row; SoD applies (no agent can answer its own request).
 
 ## AIR-PREV-23 — Credential protection
 
+!!! warning "Status: not wired"
+    `secret_scrubber.py` and `pii_redaction.py` exist and are unit-tested, but nothing calls them on the request path. The behaviour below is the intended design.
+
 **The risk.** An LLM that has read access to operational data can inadvertently surface credentials (API keys, bearer tokens) in tool args, model outputs, or audit payloads.
 
 **How BondFoundry implements it.** `packages/bondfoundry_engine/.../governance/secret_scrubber.py` regex-sweeps every `request_payload` for AWS, Anthropic, generic `sk-…`, and JWT shapes. Hits redact + emit `CREDENTIAL_SCRUB` audit rows. Paired with `pii_redaction.py` for the broader PII set.
 
 ## AIR-DET-21 — Decision audit & explainability (Tier 3)
+
+!!! note "Status: wired"
+    Every governed gate decision is written to the hash-chained `audit_events` table.
 
 The headline detection mitigation. AIGF v2.0 specifies four tiers:
 

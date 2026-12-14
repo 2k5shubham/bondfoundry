@@ -34,7 +34,7 @@ evidence/<ulid>/
 
 - Production data. The pack ships row counts + aggregates from the audit extract, never raw payloads when run against prod.
 - Secrets. `BONDFOUNDRY_SESSION_SECRET`, OIDC client secrets, fastworker control-plane secrets are all redacted from `policy-snapshot.yaml`.
-- Personal data beyond actor IDs. PII redaction is configurable per tenant; the pack reports the active redaction config.
+- Personal data beyond actor IDs. The PII redaction module (`pii_redaction.py`) is not wired into the request path yet ([#2](https://github.com/esploro-group/bondfoundry/issues/2)), so do not rely on it to keep personal data out of the audit log.
 
 ## Reproducibility
 

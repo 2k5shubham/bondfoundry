@@ -7,7 +7,7 @@ from bondfoundry_finos.cross_framework import (
     all_frameworks,
     enrich_framework_ref,
 )
-from bondfoundry_finos.mapping import MAPPING, render_json, render_markdown
+from bondfoundry_finos.mapping import MAPPING, STATUSES, render_json, render_markdown
 from bondfoundry_finos.submission import render_mitigation
 from bondfoundry_finos.submission.render import MITIGATIONS
 from bondfoundry_policy import AIRMitigationId, AIRRiskId
@@ -32,11 +32,30 @@ def test_mapping_markdown_renders() -> None:
     assert "AIR-SEC-24" in text
 
 
+def test_every_row_has_a_known_status() -> None:
+    for row in MAPPING:
+        assert row.status in STATUSES, f"{row.air_id}: unknown status {row.status!r}"
+
+
+def test_rows_that_are_not_fully_wired_say_why() -> None:
+    for row in MAPPING:
+        if row.status != "wired":
+            assert row.status_note, f"{row.air_id} is {row.status!r} but has no status_note"
+
+
+def test_mapping_markdown_shows_status() -> None:
+    text = render_markdown()
+    assert "| Status |" in text
+    assert "not wired" in text
+    assert "issues/2" in text
+
+
 def test_mapping_json_shape() -> None:
     rows = render_json()
     assert all("air_id" in r for r in rows)
     assert all("primitive" in r for r in rows)
     assert all("tier" in r for r in rows)
+    assert all(r["status"] in STATUSES for r in rows)
 
 
 def test_cross_framework_covers_every_mitigation() -> None:

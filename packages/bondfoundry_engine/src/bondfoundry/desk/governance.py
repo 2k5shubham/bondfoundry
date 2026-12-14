@@ -175,6 +175,8 @@ def aigf_lookup(query: str) -> dict[str, Any]:
                     "air_id": row.air_id,
                     "name": row.name,
                     "where_in_code": row.primitive,
+                    "status": row.status,
+                    "status_note": row.status_note,
                     "eval_cases": list(row.eval_cases),
                     "audit_tier": row.tier,
                     "evidence_class": row.evidence_class,

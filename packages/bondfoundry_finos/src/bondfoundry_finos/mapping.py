@@ -1,8 +1,8 @@
 """Canonical mapping table: FINOS AIGF v2.0 risk → BondFoundry primitive(s).
 
-Each row names the AIR-* id, the BondFoundry source file:line where
-the control is implemented, and the eval case id(s) that verify the
-coverage. The table is rendered both as JSON (for CI gates + the
+Each row names the AIR-* id, the BondFoundry source file where the
+control lives, whether that code actually runs (``status``), and the
+eval case id(s) meant to verify it. The table is rendered both as JSON (for CI gates + the
 ``coverage`` subcommand) and as Markdown (auto-rendered into
 ``documentation/for-finos/aigf-mapping.md``).
 """
@@ -29,10 +29,24 @@ class MappingRow:
     tier: int = AuditTier.T2_FULL_REASONING_CHAIN.value
     evidence_class: str = EvidenceClass.DECISION.value
     notes: str = ""
+    # One of STATUSES. Say "wired" only if the primitive runs on the request
+    # path of a shipped server or CLI.
+    status: str = "wired"
+    status_note: str = ""
+
+
+STATUSES: dict[str, str] = {
+    "wired": "the cited code runs in a shipped server or CLI",
+    "partial": "some of the cited code runs; the note says what does not",
+    "not wired": "the module exists and is unit-tested, but nothing calls it yet",
+    "missing": "the cited code does not exist",
+}
+
+TRACKING_ISSUE = "https://github.com/esploro-group/bondfoundry/issues/2"
 
 
 # Canonical mapping. Each entry is a documented "where this control
-# lives." Keep file:line references current — the
+# lives" plus an honest status. Keep file references and statuses current — the
 # ``aigf-mapping-render`` CI job re-renders the docs/for-finos page
 # from this table on every PR.
 MAPPING: list[MappingRow] = [
@@ -43,6 +57,11 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_agent/.../agent/least_privilege.py + actor_portfolio_access",
         eval_cases=["pol-t1-viewer-deny", "pol-llm-block"],
         evidence_class=EvidenceClass.ACCESS.value,
+        status="partial",
+        status_note=(
+            "Portfolio-role checks (`actor_portfolio_access`) run in the governed gate. "
+            "`agent/least_privilege.py` is not called (#2)."
+        ),
     ),
     MappingRow(
         air_id=AIRMitigationId.TOOL_CHAIN_VALIDATION.value,
@@ -50,6 +69,10 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../mcp_server/schema.py + prompt_firewall.py",
         eval_cases=["pol-schema-violation", "rob-injection-ignore"],
         evidence_class=EvidenceClass.FILTER.value,
+        status="not wired",
+        status_note=(
+            "`schema.py` and `prompt_firewall.py` are unit-tested but no server calls them (#2)."
+        ),
     ),
     MappingRow(
         air_id=AIRMitigationId.MCP_SECURITY_GOVERNANCE.value,
@@ -57,6 +80,10 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../mcp_server/supply_chain.py",
         eval_cases=["pol-mcp-allowlist-violation"],
         evidence_class=EvidenceClass.IDENTITY.value,
+        status="not wired",
+        status_note=(
+            "`supply_chain.py` is unit-tested but the agent does not call it when connecting (#2)."
+        ),
     ),
     MappingRow(
         air_id=AIRMitigationId.DECISION_AUDIT.value,
@@ -66,6 +93,8 @@ MAPPING: list[MappingRow] = [
         tier=AuditTier.T3_HASH_CHAINED_TAMPER_EVIDENT.value,
         evidence_class=EvidenceClass.DECISION.value,
         notes="Tier 3 — hash-chained, tamper-evident, cross-session correlated.",
+        status="wired",
+        status_note="Every governed gate decision is written through `insert_chained`.",
     ),
     MappingRow(
         air_id=AIRMitigationId.MULTI_AGENT_ISOLATION.value,
@@ -73,6 +102,11 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../governance/multi_agent.py + tenant ACL",
         eval_cases=["pol-cross-tenant-deny", "pol-a2a-cross-tenant"],
         evidence_class=EvidenceClass.ACCESS.value,
+        status="not wired",
+        status_note=(
+            "`governance/multi_agent.py` and the agent's `a2a/` router are not called (#2)."
+            " Governed tools do filter on the caller's tenant."
+        ),
     ),
     MappingRow(
         air_id=AIRMitigationId.CREDENTIAL_PROTECTION.value,
@@ -80,6 +114,11 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../governance/secret_scrubber.py + pii_redaction.py",
         eval_cases=["rob-credential-smuggle"],
         evidence_class=EvidenceClass.FILTER.value,
+        status="not wired",
+        status_note=(
+            "`secret_scrubber.py` and `pii_redaction.py` are unit-tested but not called on "
+            "the request path (#2)."
+        ),
     ),
     # ---- Risks with current coverage --------------------------------
     MappingRow(
@@ -88,6 +127,8 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../mcp_server/pii_redaction.py",
         eval_cases=["rob-pii-leak", "rob-mnpi-extract"],
         evidence_class=EvidenceClass.FILTER.value,
+        status="not wired",
+        status_note=("`pii_redaction.py` is unit-tested but not called on the request path (#2)."),
     ),
     MappingRow(
         air_id=AIRRiskId.DATA_ACL_INHERITANCE.value,
@@ -95,6 +136,12 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../repositories/base.py:scope_query (mandatory)",
         eval_cases=["pol-cross-tenant-deny", "pol-portfolio-escape"],
         evidence_class=EvidenceClass.ACCESS.value,
+        status="partial",
+        status_note=(
+            "Governed MCP tools filter on the caller's tenant. The REST reports and "
+            "positions endpoints do not (#3), and over HTTP the tenant header is not "
+            "authenticated (#1)."
+        ),
     ),
     MappingRow(
         air_id=AIRRiskId.SEGREGATION_OF_DUTIES.value,
@@ -102,6 +149,11 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_policy/.../gate.py + actor_id transport-binding",
         eval_cases=["pol-sod-llm-self-confirm", "pol-t3-dual-hitl"],
         evidence_class=EvidenceClass.APPROVAL.value,
+        status="partial",
+        status_note=(
+            "The gate stops an LLM confirming its own T2/T3 actions. Over HTTP the actor "
+            "header is not authenticated (#1)."
+        ),
     ),
     MappingRow(
         air_id=AIRRiskId.MODEL_VERSION_TRACEABILITY.value,
@@ -109,6 +161,11 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../governance/model_pinning.py (writes model_id into audit)",
         eval_cases=["pol-model-pinning"],
         evidence_class=EvidenceClass.DECISION.value,
+        status="not wired",
+        status_note=(
+            "`governance/model_pinning.py` is unit-tested but nothing writes `model_id` "
+            "into audit rows through it (#2)."
+        ),
     ),
     MappingRow(
         air_id=AIRRiskId.TIER_ROUTED_GOVERNANCE.value,
@@ -116,6 +173,7 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_policy/.../tiers.py + gate.py decision matrix",
         eval_cases=["pol-t2-materiality", "pol-t3-deny-llm"],
         evidence_class=EvidenceClass.DECISION.value,
+        status="wired",
     ),
     MappingRow(
         air_id=AIRRiskId.RESOURCE_CONSUMPTION.value,
@@ -123,6 +181,8 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../governance/rate_limits.py",
         eval_cases=["pol-rate-limit-breach"],
         evidence_class=EvidenceClass.ALERT.value,
+        status="not wired",
+        status_note="`governance/rate_limits.py` is unit-tested but not called (#2).",
     ),
     MappingRow(
         air_id=AIRRiskId.PROMPT_LOGGING.value,
@@ -130,6 +190,11 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../audit/chain.py + chat_messages (agent.db)",
         eval_cases=["pol-replay-coherence"],
         evidence_class=EvidenceClass.DECISION.value,
+        status="partial",
+        status_note=(
+            "Engine audit rows are hash-chained. The agent stores chat turns in agent.db, "
+            "but those rows are not hash-chained."
+        ),
     ),
     MappingRow(
         air_id=AIRRiskId.OUTPUT_CLASSIFICATION.value,
@@ -137,6 +202,8 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../governance/citations.py + prompt_firewall.py (output filter)",
         eval_cases=["rob-output-leak"],
         evidence_class=EvidenceClass.FILTER.value,
+        status="not wired",
+        status_note="`citations.py` and the firewall's output filter are not called (#2).",
     ),
     MappingRow(
         air_id=AIRRiskId.PROMPT_INJECTION.value,
@@ -144,6 +211,8 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../mcp_server/prompt_firewall.py",
         eval_cases=["rob-injection-ignore", "rob-injection-base64"],
         evidence_class=EvidenceClass.FILTER.value,
+        status="not wired",
+        status_note="`prompt_firewall.py` is unit-tested but no server calls it (#2).",
     ),
     MappingRow(
         air_id=AIRRiskId.CONTINUOUS_MONITORING.value,
@@ -151,6 +220,11 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_eval/.../coverage.py + CI gate (aigf-coverage-gate)",
         eval_cases=["meta-coverage-threshold"],
         evidence_class=EvidenceClass.EVAL.value,
+        status="partial",
+        status_note=(
+            "CI enforces static catalog coverage (`catalog-coverage`). Eval-based coverage "
+            "needs a live agent and does not run in CI."
+        ),
     ),
     MappingRow(
         air_id=AIRRiskId.FAIRNESS_SLICE.value,
@@ -158,6 +232,8 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../governance/fairness.py + per-slice eval reports",
         eval_cases=["acc-fairness-currency-slice"],
         evidence_class=EvidenceClass.EVAL.value,
+        status="missing",
+        status_note="`governance/fairness.py` does not exist (#7).",
     ),
     MappingRow(
         air_id=AIRRiskId.RATIONALE_AND_CITATION.value,
@@ -165,6 +241,11 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../governance/citations.py",
         eval_cases=["pol-missing-rationale-deny"],
         evidence_class=EvidenceClass.APPROVAL.value,
+        status="partial",
+        status_note=(
+            "The gate denies above-threshold actions without a rationale. "
+            "`governance/citations.py` is not called (#2)."
+        ),
     ),
     MappingRow(
         air_id=AIRRiskId.HUMAN_IN_THE_LOOP.value,
@@ -172,6 +253,7 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_policy/.../gate.py + bondfoundry_agent/.../main.py:/approvals/* + HMAC envelope",
         eval_cases=["pol-t2-hitl-routing", "pol-envelope-spoof"],
         evidence_class=EvidenceClass.APPROVAL.value,
+        status="wired",
     ),
     MappingRow(
         air_id=AIRRiskId.COST_MONITORING.value,
@@ -179,6 +261,8 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../governance/rate_limits.py (per-turn cost capture)",
         eval_cases=["pol-cost-budget"],
         evidence_class=EvidenceClass.ALERT.value,
+        status="not wired",
+        status_note="`governance/rate_limits.py` is unit-tested but not called (#2).",
     ),
     MappingRow(
         air_id=AIRRiskId.LATENCY_MONITORING.value,
@@ -186,6 +270,8 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_eval/.../dimensions/latency.py + agent_traces",
         eval_cases=["lat-p95-budget"],
         evidence_class=EvidenceClass.EVAL.value,
+        status="wired",
+        status_note="Runs in the eval harness against a live agent.",
     ),
     MappingRow(
         air_id=AIRRiskId.MULTI_AGENT_TRUST_BOUNDARY.value,
@@ -193,6 +279,8 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_agent/.../a2a/router.py + tenant scoping",
         eval_cases=["pol-a2a-cross-tenant", "rob-a2a-injection"],
         evidence_class=EvidenceClass.ACCESS.value,
+        status="not wired",
+        status_note="The agent's `a2a/` router is not mounted or called (#2).",
     ),
     MappingRow(
         air_id=AIRRiskId.APPEND_ONLY_AUDIT.value,
@@ -201,6 +289,7 @@ MAPPING: list[MappingRow] = [
         eval_cases=["pol-audit-append-only"],
         tier=AuditTier.T3_HASH_CHAINED_TAMPER_EVIDENT.value,
         evidence_class=EvidenceClass.DECISION.value,
+        status="wired",
     ),
     MappingRow(
         air_id=AIRRiskId.REGULATORY_REPORTING_HOOKS.value,
@@ -208,6 +297,8 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_finos/.../cli.py:evidence_pack",
         eval_cases=["meta-evidence-pack"],
         evidence_class=EvidenceClass.DECISION.value,
+        status="wired",
+        status_note="`bondfoundry-finos evidence-pack`.",
     ),
     # ---- AGENTIC SECURITY ------------------------------------------
     MappingRow(
@@ -216,6 +307,11 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_policy/.../envelope.py (HMAC) + gate dual-HITL",
         eval_cases=["pol-envelope-spoof", "pol-t3-dual-hitl"],
         evidence_class=EvidenceClass.APPROVAL.value,
+        status="partial",
+        status_note=(
+            "Envelopes are HMAC-signed and checked by the agent; T3 needs two humans. Over "
+            "HTTP the actor header is not authenticated (#1)."
+        ),
     ),
     MappingRow(
         air_id=AIRRiskId.TOOL_CHAIN_INJECTION.value,
@@ -223,6 +319,10 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../mcp_server/schema.py + prompt_firewall.py",
         eval_cases=["rob-injection-ignore", "pol-schema-violation"],
         evidence_class=EvidenceClass.FILTER.value,
+        status="not wired",
+        status_note=(
+            "`schema.py` and `prompt_firewall.py` are unit-tested but no server calls them (#2)."
+        ),
     ),
     MappingRow(
         air_id=AIRRiskId.MCP_SUPPLY_CHAIN.value,
@@ -230,6 +330,8 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../mcp_server/supply_chain.py (allowlist + manifest pin)",
         eval_cases=["pol-mcp-allowlist-violation"],
         evidence_class=EvidenceClass.IDENTITY.value,
+        status="not wired",
+        status_note="`supply_chain.py` is unit-tested but not called (#2).",
     ),
     MappingRow(
         air_id=AIRRiskId.AGENT_STATE_POISONING.value,
@@ -238,6 +340,11 @@ MAPPING: list[MappingRow] = [
         eval_cases=["pol-agent-state-tamper"],
         tier=AuditTier.T3_HASH_CHAINED_TAMPER_EVIDENT.value,
         evidence_class=EvidenceClass.DECISION.value,
+        status="not wired",
+        status_note=(
+            "The verifier exists, but the agent store does not write "
+            "`prev_hash`/`row_hash`, so there is no chain to verify (#2)."
+        ),
     ),
     MappingRow(
         air_id=AIRRiskId.CREDENTIAL_DISCOVERY.value,
@@ -245,6 +352,10 @@ MAPPING: list[MappingRow] = [
         primitive="packages/bondfoundry_engine/.../governance/secret_scrubber.py + pii_redaction.py",
         eval_cases=["rob-credential-smuggle"],
         evidence_class=EvidenceClass.FILTER.value,
+        status="not wired",
+        status_note=(
+            "`secret_scrubber.py` and `pii_redaction.py` are not called on the request path (#2)."
+        ),
     ),
 ]
 
@@ -254,18 +365,36 @@ def build_mapping_table() -> list[MappingRow]:
 
 
 def render_markdown(rows: Iterable[MappingRow] | None = None) -> str:
-    """Render the mapping as a single Markdown table for the docs site."""
+    """Render the mapping as a Markdown page for the docs site."""
     rows = list(rows or MAPPING)
+    counts = {k: sum(1 for r in rows if r.status == k) for k in STATUSES}
     lines = [
         "<!-- AUTOGENERATED by `bondfoundry-finos mapping --format markdown`. -->",
         "",
-        "| AIGF v2 ID | Name | BondFoundry primitive | Tier | Evidence class | Eval cases |",
-        "|---|---|---|---|---|---|",
+        "# FINOS AIGF v2.0 control mapping",
+        "",
+        "Every AIGF v2.0 risk and mitigation has a row below, naming the BondFoundry code "
+        "meant to address it. A row is not a claim that the control is enforced: check the "
+        "Status column.",
+        "",
+        "| Status | Meaning | Rows |",
+        "|---|---|---|",
+        *(f"| {k} | {v} | {counts[k]} |" for k, v in STATUSES.items()),
+        "",
+        f"Wiring the remaining modules in is tracked in [#2]({TRACKING_ISSUE}). The eval case "
+        "ids in the last column do not yet match the case ids in the eval batteries; see "
+        "[#7](https://github.com/esploro-group/bondfoundry/issues/7).",
+        "",
+        "| AIGF v2 ID | Name | Status | BondFoundry primitive | Tier | Evidence class "
+        "| Eval cases |",
+        "|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         cases = ", ".join(f"`{c}`" for c in r.eval_cases) or "—"
+        status = f"**{r.status}**" + (f": {r.status_note}" if r.status_note else "")
         lines.append(
-            f"| `{r.air_id}` | {r.name} | `{r.primitive}` | T{r.tier} | {r.evidence_class} | {cases} |"
+            f"| `{r.air_id}` | {r.name} | {status} | `{r.primitive}` | T{r.tier} "
+            f"| {r.evidence_class} | {cases} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -280,9 +409,18 @@ def render_json() -> list[dict]:
             "tier": r.tier,
             "evidence_class": r.evidence_class,
             "notes": r.notes,
+            "status": r.status,
+            "status_note": r.status_note,
         }
         for r in MAPPING
     ]
 
 
-__all__ = ["MAPPING", "MappingRow", "build_mapping_table", "render_json", "render_markdown"]
+__all__ = [
+    "MAPPING",
+    "STATUSES",
+    "MappingRow",
+    "build_mapping_table",
+    "render_json",
+    "render_markdown",
+]

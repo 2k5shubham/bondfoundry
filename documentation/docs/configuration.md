@@ -15,7 +15,9 @@ in the repo for the full template, and the
 - `BONDFOUNDRY_MATERIALITY_USD` — global T2 threshold (overridable
   per portfolio).
 - `BONDFOUNDRY_PROMPT_FIREWALL_MODE` —
-  `off` / `detect` / `detect-and-sanitise` / `block`.
+  `off` / `detect` / `detect-and-sanitise` / `block`. Read by
+  `prompt_firewall.py`, which no server calls yet (#2), so this has no
+  effect today.
 
 ## Secrets handling
 
