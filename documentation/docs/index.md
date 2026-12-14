@@ -48,7 +48,7 @@ or Bloomberg AIM.
 - [Quick start](quick-start.md) — Docker compose or `uv` workflow.
 - [Packages](packages.md) — the eight PyPI packages.
 - [Configuration](configuration.md) — the `BONDFOUNDRY_*` env vars.
-- [Roadmap](roadmap.md) — shipped, in flight, planned.
+- [Roadmap](roadmap.md): where the project is going.
 
 ## License
 

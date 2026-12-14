@@ -1,66 +1,92 @@
 # Roadmap
 
-BondFoundry v0.3.0 is alpha software. This roadmap tracks what's shipped,
-what's in flight, and what's deferred to v0.4 / v1.0. Some items below
-exist as library code that the servers do not call yet; they are marked
-as such, and the open issues on the
-[roadmap board](https://github.com/orgs/esploro-group/projects/1) track the gaps.
+BondFoundry 0.3.0 is alpha software. Planned work is tracked as GitHub
+[milestones](https://github.com/esploro-group/bondfoundry/milestones) and on the
+[roadmap board](https://github.com/orgs/esploro-group/projects/1). This page says where the
+project is going and why; the issues hold the detail. Issues labelled
+[`roadmap`](https://github.com/esploro-group/bondfoundry/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap)
+are larger pieces of work, each with design questions to settle first. They are good to own
+end to end: comment on the issue to claim one, and propose an approach in
+[Discussions](https://github.com/esploro-group/bondfoundry/discussions/categories/ideas) before
+writing a large pull request.
 
-## Status legend
+## 0.4: a governed stack you can trust
 
-- ✅ shipped
-- 🚧 in flight
-- 📅 planned
+[Milestone](https://github.com/esploro-group/bondfoundry/milestone/1). Make what the README
+promises true before adding more.
 
-## v0.3.0 — Dual-positioned cut ✅
+- The governed MCP server authenticates its callers and binds them to a tenant
+  ([#1](https://github.com/esploro-group/bondfoundry/issues/1),
+  [#3](https://github.com/esploro-group/bondfoundry/issues/3); design in
+  [Discussions #15](https://github.com/esploro-group/bondfoundry/discussions/15)).
+- The FINOS AIGF mapping claims only controls that run on governed calls
+  ([#2](https://github.com/esploro-group/bondfoundry/issues/2),
+  [#7](https://github.com/esploro-group/bondfoundry/issues/7)).
+- `pip install bondfoundry`, the container images and `docker compose` work as documented
+  ([#4](https://github.com/esploro-group/bondfoundry/issues/4),
+  [#5](https://github.com/esploro-group/bondfoundry/issues/5),
+  [#8](https://github.com/esploro-group/bondfoundry/issues/8),
+  [#20](https://github.com/esploro-group/bondfoundry/issues/20)).
+- FIX orders reach `create_trade` through the policy gate
+  ([#6](https://github.com/esploro-group/bondfoundry/issues/6)).
+- The pricing conventions have been checked by a practitioner
+  ([#10](https://github.com/esploro-group/bondfoundry/issues/10),
+  [#11](https://github.com/esploro-group/bondfoundry/issues/11)).
 
-### Buy-side desk surface
+## 0.5: curves, spreads and limits a desk can check
 
-- QuantLib pricing backend — ACT/ACT (ISDA / AFB / ICMA), SIFMA / TARGET2 / JPX / Bank of England calendars, Brent YTM solver (vanilla; callables / FRNs / inflation-linked scaffolded)
-- Curve providers — ECB, US Treasury H.15, Bloomberg BVAL (HAPI + blpapi),
-  Refinitiv (LSEG) RDP, internal CSV cube
-- FX conversion for cross-currency materiality (USD / EUR / GBP / JPY / CHF)
-- FIX 4.4 acceptor + `ExecutionReport` flowback (`PendingNew` on HITL, `Filled` on approval). The order router does not reach the governed server's `create_trade` yet (#6)
-- Per-portfolio policy editor in the workspace (manager-only, dual-HITL diff approval, append-only `policy_overrides_history`)
-- Multi-agent A2A — credit risk analyst, treasury ops, MNPI compliance reviewer personas; in-tenant message bus with audit. Library code; the agent service does not mount the A2A router yet (#2)
-- Slack + Teams notification dispatcher (Block Kit + Adaptive Card, per-tenant routing, encrypted webhook URLs)
+[Milestone](https://github.com/esploro-group/bondfoundry/milestone/2). Make the analytics and
+the policy gate useful to a real fixed-income desk.
 
-### FINOS AIGF v2.0 mapping
+| Issue | What | Size |
+|---|---|---|
+| [#26](https://github.com/esploro-group/bondfoundry/issues/26) | Build discount curves from market instruments, with stated compounding and interpolation | L |
+| [#27](https://github.com/esploro-group/bondfoundry/issues/27) | G-, I- and Z-spread, and a CS01 that bumps the spread | M |
+| [#28](https://github.com/esploro-group/bondfoundry/issues/28) | Pre-trade investment guideline checks (issuer, rating, duration, currency) in the policy gate | L |
+| [#29](https://github.com/esploro-group/bondfoundry/issues/29) | Replay past audit rows under a candidate policy and report which decisions would change | M |
+| [#30](https://github.com/esploro-group/bondfoundry/issues/30) | Book-level risk at least 10x faster | M |
+| [#31](https://github.com/esploro-group/bondfoundry/issues/31) | Per-tenant notification channels in Postgres, catch-up after downtime, signed webhooks | M |
 
-- 23 / 23 risks and 6 / 6 v2.0 agentic mitigations have a mapping row. Each row has a status; 6 of 29 are fully wired, and of the six agentic mitigations only AIR-DET-21 is ([mapping](documentation/for-finos/aigf-mapping.md), #2)
-- `framework_ref` evidence schema on every audit row and eval case (proposed as `mi-31`)
-- Cross-framework refs: NIST AI RMF, NIST AI 600-1, NIST SP 800-53r5, EU AI Act, ISO/IEC 42001, SR 11-7, FFIEC IT Handbook, OWASP LLM Top-10 2025, OWASP ML Top-10 2023, MAS FEAT, MAS Veritas, SEC Rule 17a-4
-- 9 draft `mi-*.md` submission files rendered; none submitted
-- Static catalog coverage gate at 100% in CI. The live-eval coverage check (≥ 85%) needs a running agent and is not in CI
-- 161 eval cases across accuracy / policy / robustness / latency batteries, each tagged with `framework_ref`
+## Later: more instruments and production deployment
 
-### Operational
+[Milestone](https://github.com/esploro-group/bondfoundry/milestone/3). Directions we expect to
+take after 0.5. Each needs a design discussion before code.
 
-- Tier-3 hash-chained audit log (the agent-side state-integrity verifier exists, but the agent store does not write the chain yet; see #2)
-- HMAC-signed approval envelopes (closes the LLM spoof path on AIR-SEC-24)
-- Session-aggregate materiality ledger (closes the split-trade bypass)
-- Library code, unit-tested but not yet called by the servers (#2): prompt-injection firewall (8 patterns, 4 modes), PII redaction, credential scrubber, JSON Schema validation per MCP tool, MCP supply-chain allowlist + manifest sha256 pinning
-- End-to-end OpenTelemetry tracing across engine, MCP, agent, FIX, notifications, fastworker — single `trace_id` joins to audit `correlation_id`
-- Postgres HA runbook (Patroni template); fastworker control-plane leader election via Postgres advisory lock
-- Age-encrypted backups + `bondfoundry-finos verify-restore` drill
+| Issue | What | Size |
+|---|---|---|
+| [#32](https://github.com/esploro-group/bondfoundry/issues/32) | Callable and putable bonds: yield to worst, OAS, effective duration | L |
+| [#33](https://github.com/esploro-group/bondfoundry/issues/33) | FRNs on overnight rates compounded in arrears, and inflation-linked bonds from real fixings | L |
+| [#34](https://github.com/esploro-group/bondfoundry/issues/34) | Kubernetes deployment of the full governed stack, tested on kind in CI | L |
 
-## v0.4 — In flight 🚧
+Also on the longer list, without issues yet: submitting mitigations to the FINOS AI Readiness
+SIG once the controls they describe are wired in (playbook in
+[`documentation/for-finos/how-to-submit.md`](documentation/for-finos/how-to-submit.md)),
+credentialled CI lanes for the Bloomberg and Refinitiv adapters, cross-replica delivery for the
+A2A message bus, and moving JWT handling off the deprecated `authlib.jose`.
 
-- **FINOS AI Readiness SIG submission.** Once the controls they describe are wired in (#2), open the mitigation PRs against `finos/ai-governance-framework`, DCO sign-off, progress doc-status Pre-Draft → Draft → Working-Group-Approved → Approved-Specification. Playbook: [`documentation/for-finos/how-to-submit.md`](documentation/for-finos/how-to-submit.md).
-- **QuantLib parity-gating.** Lock callables / FRNs / inflation-linked against published reference bonds before flipping them to "fully parity-tested."
-- **Multi-replica A2A fanout.** Cross-replica message delivery via Postgres `LISTEN/NOTIFY` (the single-replica router exists but the agent service does not mount it yet, #2).
-- **Notifications: DB-backed loader.** `notification_channels(tenant_id, channel_type, webhook_url_encrypted, event_types[])` table replacing the env-based loader.
-- **Live market-data smoke tests.** Bloomberg `blpapi` + Refinitiv RDP live integration tests in a credentialled CI lane (fixture replay covers PR CI today).
-- **Authlib → joserfc.** Migrate off the deprecated `authlib.jose` JWT path.
+## What exists today
 
-## v1.0 — Planned 📅
+- **Analytics.** A Decimal DCF engine for fixed-rate and zero-coupon bonds: price, yield,
+  accrued, DV01, duration, convexity, key-rate DV01, parallel / twist / butterfly scenarios,
+  five day-count conventions. An optional QuantLib cross-check for vanilla fixed-rate bonds.
+  The instrument model has fields for FRNs and inflation-linked bonds, but they are not priced
+  from market data yet (#33), and callables are not modelled (#32).
+- **Market data.** Curve providers for the ECB, a static CSV cube, Bloomberg (HAPI and
+  `blpapi`) and Refinitiv RDP; the vendor adapters are tested against recorded fixtures only.
+  There is no US Treasury provider yet (#26).
+- **Governance.** A pure-function policy gate with tiers, roles, materiality and a
+  session-aggregate ledger; HMAC-signed approval envelopes with dual approval for destructive
+  actions; an append-only, hash-chained audit log. Several other controls in the FINOS mapping
+  are library code that the servers do not call yet (#2); the mapping gives each row a status.
+- **Surfaces.** A stateless desk MCP server and CLI, a governed MCP server over Postgres, an
+  agent service, a Vue workspace with an approvals queue, a FIX 4.4 acceptor (not yet connected
+  to `create_trade`, #6), Slack and Teams notifications, OpenTelemetry tracing.
+- **Evaluation.** Accuracy, policy, robustness and latency batteries with AIGF coverage
+  reporting; the live-eval coverage check needs a running agent and is not in CI.
 
-- **SOC 2 Type 2 evidence pack.** Continuous controls monitoring driven by the eval harness, PBC list + walkthrough script for an external auditor, reference deployment topology with documented trust boundaries.
-- **Production deployment kit.** Helm chart, Terraform module for AWS / GCP / Azure, Patroni + PgBouncer compose for self-managed Postgres HA.
-- **Backtesting harness.** Replay any audit-log day through a fresh policy snapshot for a counterfactual decision diff (drives AIR-DET-21 Tier-3 replay verifier).
+## Out of scope
 
-## Out of scope (intentional)
-
-- Managed-service / SaaS hosting. BondFoundry stays self-hosted; the FINOS RI status is the credibility unit.
-- Live trading without adopter-side validation of the pricing math.
-- Direct replacement for BlackRock Aladdin, SimCorp Dimension, Charles River, or Bloomberg AIM. BondFoundry is designed to sit alongside whatever OMS / book-of-record / risk system already runs the desk, not replace them.
+- Managed-service or SaaS hosting. BondFoundry stays self-hosted.
+- Live trading without adopter-side validation of the pricing maths.
+- Replacing an order management, book-of-record or risk system. BondFoundry is meant to sit
+  alongside whatever already runs the desk.

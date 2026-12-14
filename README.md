@@ -264,6 +264,18 @@ BondFoundry is alpha software. What that means today:
 The analytics are for analysis and testing. They are not a validated pricing library and
 nothing here is investment advice. See [ROADMAP.md](ROADMAP.md).
 
+## Roadmap
+
+Next is [0.4: a governed stack you can trust](https://github.com/esploro-group/bondfoundry/milestone/1)
+(authentication, tenant scoping, wiring the mapped controls, a working install), then
+[0.5: curves, spreads and limits a desk can check](https://github.com/esploro-group/bondfoundry/milestone/2)
+(curve construction, spread analytics, investment guideline checks, policy replay), and
+[later](https://github.com/esploro-group/bondfoundry/milestone/3) callables, FRNs, linkers and
+Kubernetes. [ROADMAP.md](ROADMAP.md) has the detail and the
+[board](https://github.com/orgs/esploro-group/projects/1) has every open issue. Issues labelled
+[`roadmap`](https://github.com/esploro-group/bondfoundry/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap)
+are larger pieces that are good to own end to end.
+
 ## Documentation
 
 <https://docs.esploro.group/bondfoundry/>, built from [`documentation/`](documentation/)
