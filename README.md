@@ -287,6 +287,19 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and the checks CI runs. Report 
 issues privately as described in [SECURITY.md](SECURITY.md) (hello@esploro.group), not in
 a public issue. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+<!-- contributors:start -->
+## Contributors
+
+Thank you to everyone outside the core team who has landed a change:
+
+<a href="https://github.com/esploro-group/bondfoundry/pulls?q=is%3Apr+is%3Amerged+author%3Atechkayacodes" title="techkayacodes"><img src="https://github.com/techkayacodes.png?size=96" width="48" height="48" alt="techkayacodes"></a> <a href="https://github.com/esploro-group/bondfoundry/pulls?q=is%3Apr+is%3Amerged+author%3Aexitliqllm" title="exitliqllm"><img src="https://github.com/exitliqllm.png?size=96" width="48" height="48" alt="exitliqllm"></a>
+
+- [@techkayacodes](https://github.com/techkayacodes): [#25](https://github.com/esploro-group/bondfoundry/pull/25)
+- [@exitliqllm](https://github.com/exitliqllm): [#37](https://github.com/esploro-group/bondfoundry/pull/37)
+
+Want to join them? Pick a [good first issue](https://github.com/esploro-group/bondfoundry/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee), comment to claim it, and see [CONTRIBUTING.md](CONTRIBUTING.md).
+<!-- contributors:end -->
+
 ## License
 
 [MIT](LICENSE).
