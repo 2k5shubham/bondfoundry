@@ -270,5 +270,3 @@ investment research and open-sources the tools it builds to do it.
 |---|---|
 | [sigc](https://github.com/esploro-group/sigc) | The quant's compiler: write an alpha idea in a small signal language, then backtest it and run it in production on the same Rust runtime. |
 | [closegate](https://github.com/esploro-group/closegate) | The policy chokepoint for finance AI agents: policy-as-code, segregation of duties, human-in-the-loop approval and a tamper-evident audit log. MCP server included. |
-| [eventindex](https://github.com/esploro-group/eventindex) | Enterprise event-risk hedging for treasury and risk teams: express timing, regulatory and macro exposures, and clear them through a regulated venue with audit trails. |
-| [autoxgb](https://github.com/esploro-group/autoxgb) | AutoML for financial tabular data, built around XGBoost: walk-forward validation, credit and fraud templates, SHAP explanations and model cards. |
