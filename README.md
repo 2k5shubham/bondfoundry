@@ -42,7 +42,8 @@ on made-up inputs.</sub>
 ## Quickstart
 
 You need [`uv`](https://docs.astral.sh/uv/getting-started/installation/). No database,
-Docker or API key is needed for this part.
+Docker or API key is needed for this part. Install from a clone as below: `pip install
+bondfoundry` does not work yet (see [Status](#status)).
 
 ```sh
 git clone https://github.com/esploro-group/bondfoundry
@@ -74,13 +75,18 @@ workspace and the background workers. It needs Docker and, for the chat, an
 ```sh
 cp .env.example .env
 echo "BONDFOUNDRY_SESSION_SECRET=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" >> .env
+echo "BONDFOUNDRY_NOTIFICATIONS_KEY=$(openssl rand -base64 32)" >> .env
 echo "ANTHROPIC_API_KEY=sk-ant-..." >> .env     # needed for chat only
 make demo                                        # docker compose up --build
 ```
 
 A one-shot `migrate` service applies the migrations and loads an illustrative demo book
 (six bonds, USD/EUR/GBP zero curves, five trades in `demo:treasury`). Open
-<http://localhost:5173>.
+<http://localhost:5173>. The images are built locally; the published GHCR images are not
+public yet ([#5](https://github.com/esploro-group/bondfoundry/issues/5)). Compose publishes
+Postgres and the governed MCP server on all interfaces
+([#8](https://github.com/esploro-group/bondfoundry/issues/8)), so run it on a machine you
+trust, and stop anything else using ports 5432, 8000, 8001, 5173 or 9000 first.
 
 ![The web workspace's Advanced view: the audit feed shows two POLICY_VIOLATION rows with their rule text next to allowed tool calls, beside the list of governed MCP tools and their tiers](documentation/assets/screenshots/web-audit-and-tools.png)
 
@@ -107,9 +113,10 @@ real denials: a trade above the rationale threshold sent without a rationale, an
 BondFoundry maps its controls to the
 [FINOS AI Governance Framework v2.0](https://air-governance-framework.finos.org/). Every
 governed tool, gate decision and audit row carries a `framework_ref` with the `AIR-*`
-risks and mitigations it addresses. The static catalog covers all 23 v2.0 risks and the 6
-agentic mitigations, and CI fails if that drops below 100%
-(`bondfoundry-finos catalog-coverage --threshold 1.0`).
+risks and mitigations it addresses. Every v2.0 risk and agentic mitigation has a row in
+the mapping, and CI fails if one goes missing
+(`bondfoundry-finos catalog-coverage --threshold 1.0`). Having a row is not the same as
+having a working control. These are the controls that run on governed calls today:
 
 | AIGF v2.0 | BondFoundry primitive |
 |---|---|
@@ -119,12 +126,21 @@ agentic mitigations, and CI fails if that drops below 100%
 | AIR-PREV-18 | Least-privilege actors: portfolio roles and LLM-blocked tool lists |
 | AIR-OP-14 | Eval batteries with AIGF coverage reporting |
 
-The mapping records where each control is meant to live. Not every mapped module is
-wired in yet: the MCP argument-schema and prompt-firewall modules mapped to AIR-PREV-19
-exist and are unit-tested but are not called by the MCP servers.
+Many other rows cite modules that exist and
+are unit-tested but that no server calls yet: the argument-schema check and prompt
+firewall (AIR-PREV-19), PII redaction, the credential scrubber, the MCP supply-chain
+allowlist, rate limits, model pinning, citations, multi-agent isolation, the agent-side
+least-privilege filter and the agent-state hash chain. Wiring them in is tracked in
+[#2](https://github.com/esploro-group/bondfoundry/issues/2). The eval case ids the mapping
+cites do not match the eval batteries yet
+([#7](https://github.com/esploro-group/bondfoundry/issues/7)), and over HTTP the governed
+server does not authenticate the caller
+([#1](https://github.com/esploro-group/bondfoundry/issues/1)).
 
 The full mapping, generated from code, is in
-[`documentation/for-finos/aigf-mapping.md`](documentation/for-finos/aigf-mapping.md).
+[`documentation/for-finos/aigf-mapping.md`](documentation/for-finos/aigf-mapping.md). Each
+row has a status: wired, partial, not wired or missing.
+
 BondFoundry is an independent project. It is not affiliated with or endorsed by FINOS,
 and no mitigation has been submitted to FINOS yet. See [FINOS.md](FINOS.md).
 
@@ -162,7 +178,7 @@ Each one has a working example and runs in CI through
 | OpenAI Agents SDK | [`examples/integrations/openai_agents/desk_agent.py`](examples/integrations/openai_agents/desk_agent.py) |
 | LangChain / LangGraph | [`examples/integrations/langchain/desk_tools.py`](examples/integrations/langchain/desk_tools.py) |
 | Jupyter | [`examples/notebooks/desk_quickstart.ipynb`](examples/notebooks/desk_quickstart.ipynb) |
-| CSV, Excel, Parquet | `bondfoundry-desk batch positions.csv --curves curves.csv --out risk.xlsx` |
+| CSV, Excel, Parquet | `bondfoundry-desk batch positions.csv --curves curves.csv --out risk.xlsx` (Excel and Parquet need `uv sync --all-extras --all-packages`) |
 
 ```sh
 uv run --with openai-agents python examples/integrations/openai_agents/desk_agent.py --smoke
@@ -241,7 +257,9 @@ BondFoundry is alpha software. What that means today:
 | QuantLib pricing | Optional cross-check for vanilla fixed-rate bonds |
 | FIX acceptor to engine | Message validation works. The order router does not yet speak MCP to the engine, so FIX orders do not reach `create_trade` end to end. |
 | Bloomberg / Refinitiv curves, Slack / Teams | Code present; not verified against live services |
-| PyPI packages | Not published yet. Install from a clone, or use the container images. |
+| PyPI packages | `bondfoundry` and `bondfoundry-finos` 0.3.0 are on PyPI but do not install, because the packages they depend on were never uploaded ([#4](https://github.com/esploro-group/bondfoundry/issues/4)). Install from a clone with `uv sync`. |
+| Container images | Build them locally (`make demo` or `docker build -f Dockerfile.mcp .`). The GHCR images are not public yet ([#5](https://github.com/esploro-group/bondfoundry/issues/5)). |
+| FINOS AIGF controls | Policy gate, approvals and the audit chain run on every governed call. Several mapped modules are not wired in yet ([#2](https://github.com/esploro-group/bondfoundry/issues/2)). |
 
 The analytics are for analysis and testing. They are not a validated pricing library and
 nothing here is investment advice. See [ROADMAP.md](ROADMAP.md).

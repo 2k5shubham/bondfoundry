@@ -12,17 +12,21 @@ Both speak **stdio** and **streamable HTTP** (`/mcp`, with `/healthz`). Desktop 
 clients should use `desk` over stdio. Every snippet below was run against this
 repository.
 
-> **Install source.** The BondFoundry packages are not on PyPI yet, so the snippets run
-> the server from a clone with [`uv`](https://docs.astral.sh/uv/getting-started/installation/):
+> **Install source.** `pip install bondfoundry` does not work yet: the 0.3.0 release on
+> PyPI depends on packages that were never uploaded
+> ([#4](https://github.com/esploro-group/bondfoundry/issues/4)). The snippets run the
+> server from a clone with [`uv`](https://docs.astral.sh/uv/getting-started/installation/):
 >
 > ```sh
 > git clone https://github.com/esploro-group/bondfoundry
 > cd bondfoundry && uv sync
 > ```
 >
-> Replace `/path/to/bondfoundry` below with the absolute path of that clone. The
-> container image `ghcr.io/esploro-group/bondfoundry-mcp` is the other option; it is
-> published by the `Publish images` workflow on each `v*` tag.
+> Replace `/path/to/bondfoundry` below with the absolute path of that clone. The other
+> option is a container image you build from the clone (see "With Docker" below). The
+> `Publish images` workflow pushes `ghcr.io/esploro-group/bondfoundry-mcp` on each `v*`
+> tag, but that image is not public yet
+> ([#5](https://github.com/esploro-group/bondfoundry/issues/5)).
 
 ## Desk tools
 
@@ -61,10 +65,11 @@ claude mcp add bondfoundry -- \
 Add `--scope project` to write it to a shared `.mcp.json`. The prompts appear as slash
 commands, for example `/mcp__bondfoundry__price_and_risk`.
 
-With Docker instead of a clone:
+With Docker, build the image from the clone first:
 
 ```sh
-claude mcp add bondfoundry -- docker run -i --rm ghcr.io/esploro-group/bondfoundry-mcp
+docker build -f Dockerfile.mcp -t bondfoundry-mcp .
+claude mcp add bondfoundry -- docker run -i --rm bondfoundry-mcp
 ```
 
 ## Claude Desktop

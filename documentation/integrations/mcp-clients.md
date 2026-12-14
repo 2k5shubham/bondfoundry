@@ -86,8 +86,10 @@ docker run -i --rm bondfoundry-mcp          # desk mode over stdio
 ```
 
 The `Publish images` workflow pushes it as `ghcr.io/esploro-group/bondfoundry-mcp` on
-each `v*` tag. The MCP Registry entry (`mcp/server.json`, name
-`io.github.esploro-group/bondfoundry`) points at that image.
+each `v*` tag, but that image is not public yet
+([#5](https://github.com/esploro-group/bondfoundry/issues/5)), so build it locally as
+above. The MCP Registry entry prepared in `mcp/server.json` (name
+`io.github.esploro-group/bondfoundry`) points at that image and has not been published.
 
 The full install guide, with every snippet, is
 [`mcp/README.md`](https://github.com/esploro-group/bondfoundry/blob/main/mcp/README.md).

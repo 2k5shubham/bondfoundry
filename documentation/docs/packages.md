@@ -1,9 +1,20 @@
 # Python packages
 
-BondFoundry is published to PyPI as eight independently installable
-packages plus a metapackage. Pick what you need; each is import-safe
-on its own. All packages require Python ≥ 3.12 and are released under
-MIT.
+BondFoundry is built as eight packages plus a metapackage. Each is
+import-safe on its own. All packages require Python ≥ 3.12 and are
+released under MIT.
+
+**They are not installable from PyPI yet.** Only `bondfoundry` and
+`bondfoundry-finos` 0.3.0 were uploaded, and both depend on packages that
+were not, so the `pip install` commands below fail until a working release
+is published ([#4](https://github.com/esploro-group/bondfoundry/issues/4)).
+For now, install from a clone:
+
+```bash
+git clone https://github.com/esploro-group/bondfoundry
+cd bondfoundry
+uv sync --all-extras --all-packages
+```
 
 | Package | What it gives you | Install |
 |---|---|---|

@@ -9,15 +9,18 @@ git clone https://github.com/esploro-group/bondfoundry
 cd bondfoundry
 cp .env.example .env
 
-# Generate a session secret.
-python -c "import secrets; print(secrets.token_hex(32))" \
-  | xargs -I{} sed -i.bak "s/^BONDFOUNDRY_SESSION_SECRET=$/BONDFOUNDRY_SESSION_SECRET={}/" .env
+# Generate a session secret and a key for the notifications service.
+echo "BONDFOUNDRY_SESSION_SECRET=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" >> .env
+echo "BONDFOUNDRY_NOTIFICATIONS_KEY=$(openssl rand -base64 32)" >> .env
 
 # Add your Anthropic key. Open .env, set:
 #   ANTHROPIC_API_KEY=sk-ant-...
 
 make demo
 ```
+
+The images are built locally on the first run, which takes a few minutes. Compose
+publishes ports 5432, 8000, 8001, 5173 and 9000, so stop anything else using them first.
 
 Then open <http://localhost:5173>. The amber dev banner confirms you're not in prod; the user menu shows `human:demo-user`.
 

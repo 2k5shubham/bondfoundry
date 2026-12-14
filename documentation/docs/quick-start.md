@@ -7,7 +7,8 @@ development workflow.
 
 ```bash
 cp .env.example .env
-python -c "import secrets; print('BONDFOUNDRY_SESSION_SECRET=' + secrets.token_hex(32))" >> .env
+python3 -c "import secrets; print('BONDFOUNDRY_SESSION_SECRET=' + secrets.token_hex(32))" >> .env
+echo "BONDFOUNDRY_NOTIFICATIONS_KEY=$(openssl rand -base64 32)" >> .env
 echo "ANTHROPIC_API_KEY=sk-ant-..." >> .env
 
 make demo
@@ -19,13 +20,16 @@ Open <http://localhost:5173>.
 
 ```bash
 uv sync --all-extras --all-packages
+make test                    # unit tests; Postgres tests skip without DATABASE_URL
+uv run bondfoundry-finos mapping --format markdown
+
+# These need Postgres at DATABASE_URL:
 make migrate
 make seed
-make test                    # 126+ unit tests across 5 packages
+
+# These need the full stack running and an ANTHROPIC_API_KEY:
 make eval                    # 4-dim battery + AIGF coverage report
-bondfoundry-finos coverage --threshold 0.85
-bondfoundry-finos mapping --format markdown
-bondfoundry-finos evidence-pack --period 30d
+uv run bondfoundry-finos coverage --threshold 0.85
 ```
 
 ## Requirements

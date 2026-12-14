@@ -6,11 +6,11 @@ description: How BondFoundry primitives fit into existing AI architectures.
 
 ## Drop-in policy gate
 
-`pip install bondfoundry-policy`. Build your own `OpContext` + `ActorContext`; call `evaluate(...)`. Use the returned decision to gate your tool layer. No engine dependency.
+Install `bondfoundry-policy` (not on PyPI yet, see [#4](https://github.com/esploro-group/bondfoundry/issues/4); from a clone, `uv pip install ./packages/bondfoundry_policy`). Build your own `OpContext` + `ActorContext`; call `evaluate(...)`. Use the returned decision to gate your tool layer. No engine dependency.
 
 ## Drop-in auth library
 
-`pip install bondfoundry-authlib`. `install_auth_middleware(app)` + `install_auth_routes(app)` gives any FastAPI app OIDC + header-trust + signed-cookie sessions with the same actor-id convention BondFoundry uses internally.
+Install `bondfoundry-authlib` (from a clone, `uv pip install ./packages/bondfoundry_authlib` until [#4](https://github.com/esploro-group/bondfoundry/issues/4) is fixed). `install_auth_middleware(app)` + `install_auth_routes(app)` gives any FastAPI app OIDC + header-trust + signed-cookie sessions with the same actor-id convention BondFoundry uses internally.
 
 ## MCP as the engine boundary
 

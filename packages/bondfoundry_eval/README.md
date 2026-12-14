@@ -24,6 +24,19 @@ Each run writes `report.json` and a Jinja2-rendered `index.html` with pass-rate 
 
 ## Install
 
+> **Not installable from PyPI yet.** The 0.3.0 release on PyPI depends on packages that
+> were never uploaded, so `pip install` fails
+> ([#4](https://github.com/esploro-group/bondfoundry/issues/4)). Until a working release
+> is out, use a clone of the repository:
+>
+> ```bash
+> git clone https://github.com/esploro-group/bondfoundry
+> cd bondfoundry
+> uv sync --all-extras --all-packages
+> ```
+>
+> Once a release is published, these commands will work:
+
 ```bash
 pip install bondfoundry-eval
 # or

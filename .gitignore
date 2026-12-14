@@ -166,3 +166,6 @@ cython_debug/
 # Web UI
 node_modules/
 *.tsbuildinfo
+
+# Written by examples/notebooks/desk_quickstart.ipynb
+examples/notebooks/desk_risk.xlsx

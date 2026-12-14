@@ -1,15 +1,28 @@
 ---
-description: Notes on the BondFoundry MCP server's listing in the public MCP registry.
+description: Status of the BondFoundry MCP server's entry for the public MCP registry.
 ---
 
 # MCP registry submission
 
-The BondFoundry engine MCP server is published in the public MCP registry. Submission lives at `mcp/server.json`. The registry entry advertises:
+**Status: prepared, not published.** BondFoundry is not listed in the public MCP
+registry yet, and it is not listed on Smithery. The entry is ready in
+[`mcp/server.json`](https://github.com/esploro-group/bondfoundry/blob/main/mcp/server.json),
+and CI validates it against the registry schema on every pull request.
 
-- Server name: `bondfoundry-engine`
-- Transport: streamable-http (HTTP/SSE) at `/mcp`
-- Tools: 15 (T0 read + T1 reversible + T2 above-materiality + T3 destructive)
-- Resources: 9 (`bondfoundry://...` URIs)
-- Identity contract: `X-Actor-Id` + `X-Tenant-Id` headers — adopters MUST front this with auth
+What the entry describes:
 
-The smithery.yaml file ships the same metadata for the Smithery marketplace.
+- Name: `io.github.esploro-group/bondfoundry`
+- Server: the stateless **desk** server (`bondfoundry-mcp --mode desk`): 13 read-only
+  tools, 4 resources and 3 prompts. No database and no API keys.
+- Package: the OCI image `ghcr.io/esploro-group/bondfoundry-mcp`, over stdio.
+
+Publishing needs that image to be public first
+([#5](https://github.com/esploro-group/bondfoundry/issues/5)). Until then, run the server
+from a clone or build the image locally; see
+[MCP clients](../integrations/mcp-clients.md).
+
+The **governed** server (`--mode governed`, 19 tools over Postgres) is not part of the
+registry entry. It takes the caller's identity from `X-Actor-Id` and `X-Tenant-Id`
+headers without authenticating them
+([#1](https://github.com/esploro-group/bondfoundry/issues/1)), so it must sit behind the
+agent service or an authenticating proxy.

@@ -6,28 +6,34 @@ Interactive Jupyter notebooks demonstrating BondFoundry's capabilities.
 
 | Notebook | Description |
 |----------|-------------|
+| `desk_quickstart.ipynb` | The desk toolkit: price a bond, key-rate DV01, scenarios, a policy-gate dry run, and a batch risk export to Excel |
 | `pricing_and_risk.ipynb` | Bond pricing, risk metrics (DV01, duration), and scenario analysis |
 | `curve_analytics.ipynb` | Yield curve construction, interpolation, shifts, and visualization |
 
 ## Setup
 
-1. Install dependencies:
-   ```bash
-   uv sync --all-extras
-   ```
+From the repository root:
 
-2. Start Jupyter:
-   ```bash
-   uv run jupyter notebook
-   ```
+```bash
+uv sync --all-extras --all-packages          # includes openpyxl, used by desk_quickstart
+uv run --with jupyter --with matplotlib jupyter lab examples/notebooks
+```
 
-3. Open a notebook and run cells sequentially.
+Jupyter and matplotlib are not project dependencies, so `uv run --with` adds them for
+the session. Open a notebook and run the cells in order. `desk_quickstart.ipynb` writes
+`desk_risk.xlsx` next to the notebook; it is git-ignored.
+
+To run all three headless, as CI does:
+
+```bash
+uv run --with nbconvert --with ipykernel --with matplotlib jupyter nbconvert \
+  --to notebook --execute --output-dir /tmp examples/notebooks/*.ipynb
+```
 
 ## Requirements
 
-- Python 3.11+
-- BondFoundry installed (`uv sync`)
-- Jupyter (`uv run pip install jupyter` if not included)
+- Python 3.12+ and [uv](https://docs.astral.sh/uv/)
+- No database, Docker or API key
 
 ## Topics Covered
 
