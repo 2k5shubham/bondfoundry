@@ -36,8 +36,8 @@ environment, so the framework's dependencies never mix with the server's.
 ## Batch risk to a spreadsheet
 
 `bondfoundry-desk batch` prices and risks a positions file and writes the result in the
-format given by the output extension. Excel and Parquet need the `export` extra, which
-`uv sync --all-extras` installs.
+format given by the output extension. Excel and Parquet need the engine's `export` extra, which
+`uv sync --all-extras --all-packages` installs (`--all-extras` alone does not).
 
 ```sh
 uv run bondfoundry-desk batch examples/desk/positions.csv \
