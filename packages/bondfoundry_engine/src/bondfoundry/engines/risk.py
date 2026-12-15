@@ -11,7 +11,7 @@ from ..domain.entities import (
     ScenarioShift,
     YieldCurve,
 )
-from ..models.instrument import Instrument, InstrumentType
+from ..models.instrument import DayCountConvention, Instrument, InstrumentType
 from .cashflow import CashflowEngine
 from .pricing import BondPricingEngine
 
@@ -24,14 +24,20 @@ _BP = Decimal("0.0001")
 class _Valuer:
     """Reprice one reference-face schedule without going through a per-100 quote."""
 
-    def __init__(self, pricing: BondPricingEngine, instrument: Instrument, as_of: date) -> None:
+    def __init__(
+        self,
+        pricing: BondPricingEngine,
+        instrument: Instrument,
+        as_of: date,
+        curve: YieldCurve | None = None,
+    ) -> None:
         self.pricing = pricing
         self.instrument = instrument
         self.settle = pricing._add_business_days(as_of, 2)
         flows = pricing.cashflow_engine.generate_cashflows(
             instrument, self.settle, face_value=_REF_FACE
         )
-        self.schedule = pricing._schedule(flows, self.settle, instrument)
+        self.schedule = pricing._schedule(flows, self.settle, instrument, curve)
 
     def _project(self, curve: YieldCurve) -> list[tuple[Decimal, Decimal]]:
         """Project future FRN resets on the rate curve before applying any discount spread."""
@@ -46,7 +52,11 @@ class _Valuer:
         months = engine.FREQUENCY_MONTHS.get(inst.frequency, 12)
         margin = (inst.spread_bps or Decimal(0)) * _BP / (12 // months)
         start = (
-            engine.year_fraction(self.settle, inst.issue_date, inst.day_count)
+            engine.year_fraction(
+                self.settle,
+                inst.issue_date,
+                DayCountConvention(curve.day_count) if curve.day_count else inst.day_count,
+            )
             if inst.issue_date > self.settle
             else Decimal(0)
         )
@@ -208,7 +218,7 @@ class BondRiskEngine:
         Returns:
             Spread DV01 in dollar terms
         """
-        valuer = _Valuer(self.pricing_engine, instrument, as_of)
+        valuer = _Valuer(self.pricing_engine, instrument, as_of, curve)
         return valuer.cs01(curve, position_size * instrument.face_value)
 
     # Standard key rate tenors for bucket analysis
@@ -248,7 +258,7 @@ class BondRiskEngine:
         Returns:
             List of KeyRateDuration for each tenor bucket
         """
-        valuer = _Valuer(self.pricing_engine, instrument, as_of)
+        valuer = _Valuer(self.pricing_engine, instrument, as_of, curve)
         return self._key_rates(
             valuer, curve, valuer.pv(curve), position_size * instrument.face_value, tenors
         )
@@ -345,12 +355,7 @@ class BondRiskEngine:
                 )
             )
 
-        return YieldCurve(
-            date=curve.date,
-            currency=curve.currency,
-            points=shifted_points,
-            type=curve.type,
-        )
+        return curve.model_copy(update={"points": shifted_points})
 
     def calculate_risk_measures(
         self,
@@ -372,7 +377,7 @@ class BondRiskEngine:
         Returns:
             RiskMeasures with DV01, duration, convexity, spread_dv01, and optionally KRDs
         """
-        valuer = _Valuer(self.pricing_engine, instrument, as_of)
+        valuer = _Valuer(self.pricing_engine, instrument, as_of, curve)
         notional = position_size * instrument.face_value
         base = valuer.pv(curve)
         up = valuer.pv(self._shift_curve(curve, _BP))
@@ -409,7 +414,7 @@ class BondRiskEngine:
         Returns:
             Scenario P&L in dollar terms
         """
-        valuer = _Valuer(self.pricing_engine, instrument, as_of)
+        valuer = _Valuer(self.pricing_engine, instrument, as_of, curve)
         shifted_curve = self._apply_scenario_shift(curve, shift)
         scale = position_size * instrument.face_value / _REF_FACE
         pnl = (valuer.pv(shifted_curve) - valuer.pv(curve)) * scale
@@ -437,7 +442,7 @@ class BondRiskEngine:
         """
         if shifts_bp is None:
             shifts_bp = [-100, -50, -25, -10, 10, 25, 50, 100]
-        valuer = _Valuer(self.pricing_engine, instrument, as_of)
+        valuer = _Valuer(self.pricing_engine, instrument, as_of, curve)
         base = valuer.pv(curve)
         scale = position_size * instrument.face_value / _REF_FACE
         results: dict[int, Decimal] = {}
@@ -466,12 +471,7 @@ class BondRiskEngine:
             for p in curve.points
         ]
 
-        return YieldCurve(
-            date=curve.date,
-            currency=curve.currency,
-            points=shifted_points,
-            type=curve.type,
-        )
+        return curve.model_copy(update={"points": shifted_points})
 
     def _apply_scenario_shift(
         self,
@@ -508,12 +508,7 @@ class BondRiskEngine:
                         maturity_date=p.maturity_date,
                     )
                 )
-            return YieldCurve(
-                date=curve.date,
-                currency=curve.currency,
-                points=shifted_points,
-                type=curve.type,
-            )
+            return curve.model_copy(update={"points": shifted_points})
 
         elif shift.shift_type == "butterfly":
             # Butterfly: middle of curve moves opposite to wings
@@ -539,12 +534,7 @@ class BondRiskEngine:
                         maturity_date=p.maturity_date,
                     )
                 )
-            return YieldCurve(
-                date=curve.date,
-                currency=curve.currency,
-                points=shifted_points,
-                type=curve.type,
-            )
+            return curve.model_copy(update={"points": shifted_points})
 
         elif shift.shift_type == "custom" and shift.term_structure:
             # Custom shift with term-specific adjustments
@@ -559,12 +549,7 @@ class BondRiskEngine:
                         maturity_date=p.maturity_date,
                     )
                 )
-            return YieldCurve(
-                date=curve.date,
-                currency=curve.currency,
-                points=shifted_points,
-                type=curve.type,
-            )
+            return curve.model_copy(update={"points": shifted_points})
 
         else:
             # Default to parallel
