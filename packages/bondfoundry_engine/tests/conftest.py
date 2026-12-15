@@ -62,6 +62,10 @@ def pytest_configure(config):
         "markers", "integration: marks tests as integration tests (require running services)"
     )
     config.addinivalue_line("markers", "requires_postgres: marks tests that require PostgreSQL")
+    config.addinivalue_line(
+        "markers",
+        "uses_database_url: test runs against DATABASE_URL and skips itself when unreachable",
+    )
     config.addinivalue_line("markers", "requires_redis: marks tests that require Redis")
     config.addinivalue_line("markers", "requires_api: marks tests that require the API server")
 
@@ -74,8 +78,10 @@ def pytest_collection_modifyitems(config, items):
     api_available = None
 
     for item in items:
-        # Check for API integration tests (in tests/api/)
-        if "tests/api" in str(item.fspath):
+        # Check for API integration tests (in tests/api/). Tests marked
+        # uses_database_url connect via DATABASE_URL (as CI provides) and
+        # skip themselves, so the POSTGRES_* probe does not apply to them.
+        if "tests/api" in str(item.fspath) and not item.get_closest_marker("uses_database_url"):
             if postgres_available is None:
                 postgres_available = is_postgres_available()
             if not postgres_available:

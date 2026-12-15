@@ -1,10 +1,21 @@
 """FastAPI dependencies that turn the authlib-resolved actor into an Actor row.
 
-`bondfoundry_authlib.install_auth_middleware` lands an ``actor_id`` on
-``request.state``. This module looks the row up in Postgres, auto-
-provisions LLM and engine actors on first contact, validates the
-tenant scope coming from ``X-Tenant-Id``, and resolves the portfolio
-role for the requested portfolio.
+`bondfoundry_authlib.install_auth_middleware` lands an ``actor_id`` (and,
+for OIDC, a verified ``tenant_id``) on ``request.state``. This module
+looks the row up in Postgres, resolves the tenant, and resolves the
+portfolio role for the requested portfolio.
+
+Tenant binding (ADR 004, issue #61):
+
+- ``human:*`` actors get their tenant from the verified OIDC tenant claim
+  (``BONDFOUNDRY_OIDC_TENANT_CLAIM``) or from their existing actor row.
+  An unknown human with neither is provisioned only into
+  ``BONDFOUNDRY_HUMAN_DEFAULT_TENANT`` when an operator has set it, and
+  is refused otherwise. ``X-Tenant-Id`` never chooses a human's tenant;
+  when sent it must match, or the request gets 403.
+- ``llm:*`` and ``engine:*`` actors keep the earlier behaviour: tenant
+  from ``X-Tenant-Id``, then the existing row, then
+  ``BONDFOUNDRY_DEMO_TENANT``, with auto-provisioning on first contact.
 """
 
 from __future__ import annotations
@@ -52,14 +63,34 @@ def _derive_kind(actor_id: str) -> ActorKind:
         ) from exc
 
 
-async def _ensure_actor(session: AsyncSession, actor_id: str, tenant_id: str) -> Actor:
-    """Auto-provision missing actors (LLM sessions, engine workers)."""
-    result = await session.execute(select(Actor).where(Actor.id == actor_id))
-    actor = result.scalar_one_or_none()
-    if actor is not None:
-        actor.last_seen_at = datetime.now(tz=UTC)
-        await session.flush()
-        return actor
+def _forbidden(detail: str) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+
+
+def _resolve_human_tenant(actor_id: str, existing: Actor | None, claim_tenant: str | None) -> str:
+    """Pick a human actor's tenant without consulting the client.
+
+    Sources, in order: the existing actor row, the verified tenant claim,
+    then ``BONDFOUNDRY_HUMAN_DEFAULT_TENANT``. A claim that disagrees with
+    the row is refused rather than silently moving the actor.
+    """
+    if existing is not None:
+        if claim_tenant is not None and claim_tenant != existing.tenant_id:
+            raise _forbidden("tenant claim does not match the actor's tenant")
+        return existing.tenant_id
+    if claim_tenant is not None:
+        return claim_tenant
+    default_tenant = os.environ.get("BONDFOUNDRY_HUMAN_DEFAULT_TENANT", "").strip()
+    if default_tenant:
+        return default_tenant
+    raise _forbidden(
+        f"human actor {actor_id!r} is not provisioned: no tenant claim, no actor row "
+        "and no BONDFOUNDRY_HUMAN_DEFAULT_TENANT"
+    )
+
+
+async def _provision_actor(session: AsyncSession, actor_id: str, tenant_id: str) -> Actor:
+    """Create the actor row on first contact. ``tenant_id`` is already resolved."""
     actor = Actor(
         id=actor_id,
         kind=_derive_kind(actor_id),
@@ -79,45 +110,50 @@ async def get_actor(
 ) -> AuthenticatedActor:
     """Resolve the authenticated actor + tenant for this request.
 
-    Tenant resolution order:
+    Humans: tenant from the existing row, the verified tenant claim on
+    ``request.state.tenant_id``, or ``BONDFOUNDRY_HUMAN_DEFAULT_TENANT``,
+    in that order; refused when none applies.
 
-    1. ``X-Tenant-Id`` header (preferred — explicit at the transport)
-    2. The actor's existing ``tenant_id`` (when the row pre-exists)
-    3. ``BONDFOUNDRY_DEMO_TENANT`` (dev fallback)
+    LLM and engine actors: ``X-Tenant-Id``, then the existing row, then
+    ``BONDFOUNDRY_DEMO_TENANT``; auto-provisioned on first contact.
+
+    For every kind, a sent ``X-Tenant-Id`` that differs from the resolved
+    tenant gets 403.
     """
     actor_id = getattr(request.state, "actor_id", None)
     if not actor_id:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="unauthenticated")
 
-    # First-pass: lookup an existing row to learn its tenant.
     existing = (
         await session.execute(select(Actor).where(Actor.id == actor_id))
     ).scalar_one_or_none()
+    kind = existing.kind if existing is not None else _derive_kind(actor_id)
 
-    tenant_id = (
-        x_tenant_id
-        or (existing.tenant_id if existing else None)
-        or os.environ.get("BONDFOUNDRY_DEMO_TENANT", "demo")
-    )
+    if kind is ActorKind.HUMAN:
+        claim_tenant: str | None = getattr(request.state, "tenant_id", None)
+        tenant_id = _resolve_human_tenant(actor_id, existing, claim_tenant)
+    else:
+        tenant_id = (
+            x_tenant_id
+            or (existing.tenant_id if existing else None)
+            or os.environ.get("BONDFOUNDRY_DEMO_TENANT", "demo")
+        )
+
+    # For humans the header is only a consistency check. For every kind an
+    # existing row pins the tenant.
+    if x_tenant_id and x_tenant_id != tenant_id:
+        raise _forbidden("cross-tenant access denied")
+    if existing is not None and existing.tenant_id != tenant_id:
+        raise _forbidden("cross-tenant access denied")
 
     # Validate the tenant exists.
     tenant_row = (
         await session.execute(select(Tenant.id).where(Tenant.id == tenant_id))
     ).scalar_one_or_none()
     if tenant_row is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"unknown tenant {tenant_id!r}",
-        )
+        raise _forbidden(f"unknown tenant {tenant_id!r}")
 
-    # If the actor already exists in a different tenant, refuse.
-    if existing is not None and existing.tenant_id != tenant_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="cross-tenant access denied",
-        )
-
-    actor = existing or await _ensure_actor(session, actor_id, tenant_id)
+    actor = existing or await _provision_actor(session, actor_id, tenant_id)
     return AuthenticatedActor(actor=actor, tenant_id=tenant_id)
 
 

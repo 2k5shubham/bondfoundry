@@ -12,6 +12,16 @@ Claim-to-actor-id mapping:
   ``preferred_username``, ``upn`` for Entra ID).
 - The ``human:`` prefix is preserved so the SoD model continues to work.
 
+Claim-to-tenant mapping:
+
+- ``BONDFOUNDRY_OIDC_TENANT_CLAIM`` names the claim that carries the
+  user's tenant id (for example ``tenant``, or a custom claim such as
+  ``bondfoundry_tenant``). Unset by default: no tenant is taken from the
+  token, and the engine falls back to the actor's existing row or
+  ``BONDFOUNDRY_HUMAN_DEFAULT_TENANT``.
+- The value is only read from a token whose signature, issuer, audience
+  and expiry have been verified, so the client cannot choose it.
+
 Tested IdPs:
 
 - Microsoft Entra ID — issuer ``https://login.microsoftonline.com/{tenant}/v2.0``
@@ -51,6 +61,7 @@ class OIDCConfig:
     redirect_uri: str
     scopes: list[str] = field(default_factory=lambda: ["openid", "profile", "email"])
     actor_claim: str = "sub"
+    tenant_claim: str | None = None
 
     @property
     def authorize_endpoint(self) -> str:
@@ -74,6 +85,9 @@ class OIDCSession:
     issued_at: float
     expires_at: float
     raw_claims: dict[str, Any]
+    # Tenant from the verified tenant claim at sign-in; None when no
+    # tenant claim is configured. Defaulted so older cookies still decode.
+    tenant_id: str | None = None
 
 
 def load_oidc_config() -> OIDCConfig:
@@ -100,6 +114,7 @@ def load_oidc_config() -> OIDCConfig:
         )
     scopes_raw = os.environ.get("BONDFOUNDRY_OIDC_SCOPES", "openid profile email")
     actor_claim = os.environ.get("BONDFOUNDRY_OIDC_ACTOR_CLAIM", "sub")
+    tenant_claim = os.environ.get("BONDFOUNDRY_OIDC_TENANT_CLAIM", "").strip() or None
     return OIDCConfig(
         issuer=issuer,
         client_id=client_id,
@@ -107,6 +122,7 @@ def load_oidc_config() -> OIDCConfig:
         redirect_uri=redirect_uri,
         scopes=scopes_raw.split(),
         actor_claim=actor_claim,
+        tenant_claim=tenant_claim,
     )
 
 
@@ -144,6 +160,24 @@ class OIDCBackend:
             )
         return f"human:oidc:{value}"
 
+    def claims_to_tenant_id(self, claims: dict[str, Any]) -> str | None:
+        """Return the tenant named by the configured tenant claim, if any.
+
+        Returns None when ``BONDFOUNDRY_OIDC_TENANT_CLAIM`` is unset. When it
+        is set, the claim must be present and hold one non-empty string;
+        anything else is refused rather than guessed at.
+        """
+        claim = self.config.tenant_claim
+        if not claim:
+            return None
+        value = claims.get(claim)
+        if not isinstance(value, str) or not value.strip():
+            raise AuthError(
+                f"OIDC token does not carry a single tenant id in claim {claim!r}. "
+                "Configure the IdP to issue it, or unset BONDFOUNDRY_OIDC_TENANT_CLAIM."
+            )
+        return value.strip()
+
     def validate_token(self, token: str) -> dict[str, Any]:
         try:
             return validate_with_rotation(
@@ -164,7 +198,12 @@ class OIDCBackend:
             or claims.get("upn")
             or actor_id
         )
-        return AuthResult(actor_id=actor_id, display_name=display, claims=claims)
+        return AuthResult(
+            actor_id=actor_id,
+            display_name=display,
+            claims=claims,
+            tenant_id=self.claims_to_tenant_id(claims),
+        )
 
     def _get_jwks(self) -> JsonWebKey:
         # Retained for backwards compatibility with callers that haven't

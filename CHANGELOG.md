@@ -1,0 +1,16 @@
+# Changelog
+
+Notable changes to BondFoundry. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## Unreleased
+
+### Security
+
+- The engine REST API no longer lets a client choose a person's tenant
+  ([#61](https://github.com/esploro-group/bondfoundry/issues/61)). A `human:*` actor's tenant now
+  comes from its existing `actors` row, from a verified OIDC claim named by the new
+  `BONDFOUNDRY_OIDC_TENANT_CLAIM`, or from the new `BONDFOUNDRY_HUMAN_DEFAULT_TENANT` for
+  single-tenant deployments. Unknown people with none of these get 403 and are not created.
+  `X-Tenant-Id` is only a consistency check: a value that differs from the resolved tenant gets
+  403. `llm:` and `engine:` actors are unchanged. See ADR 004.

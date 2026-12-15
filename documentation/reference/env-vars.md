@@ -31,7 +31,7 @@ The canonical list — see `.env.example` for copy-paste-ready defaults.
 | `BONDFOUNDRY_AUTH_BACKEND` | `header-trust` | `header-trust` / `oidc` |
 | `BONDFOUNDRY_SESSION_SECRET` | (required) | itsdangerous signing key |
 | `BONDFOUNDRY_DEMO_HUMAN_ACTOR` | `human:demo-user` | dev fallback identity |
-| `BONDFOUNDRY_DEMO_TENANT` | `demo` | dev fallback tenant |
+| `BONDFOUNDRY_DEMO_TENANT` | `demo` | dev fallback tenant for `llm:` and `engine:` actors; never used for humans |
 | `BONDFOUNDRY_HEADER_TRUST_HEADER` | `x-actor-id` | header carrying actor id |
 | `BONDFOUNDRY_HEADER_TRUST_PREFIX` | `human:proxy` | prefix prepended to bare values |
 | `BONDFOUNDRY_OIDC_ISSUER` | — | IdP issuer URL |
@@ -40,6 +40,8 @@ The canonical list — see `.env.example` for copy-paste-ready defaults.
 | `BONDFOUNDRY_OIDC_REDIRECT_URI` | — | usually `https://host/auth/callback` |
 | `BONDFOUNDRY_OIDC_SCOPES` | `openid profile email` |  |
 | `BONDFOUNDRY_OIDC_ACTOR_CLAIM` | `sub` | which claim becomes the actor id suffix |
+| `BONDFOUNDRY_OIDC_TENANT_CLAIM` | unset | verified claim that names a human's tenant; sign-in fails if it is set and missing |
+| `BONDFOUNDRY_HUMAN_DEFAULT_TENANT` | unset | engine REST: tenant for new human actors with no tenant claim (single-tenant deployments); unset means they are refused |
 
 ## Policy
 
