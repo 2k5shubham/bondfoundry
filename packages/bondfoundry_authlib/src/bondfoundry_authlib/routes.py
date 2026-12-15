@@ -26,6 +26,7 @@ from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
+from bondfoundry_authlib.backend import AuthError
 from bondfoundry_authlib.oidc import (
     OIDCConfig,
     OIDCSession,
@@ -127,8 +128,11 @@ def _build_router(config: OIDCConfig) -> APIRouter:
                 status_code=502,
                 detail="IdP did not return an id_token; check scope=openid is requested.",
             )
-        claims = backend.validate_token(id_token)
-        result = backend.claims_to_result(claims)
+        try:
+            claims = backend.validate_token(id_token)
+            result = backend.claims_to_result(claims)
+        except AuthError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
 
         now = time.time()
         session = OIDCSession(
@@ -137,6 +141,7 @@ def _build_router(config: OIDCConfig) -> APIRouter:
             issued_at=now,
             expires_at=now + DEFAULT_MAX_AGE_SECONDS,
             raw_claims=claims,
+            tenant_id=result.tenant_id,
         )
 
         if not next_url.startswith("/"):
@@ -173,6 +178,7 @@ def _build_router(config: OIDCConfig) -> APIRouter:
             "display_name": session.display_name,
             "claims": session.raw_claims,
             "backend": "oidc",
+            "tenant_id": session.tenant_id,
             "expires_at": session.expires_at,
         }
 

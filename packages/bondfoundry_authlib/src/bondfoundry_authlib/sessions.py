@@ -8,7 +8,7 @@ Schema:
 
     cookie name:   bondfoundry_session
     cookie value:  itsdangerous-signed JSON of {actor_id, display_name,
-                   issued_at, expires_at, raw_claims}
+                   issued_at, expires_at, raw_claims, tenant_id}
     max age:       configurable, default 8 hours
 
 The cookie is HttpOnly + Secure (in prod) + SameSite=Lax.

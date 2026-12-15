@@ -3,6 +3,9 @@
 Runs after FastAPI's routing layer parses the request but before the
 view handler runs. The resolved ``actor_id`` (and full :class:`AuthResult`
 when available) lands on ``request.state`` for downstream handlers.
+``request.state.tenant_id`` holds the tenant from a verified OIDC tenant
+claim, or None when no credential vouches for one. It is never taken
+from a request header.
 
 Public paths (no auth required, no actor binding):
 
@@ -63,6 +66,7 @@ def install_auth_middleware(app: FastAPI) -> None:
             request.state.actor_id = session.actor_id
             request.state.display_name = session.display_name
             request.state.auth_claims = session.raw_claims
+            request.state.tenant_id = session.tenant_id
             return await call_next(request)
 
         # 2. Header-trust / OIDC bearer fallback (server-to-server / API).
@@ -72,6 +76,7 @@ def install_auth_middleware(app: FastAPI) -> None:
             request.state.actor_id = result.actor_id
             request.state.display_name = result.display_name or result.actor_id
             request.state.auth_claims = result.claims or {}
+            request.state.tenant_id = result.tenant_id
             return await call_next(request)
         except AuthError as exc:
             # 3. Dev fallback: when BONDFOUNDRY_ENV=dev AND backend is
@@ -86,6 +91,7 @@ def install_auth_middleware(app: FastAPI) -> None:
                 )
                 request.state.display_name = "Demo User"
                 request.state.auth_claims = {}
+                request.state.tenant_id = None
                 return await call_next(request)
 
             logger.info("auth refused %s %s: %s", request.method, path, exc)

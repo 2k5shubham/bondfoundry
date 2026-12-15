@@ -28,6 +28,9 @@ class AuthResult:
     actor_id: str
     display_name: str | None = None
     claims: dict[str, Any] | None = None
+    # Tenant asserted by a verified credential (the OIDC tenant claim).
+    # None when the backend cannot vouch for one, e.g. header-trust.
+    tenant_id: str | None = None
 
 
 class AuthError(RuntimeError):
