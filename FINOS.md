@@ -18,6 +18,12 @@ Adjacent frameworks cross-referenced: NIST AI RMF, NIST AI 600-1, NIST SP 800-53
 Act, ISO/IEC 42001, SR 11-7, FFIEC IT Handbook, OWASP LLM Top-10 2025, OWASP ML Top-10
 2023, MAS FEAT, MAS Veritas, SEC Rule 17a-4.
 
+## Supply-chain evidence
+
+| Area | CI evidence |
+|---|---|
+| Dependency vulnerability monitoring | [`dependency-audit`](.github/workflows/dependency-audit.yml) audits the frozen Python workspace and production npm dependencies on pull requests and weekly. Reviewed exceptions, if any, must include an advisory ID, reason and review date in [`dependency-advisories.json`](security/dependency-advisories.json). |
+
 ## What this is
 
 BondFoundry is an unofficial, partial implementation of the [FINOS AI Governance Framework v2.0](https://air-governance-framework.finos.org/). Every gate decision, every audit row, and every eval case carries a structured `framework_ref` naming the AIGF v2.0 risks and mitigations it relates to. Auditors `grep` by AIR-ID; the evidence-pack generator bundles everything an external reviewer needs.
