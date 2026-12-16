@@ -287,6 +287,14 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and the checks CI runs. Report 
 issues privately as described in [SECURITY.md](SECURITY.md) (hello@esploro.group), not in
 a public issue. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+## Further reading
+
+[*Governed by Design*](https://github.com/esploro-group/governed-by-design) is an open book series from Esploro Group Press on building compliant AI agents in financial services. These chapters discuss the problems this project addresses:
+
+- *Governance & Risk*, Chapter 9: [Control Framework for AI Agents](https://esploro-group.github.io/governed-by-design/governance/gov-9/)
+
+The book's [tools page](https://esploro-group.github.io/governed-by-design/tools/) lists this project next to open-source alternatives.
+
 <!-- contributors:start -->
 ## Contributors
 
