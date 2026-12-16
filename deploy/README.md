@@ -2,6 +2,29 @@
 
 Deployment configurations for BondFoundry.
 
+## Verifying published images
+
+The image workflow builds `engine`, `agent`, `web`, and `mcp` images with an SBOM and
+maximum-detail build provenance. Version-tagged images are additionally keylessly signed.
+Authenticate to GHCR first if the package is private, then verify the release image and its
+GitHub registry attestation:
+
+```bash
+TAG=v0.3.0
+IMAGE=ghcr.io/esploro-group/bondfoundry-engine:${TAG}
+
+cosign verify "$IMAGE" \
+  --certificate-identity-regexp '^https://github\.com/esploro-group/bondfoundry/\.github/workflows/publish-images\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+gh attestation verify "oci://$IMAGE" -R esploro-group/bondfoundry
+cosign download sbom "$IMAGE"
+```
+
+Replace `engine` with `agent`, `web`, or `mcp` to verify another component. Forks publish
+under the fork owner's lowercase GHCR namespace when `workflow_dispatch` is run, so fork
+testing does not publish to `esploro-group`.
+
 ## Kubernetes
 
 ### Prerequisites

@@ -63,10 +63,13 @@ review and recorded as a control change in the SOC 2 evidence pack.
 - The fastworker control plane has no built-in auth; only expose its TCP port inside the cluster.
 - The Vue UI is bundled with the agent in single-container deployments; serve from a different origin in zero-trust deployments and set CORS explicitly.
 - `delete_instrument` cascades through orphaned trades/positions only via DB FKs. Backfill orphan rows before deleting historical reference data.
-- No SBOM publication yet; we generate one locally via `uv pip compile` but don't sign it. This is on the v1.0 path.
+- Published images carry an SBOM and build provenance. Images built from version tags are
+  also keylessly signed; verify them before deployment using the steps in
+  [`deploy/README.md`](deploy/README.md). Main/edge images are not cosign-signed.
 
 ## Dependencies + provenance
 
-We pin every dependency in `uv.lock`. Adopters should rebuild the
-images from source rather than using prebuilt registry artifacts until
-we sign releases (post-v1.0).
+We pin every dependency in `uv.lock`. The image workflow publishes SBOMs and provenance
+for each pushed digest and signs version-tagged images with GitHub's OIDC identity. Verify
+the signature and registry attestation before deploying a release image; the images are
+private and require GHCR access.
