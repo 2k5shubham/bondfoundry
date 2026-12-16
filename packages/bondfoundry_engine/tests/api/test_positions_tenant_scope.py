@@ -104,3 +104,62 @@ async def test_empty_dates_in_own_portfolio(client: AsyncClient) -> None:
     history = await client.get(f"{ISIN}/history?start_date=2024-02-01&end_date=2024-02-29")
     assert history.status_code == 200
     assert history.json() == []
+
+
+async def test_upsert_position_isolates_same_portfolio_id_across_tenants() -> None:
+    """Two tenants sharing a portfolio_id must never read or overwrite each other's position."""
+    engine = create_engine("sqlite://")
+    Instrument.__table__.create(engine)
+    Position.__table__.create(engine)
+    as_of = date(2024, 1, 15)
+
+    with Session(engine) as session:
+        db = AsyncMock(spec=AsyncSession)
+        db.add = session.add
+        db.execute.side_effect = session.execute
+        db.scalar.side_effect = session.scalar
+        db.flush.side_effect = session.flush
+        db.refresh.side_effect = session.refresh
+        repository = PositionRepository(db)
+
+        pos_a = await repository.upsert_position(
+            "shared-fund",
+            ISIN,
+            as_of,
+            tenant_id="tenant-a",
+            quantity=Decimal("100"),
+            cost_basis=Decimal("99.50"),
+        )
+        pos_b = await repository.upsert_position(
+            "shared-fund",
+            ISIN,
+            as_of,
+            tenant_id="tenant-b",
+            quantity=Decimal("250"),
+            cost_basis=Decimal("101.25"),
+        )
+
+        assert pos_a.id != pos_b.id
+        assert pos_a.tenant_id == "tenant-a"
+        assert pos_b.tenant_id == "tenant-b"
+
+        updated_a = await repository.upsert_position(
+            "shared-fund",
+            ISIN,
+            as_of,
+            tenant_id="tenant-a",
+            quantity=Decimal("150"),
+            cost_basis=Decimal("100.00"),
+        )
+        assert updated_a.id == pos_a.id
+        assert updated_a.quantity == Decimal("150")
+
+        fetched_b = await repository.get_by_portfolio_isin_date(
+            "shared-fund", ISIN, as_of, tenant_id="tenant-b"
+        )
+        assert fetched_b is not None
+        assert fetched_b.id == pos_b.id
+        assert fetched_b.quantity == Decimal("250")
+
+        with pytest.raises(TypeError):
+            await repository.upsert_position("shared-fund", ISIN, as_of, quantity=Decimal("10"))  # type: ignore[call-arg]

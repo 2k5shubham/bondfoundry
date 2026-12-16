@@ -6,9 +6,12 @@ import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...auth import ActorDep
 from ...config import get_settings
+from ...models import Portfolio
 from ...schemas import (
     BulkTradeResponse,
     BulkTradeUpload,
@@ -136,12 +139,23 @@ async def create_trade(
             detail=f"Instrument with ISIN {trade_data.isin} not found",
         )
 
+    owning_tenant_id = await _get_portfolio_tenant_for_actor(
+        trade_repository.session, trade_data.portfolio_id, actor_tenant_id=actor.tenant_id
+    )
+    if owning_tenant_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Portfolio {trade_data.portfolio_id} not found",
+        )
+
     try:
         # Create trade
-        trade = await trade_repository.create(**trade_data.model_dump())
+        trade = await trade_repository.create(tenant_id=owning_tenant_id, **trade_data.model_dump())
 
         # Trigger position update (simplified - would normally be async job)
-        await _update_position_for_trade(trade, position_repository, trade_repository)
+        await _update_position_for_trade(
+            trade, position_repository, trade_repository, tenant_id=owning_tenant_id
+        )
 
         return TradeResponse.model_validate(trade)
 
@@ -185,12 +199,23 @@ async def bulk_upload_trades(
                 errors.append(f"Row {i + 1}: Instrument {trade_data.isin} not found")
                 continue
 
+            owning_tenant_id = await _get_portfolio_tenant_for_actor(
+                trade_repository.session, trade_data.portfolio_id, actor_tenant_id=actor.tenant_id
+            )
+            if owning_tenant_id is None:
+                errors.append(f"Row {i + 1}: Portfolio {trade_data.portfolio_id} not found")
+                continue
+
             # Create trade
-            trade = await trade_repository.create(**trade_data.model_dump())
+            trade = await trade_repository.create(
+                tenant_id=owning_tenant_id, **trade_data.model_dump()
+            )
             created_count += 1
 
             # Update position (simplified)
-            await _update_position_for_trade(trade, position_repository, trade_repository)
+            await _update_position_for_trade(
+                trade, position_repository, trade_repository, tenant_id=owning_tenant_id
+            )
 
         except Exception as e:
             errors.append(f"Row {i + 1}: {e!s}")
@@ -317,16 +342,34 @@ async def get_portfolio_trades(
     return [TradeResponse.model_validate(trade) for trade in trades]
 
 
+async def _get_portfolio_tenant_for_actor(
+    session: AsyncSession,
+    portfolio_id: str,
+    *,
+    actor_tenant_id: str,
+) -> str | None:
+    """Return the portfolio's owning ``tenant_id`` when visible to ``actor_tenant_id``."""
+    result = await session.execute(
+        select(Portfolio.tenant_id).where(
+            Portfolio.id == portfolio_id,
+            Portfolio.tenant_id == actor_tenant_id,
+        )
+    )
+    return result.scalar_one_or_none()
+
+
 async def _update_position_for_trade(
     trade: Any,
     position_repository: Any,
     trade_repository: Any,
+    *,
+    tenant_id: str,
 ) -> None:
     """Update position after trade creation (simplified version)."""
 
     # Get all trades for this portfolio/ISIN up to trade date
     trades = await trade_repository.get_for_position_calculation(
-        trade.portfolio_id, trade.isin, trade.trade_date
+        trade.portfolio_id, trade.isin, trade.trade_date, tenant_id=tenant_id
     )
 
     # Calculate net position
@@ -345,6 +388,7 @@ async def _update_position_for_trade(
         portfolio_id=trade.portfolio_id,
         isin=trade.isin,
         as_of=trade.trade_date,
+        tenant_id=tenant_id,
         quantity=net_quantity,
         cost_basis=cost_basis,
     )

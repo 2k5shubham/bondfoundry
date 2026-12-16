@@ -94,20 +94,34 @@ class PositionRepository(BaseRepository[Position]):
         return await self.get_by_portfolio_and_date(portfolio_id, latest_date, tenant_id=tenant_id)
 
     async def upsert_position(
-        self, portfolio_id: str, isin: str, as_of: date, **kwargs: Any
+        self,
+        portfolio_id: str,
+        isin: str,
+        as_of: date,
+        *,
+        tenant_id: str,
+        **kwargs: Any,
     ) -> Position:
-        """Create or update position."""
-        existing = await self.get_by_portfolio_isin_date(portfolio_id, isin, as_of)
+        """Create or update position scoped to ``tenant_id``."""
+        existing = await self.get_by_portfolio_isin_date(
+            portfolio_id, isin, as_of, tenant_id=tenant_id
+        )
 
         if existing:
             for key, value in kwargs.items():
-                if hasattr(existing, key):
+                if key != "tenant_id" and hasattr(existing, key):
                     setattr(existing, key, value)
             await self.session.flush()
             await self.session.refresh(existing)
             return existing
         else:
-            return await self.create(portfolio_id=portfolio_id, isin=isin, as_of=as_of, **kwargs)
+            return await self.create(
+                tenant_id=tenant_id,
+                portfolio_id=portfolio_id,
+                isin=isin,
+                as_of=as_of,
+                **kwargs,
+            )
 
     async def get_position_history(
         self,

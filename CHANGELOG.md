@@ -29,6 +29,8 @@ Notable changes to BondFoundry. The format follows
 
 ### Security
 
+- `PositionRepository.upsert_position` now requires a keyword-only `tenant_id` argument and scopes position lookups, creates, and updates by tenant, backed by a `(tenant_id, portfolio_id, isin, as_of)` unique constraint in migration `012_position_tenant_unique` ([#79](https://github.com/esploro-group/bondfoundry/issues/79)). Trade endpoints resolve the owning tenant from the portfolio row rather than request input.
+
 - Invalid `BONDFOUNDRY_ENV` values now fail at startup. Use exactly `dev`, `staging`, `prod`
   or `production` (an alias for `prod`). An unset variable still defaults to `dev`
   ([#84](https://github.com/esploro-group/bondfoundry/issues/84)).

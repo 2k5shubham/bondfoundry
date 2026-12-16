@@ -115,18 +115,22 @@ class TradeRepository(BaseRepository[Trade]):
         return list(result.scalars().all())
 
     async def get_for_position_calculation(
-        self, portfolio_id: str, isin: str, as_of_date: date
+        self,
+        portfolio_id: str,
+        isin: str,
+        as_of_date: date,
+        *,
+        tenant_id: str | None = None,
     ) -> list[Trade]:
         """Get all trades needed for position calculation."""
+        conditions = [
+            self.model.portfolio_id == portfolio_id,
+            self.model.isin == isin,
+            self.model.trade_date <= as_of_date,
+        ]
+        if tenant_id is not None:
+            conditions.append(self.model.tenant_id == tenant_id)
         result = await self.session.execute(
-            select(self.model)
-            .where(
-                and_(
-                    self.model.portfolio_id == portfolio_id,
-                    self.model.isin == isin,
-                    self.model.trade_date <= as_of_date,
-                )
-            )
-            .order_by(self.model.trade_date)
+            select(self.model).where(and_(*conditions)).order_by(self.model.trade_date)
         )
         return list(result.scalars().all())

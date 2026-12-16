@@ -1,15 +1,96 @@
 """Query parameter regression tests for the trades list."""
 
 from datetime import date
+from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from bondfoundry.api.dependencies import get_trade_repository
+from bondfoundry.api.dependencies import (
+    get_instrument_repository,
+    get_position_repository,
+    get_trade_repository,
+)
 from bondfoundry.api.routers.trades import router
 from bondfoundry.auth.deps import get_actor
+from bondfoundry.models.trade import TradeSide
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+
+
+def _scalar_result(value: object) -> MagicMock:
+    result = MagicMock()
+    result.scalar_one_or_none.return_value = value
+    return result
+
+
+@pytest.mark.no_db
+async def test_create_trade_uses_portfolio_owner_tenant_and_rejects_cross_tenant() -> None:
+    app = FastAPI()
+    app.include_router(router, prefix="/api/v1")
+
+    instrument_repo = AsyncMock()
+    instrument_repo.get_by_isin.return_value = SimpleNamespace(isin="US912828XG55")
+
+    trade_repo = AsyncMock()
+    trade_repo.session = AsyncMock()
+    trade_repo.create.return_value = SimpleNamespace(
+        id=1,
+        portfolio_id="desk-a",
+        isin="US912828XG55",
+        trade_date=date(2026, 1, 15),
+        settle_date=date(2026, 1, 17),
+        side=TradeSide.BUY,
+        quantity=Decimal("100"),
+        price=Decimal("99.50"),
+        currency="USD",
+        counterparty=None,
+        source="api",
+        created_at="2026-01-15T10:00:00",
+        signed_quantity=Decimal("100"),
+    )
+    trade_repo.get_for_position_calculation.return_value = [trade_repo.create.return_value]
+    position_repo = AsyncMock()
+
+    app.dependency_overrides[get_instrument_repository] = lambda: instrument_repo
+    app.dependency_overrides[get_trade_repository] = lambda: trade_repo
+    app.dependency_overrides[get_position_repository] = lambda: position_repo
+    app.dependency_overrides[get_actor] = lambda: SimpleNamespace(tenant_id="tenant-a")
+
+    payload = {
+        "portfolio_id": "desk-a",
+        "isin": "US912828XG55",
+        "trade_date": "2026-01-15",
+        "settle_date": "2026-01-17",
+        "side": "BUY",
+        "quantity": "100",
+        "price": "99.50",
+        "currency": "USD",
+    }
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        trade_repo.session.execute.return_value = _scalar_result("tenant-a")
+        ok = await client.post("/api/v1/trades/", json=payload)
+        assert ok.status_code == 201, ok.text
+        position_repo.upsert_position.assert_awaited_once_with(
+            portfolio_id="desk-a",
+            isin="US912828XG55",
+            as_of=date(2026, 1, 15),
+            tenant_id="tenant-a",
+            quantity=Decimal("100"),
+            cost_basis=Decimal("99.50"),
+        )
+        trade_repo.get_for_position_calculation.assert_awaited_once_with(
+            "desk-a", "US912828XG55", date(2026, 1, 15), tenant_id="tenant-a"
+        )
+
+        # Cross-tenant or nonexistent portfolio must be rejected before writing
+        trade_repo.session.execute.return_value = _scalar_result(None)
+        denied = await client.post(
+            "/api/v1/trades/", json={**payload, "portfolio_id": "other-tenant-desk"}
+        )
+        assert denied.status_code == 404
+        assert position_repo.upsert_position.await_count == 1
 
 
 @pytest.mark.no_db
