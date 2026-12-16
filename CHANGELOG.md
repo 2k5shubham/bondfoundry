@@ -7,12 +7,20 @@ Notable changes to BondFoundry. The format follows
 
 ### Added
 
+- A Claude Code and Codex plugin served from this repository (`.claude-plugin/`, `.mcp.json`):
+  the desk MCP server over stdio, three skills (`bond-quant-analyst`, `credit-risk-analyst`,
+  `mnpi-compliance-reviewer`) and `/bondfoundry:doctor`. The agent service's role prompts now
+  share their rules with the skills; `make skills-sync` copies them and a test fails on drift.
+  See `documentation/integrations/agent-harnesses.md`.
 - Document the public interfaces, CI compatibility matrix and upgrade steps.
   Pull requests changing `packages/`, `web/` or `config/` now require an
   Unreleased entry unless labelled `skip-changelog` (#65).
 
 ### Fixed
 
+- `bondfoundry-engine` now depends on `sqlalchemy[asyncio]`, so an unlocked install
+  (`uv tool install`, `pip`) that resolves SQLAlchemy 2.1 gets `greenlet` and
+  `bondfoundry-mcp` starts.
 - ECB euro area yield curves now use the published continuously compounded spot
   rates for discounting ([#36](https://github.com/esploro-group/bondfoundry/issues/36)).
   Curves stored before this change keep their old PAR tag and annual-compounding

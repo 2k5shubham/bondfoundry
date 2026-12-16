@@ -15,6 +15,9 @@ description: Connect Claude Code, Claude Desktop, Cursor and VS Code to the Bond
 
 Both speak stdio and streamable HTTP (`/mcp`, plus `/healthz`).
 
+For Claude Code and Codex there is also a plugin that adds skills on top of the desk server:
+see [Coding agents](agent-harnesses.md).
+
 ![A stdio MCP session against the desk server](../assets/screenshots/mcp-desk-session.png)
 
 The BondFoundry packages are not on PyPI yet. Clone the repository, run `uv sync`, and
@@ -71,7 +74,9 @@ uv run bondfoundry-mcp --mode desk --transport streamable-http --port 8765
 The governed server listens on port 8001 in the compose stack. Each request names its
 caller with `X-Actor-Id` (`human:`, `llm:` or `engine:` prefix) and `X-Tenant-Id`. These
 headers are not authenticated by the MCP transport, so keep the governed server on a
-private network behind the BondFoundry agent or an authenticating proxy.
+private network behind the BondFoundry agent or an authenticating proxy. HTTP mode is not
+for shared use until [#1](https://github.com/esploro-group/bondfoundry/issues/1) adds
+authentication; a single user can run the governed server over stdio instead.
 
 ```sh
 claude mcp add --transport http bondfoundry http://127.0.0.1:8001/mcp \

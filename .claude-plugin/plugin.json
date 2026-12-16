@@ -1,0 +1,19 @@
+{
+  "name": "bondfoundry",
+  "displayName": "BondFoundry",
+  "description": "Price bonds, measure rate and credit risk, and dry-run a fixed-income desk's policy gate before a trade, through the BondFoundry MCP server. Skills for a bond quant analyst, a credit risk analyst and an MNPI compliance reviewer.",
+  "author": {
+    "name": "Esploro Group"
+  },
+  "homepage": "https://github.com/esploro-group/bondfoundry",
+  "repository": "https://github.com/esploro-group/bondfoundry",
+  "license": "MIT",
+  "keywords": [
+    "fixed-income",
+    "bond-pricing",
+    "risk",
+    "policy-gate",
+    "finos-aigf",
+    "mcp"
+  ]
+}

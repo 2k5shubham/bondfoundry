@@ -19,6 +19,7 @@ bash scripts/smoke/integrations.sh          # CLI, exports, MCP clients, noteboo
 uv run --group docs mkdocs build --strict   # docs site
 uv run bondfoundry-finos catalog-coverage --threshold 1.0   # FINOS mapping coverage gate
 (cd web && npm ci && npm run build)         # web UI typecheck and build (Node 22)
+python3 scripts/ci/check_plugin.py          # Claude Code / Codex plugin manifests and skills
 ```
 
 Postgres-backed tests (migrations, the append-only audit triggers, the hash chain) need a
@@ -32,6 +33,7 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/postgres uv run pyte
 Generated files have their own targets, and CI fails if the committed copy drifts:
 
 - `make finos-render` regenerates `documentation/for-finos/aigf-mapping.md` and `cross-framework.md` from `packages/bondfoundry_finos/src/bondfoundry_finos/mapping.py`.
+- `make skills-sync` copies the `<!-- sync:... -->` blocks from `skills/*/SKILL.md` into the agent role prompts in `packages/bondfoundry_agent/src/bondfoundry_agent/skills/`. Edit a block in the file its marker names, then re-sync; `test_skill_sync.py` fails on drift.
 - `make eval-render` regenerates `packages/bondfoundry_eval/src/bondfoundry_eval/batteries/*.yaml` from `scripts/ci/build_eval_batteries.py`.
 
 Use the `uv run` commands above rather than the hooks in `.pre-commit-config.yaml`; the hooks pin
@@ -55,6 +57,7 @@ older ruff and mypy versions than CI uses.
 - `packages/bondfoundry_eval/`: eval harness and batteries. `packages/bondfoundry_finos/`: FINOS mapping, coverage, evidence pack and chain verification CLI. `packages/bondfoundry_notifications/`: Slack and Teams.
 - Tests live in each package's `tests/` directory.
 - `config/policy.yaml`: tiers, clauses and thresholds. `mcp/`: MCP client set-up and the registry `server.json`.
+- `.claude-plugin/`, `.mcp.json`, `skills/`, `commands/`: the Claude Code and Codex plugin for people using BondFoundry from a coding agent (see `documentation/integrations/agent-harnesses.md`). Its skills are user workflows, not notes for contributors; this file is for contributors.
 - `web/`: Vue 3 workspace. `documentation/`: the mkdocs site (`mkdocs.yml` at the root). `examples/`: notebooks, integrations, demo data. `scripts/ci/` and `scripts/smoke/`: CI helpers.
 
 ## Conventions

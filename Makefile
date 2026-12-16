@@ -1,6 +1,6 @@
 SHELL := /usr/bin/env bash
 
-.PHONY: help demo test lint typecheck format migrate seed docs eval clean docker-build finos-render finos-coverage chain-verify evidence-pack ci-eval
+.PHONY: help demo test lint typecheck format migrate seed docs eval clean docker-build finos-render finos-coverage chain-verify evidence-pack ci-eval skills-sync plugin-check
 
 help:  ## Show this help
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -91,3 +91,10 @@ verify-restore:  ## Decrypt + restore + chain-verify the most recent backup
 ci-eval:  ## Run the eval batteries + AIGF coverage gate (uses live agent)
 	$(MAKE) eval
 	uv run bondfoundry-finos coverage --threshold 0.85
+
+skills-sync:  ## Copy shared blocks from skills/*/SKILL.md into the agent role prompts
+	uv run python scripts/ci/sync_skills.py
+
+plugin-check:  ## Check the Claude Code / Codex plugin manifests, skills and sync blocks
+	python3 scripts/ci/check_plugin.py
+	uv run python scripts/ci/sync_skills.py --check

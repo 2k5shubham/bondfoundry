@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "bondfoundry": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "if ! command -v \"${BONDFOUNDRY_MCP_BIN:-bondfoundry-mcp}\" >/dev/null 2>&1; then echo \"bondfoundry plugin: bondfoundry-mcp was not found on PATH. Install it with: uv tool install 'git+https://github.com/esploro-group/bondfoundry#subdirectory=packages/bondfoundry_engine' (needs uv and Python 3.12+), or set BONDFOUNDRY_MCP_BIN to its full path, then restart your agent. Setup guide: https://github.com/esploro-group/bondfoundry/blob/main/documentation/integrations/agent-harnesses.md\" >&2; exit 127; fi; exec \"${BONDFOUNDRY_MCP_BIN:-bondfoundry-mcp}\" --mode desk --transport stdio"
+      ]
+    }
+  }
+}

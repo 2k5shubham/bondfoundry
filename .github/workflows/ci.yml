@@ -128,6 +128,16 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
 
+  agent-plugin:
+    name: Agent plugin manifests and skills
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check plugin manifests, .mcp.json and SKILL.md frontmatter
+        run: python3 scripts/ci/check_plugin.py
+      - name: Agent role prompts match the shared skill blocks
+        run: python3 scripts/ci/sync_skills.py --check
+
   mcp-server-json:
     name: MCP registry server.json is valid
     runs-on: ubuntu-latest

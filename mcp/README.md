@@ -28,6 +28,10 @@ repository.
 > tag, but that image is not public yet
 > ([#5](https://github.com/esploro-group/bondfoundry/issues/5)).
 
+For Claude Code and Codex, the plugin in this repository wraps the desk server with skills
+for a bond quant analyst, a credit risk analyst and an MNPI compliance reviewer: see
+[Coding agents](../documentation/integrations/agent-harnesses.md).
+
 ## Desk tools
 
 | Tool | What it returns |
@@ -138,7 +142,9 @@ Each HTTP request names its caller with `X-Actor-Id` (`human:<id>`, `llm:<id>` o
 role, and the audit log records the actor. The transport does not authenticate these
 headers itself: run the governed server on loopback or a private network behind the
 BondFoundry agent (which signs users in) or an authenticating proxy. With
-`BONDFOUNDRY_ENV=dev` and no header, requests fall back to the demo actor.
+`BONDFOUNDRY_ENV=dev` and no header, requests fall back to the demo actor. HTTP mode is not
+for shared use until [#1](https://github.com/esploro-group/bondfoundry/issues/1) adds
+authentication; a single user should prefer stdio, below.
 
 The governed server also runs over stdio, taking its identity from the environment:
 

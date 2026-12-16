@@ -66,6 +66,28 @@ the 4.25% 2033s on a 2y 3.90 / 5y 4.00 / 10y 4.45 / 30y 4.90 curve, then check w
 LLM may book that trade."* Claude Desktop, Cursor, VS Code, HTTP and Docker set-ups are in
 [mcp/README.md](mcp/README.md).
 
+### Use it from Claude Code or Codex
+
+Install `bondfoundry-mcp`, add the plugin, and ask your agent to price a bond, review a
+credit or check a trade idea. The plugin's three skills (bond quant analyst, credit risk
+analyst, MNPI compliance reviewer) make the agent take every number from a BondFoundry tool
+and ask the policy gate before any trade.
+
+```sh
+uv tool install 'git+https://github.com/esploro-group/bondfoundry#subdirectory=packages/bondfoundry_engine'
+
+# Claude Code
+claude plugin marketplace add esploro-group/bondfoundry
+claude plugin install bondfoundry@bondfoundry
+
+# OpenAI Codex CLI
+codex plugin marketplace add esploro-group/bondfoundry
+codex plugin add bondfoundry@bondfoundry
+```
+
+Cursor and Gemini CLI set-ups, the `~/.codex/config.toml` block and a worked session are in
+[Coding agents](documentation/integrations/agent-harnesses.md).
+
 ### The full stack
 
 The governed stack runs Postgres, the engine (REST and MCP), the agent service, the web
@@ -174,6 +196,7 @@ Each one has a working example and runs in CI through
 
 | Integration | Example |
 |---|---|
+| Claude Code and Codex plugin (skills + MCP) | [Coding agents](documentation/integrations/agent-harnesses.md) |
 | Claude Code, Claude Desktop, Cursor, VS Code | [mcp/README.md](mcp/README.md) |
 | OpenAI Agents SDK | [`examples/integrations/openai_agents/desk_agent.py`](examples/integrations/openai_agents/desk_agent.py) |
 | LangChain / LangGraph | [`examples/integrations/langchain/desk_tools.py`](examples/integrations/langchain/desk_tools.py) |

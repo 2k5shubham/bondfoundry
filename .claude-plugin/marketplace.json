@@ -1,0 +1,20 @@
+{
+  "name": "bondfoundry",
+  "description": "The BondFoundry plugin for Claude Code, served from the BondFoundry repository itself.",
+  "owner": {
+    "name": "Esploro Group"
+  },
+  "plugins": [
+    {
+      "name": "bondfoundry",
+      "source": "./",
+      "description": "Bond pricing and risk, credit review and policy-gate dry runs through the BondFoundry desk MCP server, with skills that keep every number tied to a tool result.",
+      "category": "finance",
+      "tags": [
+        "fixed-income",
+        "risk",
+        "mcp"
+      ]
+    }
+  ]
+}
