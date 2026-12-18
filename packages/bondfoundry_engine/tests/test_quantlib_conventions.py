@@ -43,6 +43,7 @@ def test_eur_sovereign_convention():
 def test_usd_sector_override(sector: str) -> None:
     conv = convention_for_currency("USD", sector=sector)
     assert conv.day_count is DayCount.THIRTY_360_BOND
+    assert conv.settlement_days == 1
 
 
 def test_unknown_currency_raises():

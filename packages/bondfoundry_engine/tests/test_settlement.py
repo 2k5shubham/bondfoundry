@@ -38,8 +38,13 @@ def test_issue_dates(as_of: date, currency: str, expected: date) -> None:
 
 def test_lower_case_currency_and_sector_override() -> None:
     assert settlement_date(date(2024, 12, 16), "usd") == date(2024, 12, 17)
-    # The conventions table keeps USD corporates on T+2.
-    assert settlement_date(date(2024, 12, 16), "USD", sector="CORP") == date(2024, 12, 18)
+    assert settlement_date(date(2024, 12, 16), "USD", sector="CORP") == date(2024, 12, 17)
+
+
+@pytest.mark.parametrize("sector", ["CORP", "MUNI"])
+def test_usd_corp_and_muni_settle_t_plus_1(sector: str) -> None:
+    # T+1 since 28 May 2024: Friday 29 Nov 2024 settles Monday 2 Dec 2024.
+    assert settlement_date(date(2024, 11, 29), "USD", sector=sector) == date(2024, 12, 2)
 
 
 def test_unknown_currency_fails_closed() -> None:

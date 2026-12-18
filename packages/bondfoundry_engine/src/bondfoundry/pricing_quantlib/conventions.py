@@ -69,8 +69,11 @@ _CONVENTIONS_BY_CURRENCY: dict[str, Convention] = {
 # A handful of common deviations from currency defaults — adopters
 # typically extend this rather than touching the per-currency map.
 _OVERRIDES_BY_SECTOR: dict[str, Convention] = {
-    "USD-CORP": Convention("USD", DayCount.THIRTY_360_BOND, SettlementCalendar.SIFMA, 2),
-    "USD-MUNI": Convention("USD", DayCount.THIRTY_360_BOND, SettlementCalendar.SIFMA, 2),
+    # US corporates and munis moved to T+1 regular-way settlement on
+    # 28 May 2024 (SEC Rule 15c6-1 as amended; MSRB Rule G-15). The
+    # overrides stay for the 30/360 day count, which differs from USD.
+    "USD-CORP": Convention("USD", DayCount.THIRTY_360_BOND, SettlementCalendar.SIFMA, 1),
+    "USD-MUNI": Convention("USD", DayCount.THIRTY_360_BOND, SettlementCalendar.SIFMA, 1),
     "EUR-CORP": Convention("EUR", DayCount.ACT_365_FIXED, SettlementCalendar.TARGET2, 2),
 }
 
