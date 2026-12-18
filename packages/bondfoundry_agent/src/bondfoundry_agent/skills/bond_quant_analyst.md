@@ -145,7 +145,7 @@ The blocks below are copied from `skills/` at the repository root by
 | `bondfoundry://portfolios` | Portfolios the active actor can see + role on each. |
 | `bondfoundry://instruments` | Paginated reference data. |
 | `bondfoundry://positions/{portfolio_id}` | Current positions. |
-| `bondfoundry://curves/latest/{ccy}` | Latest curve for currency. |
+| `bondfoundry://curves/latest/{currency}` | Latest curve for currency. |
 | `bondfoundry://trades/{portfolio_id}` | Recent trades. |
 | `bondfoundry://reports/{portfolio_id}/{as_of}` | One EOD/scenario report. |
 | `bondfoundry://audit` | Recent audit events with rule citations. |
