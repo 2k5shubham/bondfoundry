@@ -6,10 +6,11 @@ description: Connect Claude Code, Claude Desktop, Cursor and VS Code to the Bond
 
 `bondfoundry-mcp` runs in two modes:
 
-- **`desk`**: 14 read-only tools (bond pricing, yield, spreads, risk, cashflows, curve scenarios,
-  policy-gate dry runs, FINOS AIGF lookups, audit-chain verification, FIX 4.4
-  validation), 4 resources and 3 prompts. Stateless: no database, no API keys. This is
-  the mode for desktop and IDE clients.
+- **`desk`**: 15 read-only tools (bond pricing, yield, spreads, single-bond and batch risk,
+  cashflows, curve scenarios, policy-gate dry runs, FINOS AIGF lookups, audit-chain verification,
+  FIX 4.4 validation), 4 resources and 3 prompts. Stateless: no database, no API keys. This is
+  the mode for desktop and IDE clients. Use `batch_risk` when sizing risk or concentration across
+  a list of positions (up to 500 rows per call) instead of shelling out to `bondfoundry-desk batch`.
 - **`governed`**: the 19 policy-gated tools over the Postgres book of record described in
   [MCP tools](../reference/mcp-tools.md). This is what `docker compose up` runs.
 

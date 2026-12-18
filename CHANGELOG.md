@@ -5,6 +5,13 @@ Notable changes to BondFoundry. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Desk MCP server (`bondfoundry-mcp --mode desk`): add read-only `batch_risk` tool (capped at
+  500 positions per call, returning per-row analytics/errors and currency totals) backed by a
+  shared `batch_risk` / `batch_risk_rows` helper in `bondfoundry.desk.analytics`
+  ([#117](https://github.com/esploro-group/bondfoundry/issues/117)).
+
 ### Changed
 
 - US corporate and municipal bonds now settle T+1, as they have since 28 May 2024

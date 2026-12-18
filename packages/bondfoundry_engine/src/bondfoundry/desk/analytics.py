@@ -32,7 +32,8 @@ Model notes (also surfaced in every result under ``model``):
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import math
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from functools import lru_cache
@@ -650,11 +651,174 @@ def interpolate(market: MarketInput, tenor_years: Decimal, valuation_date: date)
     }
 
 
+MAX_BATCH_POSITIONS = 500
+
+POSITION_COLUMNS = (
+    "isin",
+    "coupon_pct",
+    "maturity_date",
+    "issue_date",
+    "frequency",
+    "day_count",
+    "currency",
+    "face_value",
+    "notional",
+)
+
+
+def _present(v: Any) -> bool:
+    if v is None:
+        return False
+    try:
+        return not (isinstance(v, float) and math.isnan(v))
+    except TypeError:
+        return True
+
+
+def _row_terms(row: Mapping[str, Any]) -> tuple[BondTerms, Decimal]:
+    clean: dict[str, Any] = {k: row[k] for k in POSITION_COLUMNS if k in row and _present(row[k])}
+    notional = Decimal(str(clean.pop("notional", "1000000")))
+    for k in ("coupon_pct", "face_value"):
+        if k in clean:
+            clean[k] = Decimal(str(clean[k]))
+    return BondTerms.model_validate(clean), notional
+
+
+def batch_risk_rows(
+    positions: Sequence[Mapping[str, Any]],
+    valuation_date: date,
+    curves: Mapping[str, Sequence[CurveNode]] | None = None,
+    flat_yield_pct: Decimal | None = None,
+    ladder: bool = False,
+    curve: Sequence[CurveNode] | None = None,
+) -> list[dict[str, Any]]:
+    """Price and risk each position mapping against curves or a flat yield.
+
+    Invalid rows populate ``error`` while valid rows return the full set of
+    batch risk columns (plus shift-ladder P&L columns when ``ladder=True``).
+    """
+    curves_by_ccy = {k.upper(): list(v) for k, v in curves.items()} if curves is not None else None
+    out: list[dict[str, Any]] = []
+    markets: dict[str, tuple[MarketInput, BatchMarket]] = {}
+    for raw in positions:
+        rec: dict[str, Any] = {"isin": raw.get("isin")}
+        try:
+            terms, notional = _row_terms(raw)
+            currency = terms.currency.upper()
+            if currency not in markets:
+                if flat_yield_pct is not None:
+                    market = MarketInput(flat_yield_pct=flat_yield_pct)
+                elif curve is not None:
+                    market = MarketInput(curve=list(curve))
+                else:
+                    if curves_by_ccy is None:
+                        raise ValueError("pass `curve`, `curves`, or `flat_yield_pct`")
+                    nodes = curves_by_ccy.get(currency)
+                    if not nodes:
+                        raise ValueError(f"no {terms.currency} curve in the curve file")
+                    market = MarketInput(curve=nodes)
+                markets[currency] = market, BatchMarket(market, valuation_date, currency)
+            market, batch = markets[currency]
+            p, r = batch.price_and_risk(terms, notional)
+            rec.update(
+                currency=terms.currency,
+                coupon_pct=str(terms.coupon_pct),
+                maturity_date=terms.maturity_date.isoformat(),
+                notional=str(notional),
+                clean_price=p["clean_price"],
+                dirty_price=p["dirty_price"],
+                accrued_interest=p["accrued_interest"],
+                ytm_pct=p["ytm_pct"],
+                market_value=r["market_value"],
+                dv01=r["dv01"],
+                modified_duration=r["modified_duration"],
+                convexity=r["convexity"],
+                error=None,
+            )
+            if ladder:
+                for leg in shift_ladder(terms, market, valuation_date, None, notional)["ladder"]:
+                    rec[f"pnl_{leg['shift_bp']:+d}bp"] = leg["pnl"]
+        except Exception as exc:  # report per row, keep going
+            rec["error"] = f"{type(exc).__name__}: {exc}"
+        out.append(rec)
+    return out
+
+
+def batch_risk(
+    positions: Sequence[Mapping[str, Any]],
+    valuation_date: date,
+    curve: Sequence[CurveNode] | None = None,
+    curves: Mapping[str, Sequence[CurveNode]] | None = None,
+    flat_yield_pct: Decimal | None = None,
+    include_shift_ladder: bool = False,
+) -> dict[str, Any]:
+    """Batch price, risk, per-row errors, and currency totals for up to 500 positions."""
+    if not positions:
+        raise ValueError("`positions` must contain at least one position")
+    if len(positions) > MAX_BATCH_POSITIONS:
+        raise ValueError(
+            f"at most {MAX_BATCH_POSITIONS} positions are allowed per call (got {len(positions)})"
+        )
+    if (curve is not None) + (curves is not None) + (flat_yield_pct is not None) != 1:
+        raise ValueError("provide exactly one of `curve`, `curves`, or `flat_yield_pct`")
+    if curve is not None and len(curve) == 0:
+        raise ValueError("`curve` must contain at least one node")
+    if curves is not None and (not curves or any(len(nodes) == 0 for nodes in curves.values())):
+        raise ValueError("`curves` must map currencies to non-empty node lists")
+
+    rows = batch_risk_rows(
+        positions,
+        valuation_date,
+        curves=curves,
+        flat_yield_pct=flat_yield_pct,
+        ladder=include_shift_ladder,
+        curve=curve,
+    )
+
+    counts: dict[str, int] = {}
+    notional_sums: dict[str, Decimal] = {}
+    mv_sums: dict[str, Decimal] = {}
+    dv01_sums: dict[str, Decimal] = {}
+    priced = 0
+    for row in rows:
+        if row.get("error") is not None:
+            continue
+        priced += 1
+        ccy = str(row["currency"]).upper()
+        counts[ccy] = counts.get(ccy, 0) + 1
+        notional_sums[ccy] = notional_sums.get(ccy, Decimal("0")) + Decimal(str(row["notional"]))
+        mv_sums[ccy] = mv_sums.get(ccy, Decimal("0")) + Decimal(str(row["market_value"]))
+        dv01_sums[ccy] = dv01_sums.get(ccy, Decimal("0")) + Decimal(str(row["dv01"]))
+
+    totals_by_currency = {
+        ccy: {
+            "positions": counts[ccy],
+            "notional": str(notional_sums[ccy]),
+            "market_value": _q(mv_sums[ccy], "0.01"),
+            "dv01": _q(dv01_sums[ccy], "0.01"),
+        }
+        for ccy in counts
+    }
+
+    return {
+        "valuation_date": valuation_date.isoformat(),
+        "priced_count": priced,
+        "error_count": len(rows) - priced,
+        "rows": rows,
+        "totals_by_currency": totals_by_currency,
+        "model": MODEL_DESCRIPTION,
+    }
+
+
 __all__ = [
+    "MAX_BATCH_POSITIONS",
     "MODEL_DESCRIPTION",
+    "POSITION_COLUMNS",
     "BondTerms",
     "CurveNode",
     "MarketInput",
+    "batch_risk",
+    "batch_risk_rows",
     "build_curve",
     "build_instrument",
     "cashflows",

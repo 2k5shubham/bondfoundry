@@ -26,20 +26,15 @@ from pathlib import Path
 from typing import Any
 
 from . import analytics, fix, governance
-from .analytics import BondTerms, CurveNode, MarketInput
-
-_POSITION_COLUMNS = (
-    "isin",
-    "coupon_pct",
-    "maturity_date",
-    "issue_date",
-    "frequency",
-    "day_count",
-    "currency",
-    "face_value",
-    "notional",
+from .analytics import (
+    POSITION_COLUMNS as _POSITION_COLUMNS,
 )
-
+from .analytics import (
+    BondTerms,
+    CurveNode,
+    MarketInput,
+    batch_risk_rows,
+)
 
 # ---------------------------------------------------------------------------
 # Curves
@@ -100,26 +95,6 @@ def _dated_curves(
 # ---------------------------------------------------------------------------
 
 
-def _row_terms(row: dict[str, Any]) -> tuple[BondTerms, Decimal]:
-    clean = {k: row[k] for k in _POSITION_COLUMNS if k in row and _present(row[k])}
-    notional = Decimal(str(clean.pop("notional", "1000000")))
-    for k in ("coupon_pct", "face_value"):
-        if k in clean:
-            clean[k] = Decimal(str(clean[k]))
-    return BondTerms.model_validate(clean), notional
-
-
-def _present(v: Any) -> bool:
-    if v is None:
-        return False
-    try:
-        import math
-
-        return not (isinstance(v, float) and math.isnan(v))
-    except TypeError:
-        return True
-
-
 def run_batch(
     positions: Path,
     valuation_date: date,
@@ -137,49 +112,13 @@ def run_batch(
         df = pd.read_parquet(positions)
     else:
         df = pd.read_csv(positions, dtype={"isin": str})
-    out: list[dict[str, Any]] = []
-    markets: dict[str, tuple[MarketInput, analytics.BatchMarket]] = {}
-    for raw in df.to_dict(orient="records"):
-        rec: dict[str, Any] = {"isin": raw.get("isin")}
-        try:
-            terms, notional = _row_terms(raw)
-            currency = terms.currency.upper()
-            if currency not in markets:
-                if flat_yield_pct is not None:
-                    market = MarketInput(flat_yield_pct=flat_yield_pct)
-                else:
-                    assert curves is not None
-                    nodes = curves.get(currency)
-                    if not nodes:
-                        raise ValueError(f"no {terms.currency} curve in the curve file")
-                    market = MarketInput(curve=nodes)
-                markets[currency] = market, analytics.BatchMarket(market, valuation_date, currency)
-            market, batch = markets[currency]
-            p, r = batch.price_and_risk(terms, notional)
-            rec.update(
-                currency=terms.currency,
-                coupon_pct=str(terms.coupon_pct),
-                maturity_date=terms.maturity_date.isoformat(),
-                notional=str(notional),
-                clean_price=p["clean_price"],
-                dirty_price=p["dirty_price"],
-                accrued_interest=p["accrued_interest"],
-                ytm_pct=p["ytm_pct"],
-                market_value=r["market_value"],
-                dv01=r["dv01"],
-                modified_duration=r["modified_duration"],
-                convexity=r["convexity"],
-                error=None,
-            )
-            if ladder:
-                for leg in analytics.shift_ladder(terms, market, valuation_date, None, notional)[
-                    "ladder"
-                ]:
-                    rec[f"pnl_{leg['shift_bp']:+d}bp"] = leg["pnl"]
-        except Exception as exc:  # report per row, keep going
-            rec["error"] = f"{type(exc).__name__}: {exc}"
-        out.append(rec)
-    return out
+    return batch_risk_rows(
+        df.to_dict(orient="records"),
+        valuation_date,
+        curves=curves,
+        flat_yield_pct=flat_yield_pct,
+        ladder=ladder,
+    )
 
 
 def write_rows(rows: list[dict[str, Any]], out: Path, valuation_date: date) -> None:

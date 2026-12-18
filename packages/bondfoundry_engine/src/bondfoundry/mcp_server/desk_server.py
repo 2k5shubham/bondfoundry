@@ -32,7 +32,7 @@ from pydantic import Field
 
 from .. import __version__
 from ..desk import analytics, fix, governance
-from ..desk.analytics import BondTerms, CurveNode, MarketInput
+from ..desk.analytics import MAX_BATCH_POSITIONS, BondTerms, CurveNode, MarketInput
 
 SERVER_NAME = "bondfoundry-desk"
 
@@ -216,6 +216,59 @@ def build_desk_app(
             valuation_date,
             notional=notional,
             include_key_rate_durations=include_key_rate_durations,
+        )
+
+    @mcp.tool(
+        name="batch_risk",
+        title="Batch pricing and risk for a list of positions",
+        annotations=READ_ONLY,
+        description=(
+            "Price and compute rate risk (clean/dirty price, accrued interest, YTM, market value, "
+            "DV01, modified duration, convexity, optional shift ladder) for a list of bond "
+            f"positions (capped at {MAX_BATCH_POSITIONS} rows per call). Accepts the CLI CSV "
+            "columns (isin, coupon_pct, maturity_date, issue_date, frequency, day_count, currency, "
+            "face_value, notional) and exactly one of `curve`, per-currency `curves`, or "
+            "`flat_yield_pct`. Returns one row per position with an `error` field for rows that "
+            "fail, plus totals by currency."
+        ),
+    )
+    def batch_risk(
+        positions: Annotated[
+            list[dict[str, Any]],
+            Field(
+                min_length=1,
+                max_length=MAX_BATCH_POSITIONS,
+                description=(
+                    f"List of at most {MAX_BATCH_POSITIONS} position objects with columns "
+                    "(isin, coupon_pct, maturity_date, issue_date, frequency, day_count, "
+                    "currency, face_value, notional)."
+                ),
+            ),
+        ],
+        valuation_date: ValuationDate,
+        curve: CurveArg = None,
+        curves: Annotated[
+            dict[str, list[CurveNode]] | None,
+            Field(
+                description=(
+                    "Per-currency curve nodes keyed by ISO 4217 currency code, e.g. "
+                    '{"USD": [{"tenor_years": 2, "rate_pct": 4.45}], "EUR": [...]}. '
+                    "Provide this OR `curve` OR `flat_yield_pct`."
+                )
+            ),
+        ] = None,
+        flat_yield_pct: FlatYieldArg = None,
+        include_shift_ladder: Annotated[
+            bool, Field(description="Also compute ±10/25/50/100bp P&L columns per row.")
+        ] = False,
+    ) -> dict[str, Any]:
+        return analytics.batch_risk(
+            positions,
+            valuation_date,
+            curve=curve,
+            curves=curves,
+            flat_yield_pct=flat_yield_pct,
+            include_shift_ladder=include_shift_ladder,
         )
 
     @mcp.tool(

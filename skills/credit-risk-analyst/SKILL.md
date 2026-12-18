@@ -46,10 +46,11 @@ after your opinion goes through the bond-quant-analyst workflow and the policy g
 ## Issuer concentration on a book
 
 The desk server has no book of record. Take positions from the user (a file or a list) and
-price each line with `bond_risk`, or run `bondfoundry-desk batch positions.csv --curves
-curves.csv --valuation-date YYYY-MM-DD --out risk.csv` and read its `market_value` and `dv01`
-columns. Group by issuer and show the rows behind each total. With the governed server, read
-positions with `list_positions` instead.
+call `batch_risk` (up to 500 positions per call, with `curves` keyed by currency or a `curve` /
+`flat_yield_pct`) to get per-row `market_value`, `dv01`, `modified_duration`, `convexity` and
+`totals_by_currency` in one call. For larger books or custom batches, split by 500 or use
+`bond_risk` per line. Group by issuer and show the rows behind each total. With the governed
+server, read positions with `list_positions` instead.
 
 ## What the tools do not give you
 

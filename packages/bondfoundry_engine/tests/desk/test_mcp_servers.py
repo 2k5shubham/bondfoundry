@@ -21,6 +21,7 @@ DESK_TOOLS = {
     "price_bond",
     "yield_from_price",
     "bond_risk",
+    "batch_risk",
     "bond_spreads",
     "bond_cashflows",
     "run_scenario",
@@ -116,6 +117,114 @@ async def test_desk_spreads_match_cli(
     assert out["swap_benchmark"]["name"] == "USD swaps"
     for key in ("g_spread_bp", "i_spread_bp", "z_spread_bp", "rate_basis"):
         assert out[key] == cli[key]
+
+
+async def test_desk_batch_risk_matches_cli(capsys: pytest.CaptureFixture[str], desk) -> None:
+    import csv
+
+    from bondfoundry.desk.cli import load_curves, main
+
+    positions_csv = REPO_ROOT / "examples/desk/positions.csv"
+    curves_csv = REPO_ROOT / "examples/data/demo_curves.csv"
+    valuation = "2024-12-16"
+
+    main(
+        [
+            "batch",
+            str(positions_csv),
+            "--curves",
+            str(curves_csv),
+            "--valuation-date",
+            valuation,
+            "--json",
+        ]
+    )
+    cli_rows = json.loads(capsys.readouterr().out)
+
+    with positions_csv.open(newline="") as stream:
+        positions = list(csv.DictReader(stream))
+    loaded = load_curves(curves_csv, date_from_iso(valuation))
+    curves_payload = {
+        ccy: [
+            {
+                "tenor_years": str(n.term) if hasattr(n, "term") else str(n.tenor_years),
+                "rate_pct": str(n.rate_pct),
+            }
+            for n in nodes
+        ]
+        for ccy, nodes in loaded.items()
+    }
+
+    async with create_connected_server_and_client_session(desk) as client:
+        res = await client.call_tool(
+            "batch_risk",
+            {
+                "positions": positions,
+                "valuation_date": valuation,
+                "curves": curves_payload,
+            },
+        )
+    assert not res.isError
+    out = res.structuredContent
+    assert out is not None
+    assert out["rows"] == cli_rows
+    assert out["priced_count"] == len(cli_rows)
+    assert out["error_count"] == 0
+    assert set(out["totals_by_currency"]) == {"USD", "EUR", "GBP"}
+    for ccy, agg in out["totals_by_currency"].items():
+        matching = [r for r in cli_rows if r["currency"] == ccy]
+        assert agg["positions"] == len(matching)
+        assert Decimal(agg["market_value"]) == sum(Decimal(r["market_value"]) for r in matching)
+        assert Decimal(agg["dv01"]) == sum(Decimal(r["dv01"]) for r in matching)
+
+
+async def test_desk_batch_risk_row_errors_and_cap(desk) -> None:
+    positions = [
+        {
+            "isin": "US0000000001",
+            "coupon_pct": "4.25",
+            "maturity_date": "2033-11-15",
+            "notional": "1000000",
+        },
+        {
+            "isin": "BADROW000002",
+            "coupon_pct": "-5",
+            "maturity_date": "2033-11-15",
+            "notional": "1000000",
+        },
+    ]
+    async with create_connected_server_and_client_session(desk) as client:
+        res = await client.call_tool(
+            "batch_risk",
+            {
+                "positions": positions,
+                "valuation_date": "2025-06-02",
+                "flat_yield_pct": 4.4,
+            },
+        )
+        too_many = await client.call_tool(
+            "batch_risk",
+            {
+                "positions": [positions[0]] * 501,
+                "valuation_date": "2025-06-02",
+                "flat_yield_pct": 4.4,
+            },
+        )
+    assert not res.isError
+    out = res.structuredContent
+    assert out is not None
+    assert out["priced_count"] == 1
+    assert out["error_count"] == 1
+    assert out["rows"][0]["error"] is None
+    assert out["rows"][1]["isin"] == "BADROW000002"
+    assert out["rows"][1]["error"]
+    assert too_many.isError
+
+
+def date_from_iso(value: str):
+    from datetime import date
+
+    return date.fromisoformat(value)
 
 
 def test_spreads_cli_dated_benchmark(capsys: pytest.CaptureFixture[str]) -> None:
