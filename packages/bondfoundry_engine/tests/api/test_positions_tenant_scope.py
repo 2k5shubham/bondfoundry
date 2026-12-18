@@ -10,9 +10,15 @@ import pytest
 from bondfoundry.api.dependencies import get_position_repository
 from bondfoundry.api.routers.positions import router
 from bondfoundry.auth.deps import get_actor
-from bondfoundry.models import Instrument, Position
+from bondfoundry.models import (
+    ActorPortfolioAccess,
+    Instrument,
+    Portfolio,
+    PortfolioRole,
+    Position,
+)
 from bondfoundry.repositories import PositionRepository
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,10 +37,18 @@ def tenant(request: pytest.FixtureRequest) -> str:
 @pytest.fixture
 async def client(tenant: str) -> AsyncIterator[AsyncClient]:
     engine = create_engine("sqlite://")
-    Instrument.__table__.create(engine)
-    Position.__table__.create(engine)
+    for model in (Instrument, Position, Portfolio, ActorPortfolioAccess):
+        model.__table__.create(engine)
     with Session(engine) as session:
         for owner in ("a", "b"):
+            session.add(Portfolio(id=f"fund-{owner}", tenant_id=owner, name=owner, base_ccy="USD"))
+            session.add(
+                ActorPortfolioAccess(
+                    actor_id=f"human:{owner}",
+                    portfolio_id=f"fund-{owner}",
+                    role=PortfolioRole.VIEWER,
+                )
+            )
             session.add(
                 Position(
                     tenant_id=owner,
@@ -54,8 +68,9 @@ async def client(tenant: str) -> AsyncIterator[AsyncClient]:
         app = FastAPI()
         app.include_router(router)
 
-        async def actor() -> SimpleNamespace:
-            return SimpleNamespace(tenant_id=tenant)
+        async def actor(request: Request) -> SimpleNamespace:
+            actor_id = request.headers.get("X-Test-Actor", f"human:{tenant}")
+            return SimpleNamespace(id=actor_id, tenant_id=tenant)
 
         async def positions() -> PositionRepository:
             return repository
@@ -163,3 +178,25 @@ async def test_upsert_position_isolates_same_portfolio_id_across_tenants() -> No
 
         with pytest.raises(TypeError):
             await repository.upsert_position("shared-fund", ISIN, as_of, quantity=Decimal("10"))  # type: ignore[call-arg]
+
+
+async def test_list_is_limited_to_own_portfolio(client: AsyncClient, tenant: str) -> None:
+    own = await client.get(f"http://test/positions/?portfolio_id=fund-{tenant}")
+    assert own.status_code == 200
+    assert [row["portfolio_id"] for row in own.json()["items"]] == [f"fund-{tenant}"]
+    other = "fund-b" if tenant == "a" else "fund-a"
+    for portfolio in (other, "missing"):
+        response = await client.get(f"http://test/positions/?portfolio_id={portfolio}")
+        assert response.status_code == 404, response.text
+
+
+async def test_actor_without_a_grant_is_refused(client: AsyncClient, tenant: str) -> None:
+    """Same tenant, but no role on the portfolio: every route returns 403 (#3)."""
+    for path in (
+        f"http://test/positions/?portfolio_id=fund-{tenant}",
+        "summary",
+        ISIN,
+        HISTORY,
+    ):
+        response = await client.get(path, headers={"X-Test-Actor": f"llm:{tenant}"})
+        assert response.status_code == 403, (path, response.text)

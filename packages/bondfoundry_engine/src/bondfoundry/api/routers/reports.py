@@ -1,10 +1,17 @@
-"""Reports API router."""
+"""Reports API router.
+
+Every route resolves the caller and reads only the caller's tenant. A route
+that names a portfolio also checks the caller's role on it: viewer to read,
+trader to run a valuation (which writes a report).
+"""
 
 from datetime import date
 from typing import Any, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Query, status
 
+from ...auth import ActorDep, authorize_portfolio
+from ...models import PortfolioRole
 from ...models.report import ReportStatus
 from ...repositories import ReportRepository
 from ...schemas import ErrorResponse
@@ -42,10 +49,11 @@ router = APIRouter(
 async def get_report(
     report_id: int,
     session: SessionDep,
+    actor: ActorDep,
 ) -> ReportResponse:
     """Get a specific report by ID."""
     repo = ReportRepository(session)
-    report = await repo.get_report_with_items(report_id)
+    report = await repo.get_report_with_items(report_id, tenant_id=actor.tenant_id)
 
     if not report:
         raise HTTPException(
@@ -94,6 +102,7 @@ def _build_report_items(items: Any) -> list[ReportItemResponse]:
 )
 async def list_reports(
     session: SessionDep,
+    actor: ActorDep,
     portfolio_id: str | None = Query(None, description="Filter by portfolio ID"),
     as_of: date | None = Query(None, description="Filter by valuation date"),
     report_type: str | None = Query(None, description="Filter by report type"),
@@ -102,14 +111,22 @@ async def list_reports(
 ) -> list[ReportSummaryResponse]:
     """List reports with optional filters."""
     repo = ReportRepository(session)
+    tenant_id = actor.tenant_id
+
+    if portfolio_id:
+        await authorize_portfolio(session, actor, portfolio_id, PortfolioRole.VIEWER)
 
     if portfolio_id and as_of:
-        reports = await repo.get_by_portfolio_and_date(portfolio_id, as_of, report_type, limit)
+        reports = await repo.get_by_portfolio_and_date(
+            portfolio_id, as_of, report_type, limit, tenant_id=tenant_id
+        )
     elif report_status:
-        reports = await repo.get_reports_by_status(report_status, limit)
+        reports = await repo.get_reports_by_status(report_status, limit, tenant_id=tenant_id)
     else:
         # Get all recent reports
-        reports = await repo.get_reports_by_status(ReportStatus.COMPLETED.value, limit)
+        reports = await repo.get_reports_by_status(
+            ReportStatus.COMPLETED.value, limit, tenant_id=tenant_id
+        )
 
     return [
         ReportSummaryResponse(
@@ -133,12 +150,16 @@ async def list_reports(
 async def get_latest_report(
     portfolio_id: str,
     session: SessionDep,
+    actor: ActorDep,
     report_type: str = Query("eod", description="Report type"),
     up_to_date: date | None = Query(None, description="Latest date to consider"),
 ) -> ReportResponse:
     """Get latest report for a portfolio."""
+    await authorize_portfolio(session, actor, portfolio_id, PortfolioRole.VIEWER)
     repo = ReportRepository(session)
-    report = await repo.get_latest_report(portfolio_id, report_type, up_to_date)
+    report = await repo.get_latest_report(
+        portfolio_id, report_type, up_to_date, tenant_id=actor.tenant_id
+    )
 
     if not report:
         raise HTTPException(
@@ -169,8 +190,10 @@ async def get_latest_report(
 async def run_eod_valuation(
     request: EODRequest,
     session: SessionDep,
+    actor: ActorDep,
 ) -> EODResponse:
     """Run EOD valuation for a portfolio."""
+    await authorize_portfolio(session, actor, request.portfolio_id, PortfolioRole.TRADER)
     service = EODWorkflowService(session)
 
     result = await service.run_eod_valuation(
@@ -178,6 +201,7 @@ async def run_eod_valuation(
         as_of=request.as_of,
         position_date=request.position_date,
         force_recalculate=request.force_recalculate,
+        tenant_id=actor.tenant_id,
     )
 
     return EODResponse(
@@ -204,8 +228,10 @@ async def run_eod_valuation(
 async def run_scenario_analysis(
     request: ScenarioAnalysisRequest,
     session: SessionDep,
+    actor: ActorDep,
 ) -> ScenarioAnalysisResponse:
     """Run scenario analysis on a portfolio."""
+    await authorize_portfolio(session, actor, request.portfolio_id, PortfolioRole.TRADER)
     service = EODWorkflowService(session)
 
     result = await service.run_scenario_analysis(
@@ -215,6 +241,7 @@ async def run_scenario_analysis(
         magnitude_bp=request.magnitude_bp,
         position_date=request.position_date,
         custom_shifts=request.custom_shifts,
+        tenant_id=actor.tenant_id,
     )
 
     return ScenarioAnalysisResponse(
@@ -242,8 +269,10 @@ async def run_scenario_analysis(
 async def run_shift_ladder(
     request: ShiftLadderRequest,
     session: SessionDep,
+    actor: ActorDep,
 ) -> ShiftLadderResponse:
     """Run shift ladder analysis on a portfolio."""
+    await authorize_portfolio(session, actor, request.portfolio_id, PortfolioRole.TRADER)
     service = EODWorkflowService(session)
 
     result = await service.run_shift_ladder(
@@ -251,6 +280,7 @@ async def run_shift_ladder(
         as_of=request.as_of,
         shifts_bp=request.shifts_bp,
         position_date=request.position_date,
+        tenant_id=actor.tenant_id,
     )
 
     # Convert ladder results to proper format
@@ -268,28 +298,3 @@ async def run_shift_ladder(
         as_of=date.fromisoformat(result["as_of"]),
         ladder=ladder,
     )
-
-
-@router.delete(
-    "/{report_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete report",
-    description="Delete a report and its items",
-)
-async def delete_report(
-    report_id: int,
-    session: SessionDep,
-) -> None:
-    """Delete a report."""
-    repo = ReportRepository(session)
-    report = await repo.get_report_with_items(report_id)
-
-    if not report:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Report {report_id} not found",
-        )
-
-    # ORM delete so the items relationship cascades.
-    await session.delete(report)
-    await session.commit()

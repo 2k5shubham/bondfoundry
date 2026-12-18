@@ -224,12 +224,10 @@ DELETE FROM reports WHERE created_at < NOW() - INTERVAL '30 days';
 If an EOD run produces incorrect results:
 
 1. Identify affected reports by date range
-2. Delete incorrect reports:
-   ```bash
-   curl -X DELETE http://localhost:8000/api/v1/reports/123
-   ```
-3. Fix underlying data (curves, instruments)
-4. Re-run EOD with `force_recalculate: true`
+2. Fix underlying data (curves, instruments)
+3. Re-run EOD with `force_recalculate: true`. The new report is the latest one for that
+   portfolio and date, so it supersedes the incorrect one. The REST API has no delete
+   route for reports; remove old rows with the retention SQL above if you need to.
 
 ## Alerts and Notifications
 

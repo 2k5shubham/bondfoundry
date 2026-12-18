@@ -407,7 +407,9 @@ class TestReportRepository:
         mock_result.scalars.return_value.all.return_value = [sample_report]
         mock_session.execute.return_value = mock_result
 
-        result = await repo.get_by_portfolio_and_date("PORT001", date(2024, 1, 15))
+        result = await repo.get_by_portfolio_and_date(
+            "PORT001", date(2024, 1, 15), tenant_id="tenant-a"
+        )
 
         assert len(result) == 1
 
@@ -419,7 +421,7 @@ class TestReportRepository:
         mock_result.scalars.return_value.all.return_value = [sample_report]
         mock_session.execute.return_value = mock_result
 
-        result = await repo.get_reports_by_status("completed")
+        result = await repo.get_reports_by_status("completed", tenant_id="tenant-a")
 
         assert len(result) == 1
 

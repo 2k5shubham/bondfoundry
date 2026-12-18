@@ -13,6 +13,17 @@ Notable changes to BondFoundry. The format follows
   `settlement_date`, they settle one business day earlier and carry one day less of
   accrued interest ([#122](https://github.com/esploro-group/bondfoundry/issues/122)).
 
+### Security
+
+- The reports and positions REST endpoints are now scoped to the caller's tenant and
+  portfolio role ([#3](https://github.com/esploro-group/bondfoundry/issues/3)). Reading or
+  listing another tenant's report, or naming another tenant's portfolio, returns 404.
+  Endpoints that name a portfolio need the viewer role on it to read, and the trader role to
+  run an EOD valuation, scenario or shift ladder; without a grant they return 403.
+  `DELETE /api/v1/reports/{id}` is removed: it deleted any tenant's report without a role
+  check or an audit row. EOD, scenario and shift-ladder runs now record the portfolio's
+  tenant on the report they write; before, they failed on the `reports.tenant_id` column.
+
 ## [0.3.0] - Unreleased (not yet tagged)
 
 ### Added
