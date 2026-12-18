@@ -5,7 +5,7 @@ Notable changes to BondFoundry. The format follows
 
 ## [Unreleased]
 
-## [0.3.0]
+## [0.3.0] - Unreleased (not yet tagged)
 
 ### Added
 
