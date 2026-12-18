@@ -1,10 +1,15 @@
-"""Position API router."""
+"""Position API router.
+
+Every route reads only the caller's tenant and requires at least the viewer
+role on the portfolio it names.
+"""
 
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from ...auth import ActorDep
+from ...auth import ActorDep, authorize_portfolio
+from ...models import PortfolioRole
 from ...schemas import (
     ErrorResponse,
     PaginatedResponse,
@@ -38,6 +43,7 @@ async def list_positions(
     pagination: PaginationParams = Depends(),
 ) -> PaginatedResponse[PositionResponse]:
     """List positions with filtering."""
+    await authorize_portfolio(repository.session, actor, filters.portfolio_id, PortfolioRole.VIEWER)
 
     if filters.active_only:
         as_of_date = filters.as_of or await _get_latest_date(
@@ -89,6 +95,7 @@ async def get_position_summary(
     as_of: str = Query(default=None, description="Position date (YYYY-MM-DD)"),
 ) -> PositionSummary:
     """Get position summary for a portfolio."""
+    await authorize_portfolio(repository.session, actor, portfolio_id, PortfolioRole.VIEWER)
 
     from datetime import date as date_class
 
@@ -140,6 +147,7 @@ async def get_position(
     as_of: str = Query(default=None, description="Position date (YYYY-MM-DD)"),
 ) -> PositionResponse:
     """Get a specific position."""
+    await authorize_portfolio(repository.session, actor, portfolio_id, PortfolioRole.VIEWER)
 
     from datetime import date as date_class
 
@@ -183,6 +191,7 @@ async def get_position_history(
     end_date: str = Query(description="End date (YYYY-MM-DD)"),
 ) -> list[PositionResponse]:
     """Get position history for an instrument."""
+    await authorize_portfolio(repository.session, actor, portfolio_id, PortfolioRole.VIEWER)
 
     from datetime import date as date_class
 

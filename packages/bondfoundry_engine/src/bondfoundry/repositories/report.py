@@ -17,20 +17,30 @@ class ReportRepository(BaseRepository[Report]):
     def __init__(self, session: AsyncSession):
         super().__init__(session, Report)
 
-    async def get_report_with_items(self, report_id: int) -> Report | None:
-        """Get report with all items loaded."""
+    async def get_report_with_items(self, report_id: int, *, tenant_id: str) -> Report | None:
+        """Get report with all items loaded; ``None`` when it belongs to another tenant."""
         result = await self.session.execute(
             select(self.model)
             .options(selectinload(self.model.items))
-            .where(self.model.id == report_id)
+            .where(self.model.id == report_id, self.model.tenant_id == tenant_id)
         )
         return result.scalar_one_or_none()
 
     async def get_by_portfolio_and_date(
-        self, portfolio_id: str, as_of: date, report_type: str | None = None, limit: int = 10
+        self,
+        portfolio_id: str,
+        as_of: date,
+        report_type: str | None = None,
+        limit: int = 10,
+        *,
+        tenant_id: str,
     ) -> list[Report]:
-        """Get reports for a portfolio and date."""
-        conditions = [self.model.portfolio_id == portfolio_id, self.model.as_of == as_of]
+        """Get reports for a portfolio and date in ``tenant_id``."""
+        conditions = [
+            self.model.tenant_id == tenant_id,
+            self.model.portfolio_id == portfolio_id,
+            self.model.as_of == as_of,
+        ]
 
         if report_type:
             conditions.append(self.model.type == report_type)
@@ -45,10 +55,16 @@ class ReportRepository(BaseRepository[Report]):
         return list(result.scalars().all())
 
     async def get_latest_report(
-        self, portfolio_id: str, report_type: str, up_to_date: date | None = None
+        self,
+        portfolio_id: str,
+        report_type: str,
+        up_to_date: date | None = None,
+        *,
+        tenant_id: str,
     ) -> Report | None:
-        """Get latest report of a specific type for a portfolio."""
+        """Get latest report of a specific type for a portfolio in ``tenant_id``."""
         conditions = [
+            self.model.tenant_id == tenant_id,
             self.model.portfolio_id == portfolio_id,
             self.model.type == report_type,
             self.model.status == "completed",
@@ -66,11 +82,13 @@ class ReportRepository(BaseRepository[Report]):
         )
         return result.scalar_one_or_none()
 
-    async def get_reports_by_status(self, status: str, limit: int = 100) -> list[Report]:
-        """Get reports by status."""
+    async def get_reports_by_status(
+        self, status: str, limit: int = 100, *, tenant_id: str
+    ) -> list[Report]:
+        """Get reports in ``tenant_id`` by status."""
         result = await self.session.execute(
             select(self.model)
-            .where(self.model.status == status)
+            .where(self.model.status == status, self.model.tenant_id == tenant_id)
             .order_by(desc(self.model.created_at))
             .limit(limit)
         )

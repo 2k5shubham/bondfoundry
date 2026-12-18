@@ -5,6 +5,7 @@ from .deps import (
     AuthenticatedActor,
     PortfolioDep,
     TenantDep,
+    authorize_portfolio,
     require_portfolio,
 )
 
@@ -13,5 +14,6 @@ __all__ = [
     "AuthenticatedActor",
     "PortfolioDep",
     "TenantDep",
+    "authorize_portfolio",
     "require_portfolio",
 ]

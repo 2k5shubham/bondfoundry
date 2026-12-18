@@ -207,10 +207,50 @@ async def get_portfolio_role(
 
 PortfolioDep = Annotated[tuple[str | None, str | None], Depends(get_portfolio_role)]
 
+_ROLE_RANK = {"viewer": 0, "trader": 1, "manager": 2}
+
+
+async def authorize_portfolio(
+    session: AsyncSession,
+    actor: AuthenticatedActor,
+    portfolio_id: str,
+    min_role: PortfolioRole,
+) -> PortfolioRole:
+    """Check ``actor`` holds at least ``min_role`` on ``portfolio_id`` and return the role.
+
+    For a portfolio id that arrives in a path or body rather than the
+    ``portfolio`` query parameter. A portfolio outside the actor's tenant
+    gets 404, the same as one that does not exist; no grant or a lower
+    role gets 403.
+    """
+    pf_id = (
+        await session.execute(
+            select(Portfolio.id).where(
+                Portfolio.id == portfolio_id, Portfolio.tenant_id == actor.tenant_id
+            )
+        )
+    ).scalar_one_or_none()
+    if pf_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Portfolio {portfolio_id} not found"
+        )
+    role = (
+        await session.execute(
+            select(ActorPortfolioAccess.role).where(
+                ActorPortfolioAccess.actor_id == actor.id,
+                ActorPortfolioAccess.portfolio_id == pf_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if role is None:
+        raise _forbidden(f"actor lacks access to portfolio {pf_id!r}")
+    if _ROLE_RANK[role.value] < _ROLE_RANK[min_role.value]:
+        raise _forbidden(f"role {role.value} insufficient (need {min_role.value} or higher)")
+    return role
+
 
 def require_portfolio(min_role: PortfolioRole) -> object:
     """Build a FastAPI dependency that requires ``min_role`` on the portfolio."""
-    rank = {"viewer": 0, "trader": 1, "manager": 2}
 
     async def _dep(portfolio: PortfolioDep) -> tuple[str, str]:
         pid, role = portfolio
@@ -219,7 +259,7 @@ def require_portfolio(min_role: PortfolioRole) -> object:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="portfolio query param required",
             )
-        if rank[role] < rank[min_role.value]:
+        if _ROLE_RANK[role] < _ROLE_RANK[min_role.value]:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"role {role} insufficient (need {min_role.value} or higher)",

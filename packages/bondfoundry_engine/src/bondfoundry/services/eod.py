@@ -5,11 +5,12 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..domain.entities import ScenarioShift, YieldCurve
 from ..engines import BondPricingEngine, BondRiskEngine, CashflowEngine
-from ..models import Position, Report, ReportItem
+from ..models import Portfolio, Position, Report, ReportItem
 from ..models.report import ReportStatus, ReportType
 from ..repositories import (
     CurveRepository,
@@ -85,6 +86,8 @@ class EODWorkflowService:
         as_of: date,
         position_date: date | None = None,
         force_recalculate: bool = False,
+        *,
+        tenant_id: str | None = None,
     ) -> EODResult:
         """Run end-of-day valuation for a portfolio.
 
@@ -93,22 +96,25 @@ class EODWorkflowService:
             as_of: Valuation date
             position_date: Position snapshot date (defaults to as_of)
             force_recalculate: Whether to recalculate if report exists
+            tenant_id: Tenant that owns the portfolio; looked up when omitted
 
         Returns:
             EODResult with valuation summary
         """
         position_date = position_date or as_of
+        tenant_id = await self._tenant_for(portfolio_id, tenant_id)
 
         # Check for existing report
         if not force_recalculate:
             existing = await self.report_repo.get_latest_report(
-                portfolio_id, ReportType.EOD.value, as_of
+                portfolio_id, ReportType.EOD.value, as_of, tenant_id=tenant_id
             )
             if existing and existing.as_of == as_of:
                 return self._build_eod_result_from_report(existing)
 
         # Create pending report
         report = await self.report_repo.create(
+            tenant_id=tenant_id,
             portfolio_id=portfolio_id,
             as_of=as_of,
             type=ReportType.EOD,
@@ -116,7 +122,9 @@ class EODWorkflowService:
         )
 
         # Get positions
-        positions = await self.position_repo.get_active_positions(portfolio_id, position_date)
+        positions = await self.position_repo.get_active_positions(
+            portfolio_id, position_date, tenant_id=tenant_id
+        )
 
         if not positions:
             report.status = ReportStatus.COMPLETED
@@ -191,6 +199,8 @@ class EODWorkflowService:
         magnitude_bp: int = 100,
         position_date: date | None = None,
         custom_shifts: dict | None = None,
+        *,
+        tenant_id: str | None = None,
     ) -> ScenarioResult:
         """Run scenario analysis on a portfolio.
 
@@ -201,11 +211,13 @@ class EODWorkflowService:
             magnitude_bp: Shift magnitude in basis points
             position_date: Position snapshot date
             custom_shifts: Custom term-specific shifts
+            tenant_id: Tenant that owns the portfolio; looked up when omitted
 
         Returns:
             ScenarioResult with P&L summary
         """
         position_date = position_date or as_of
+        tenant_id = await self._tenant_for(portfolio_id, tenant_id)
         scenario_name = f"{shift_type} {magnitude_bp:+d}bp"
 
         # Create scenario shift
@@ -222,6 +234,7 @@ class EODWorkflowService:
 
         # Create report
         report = await self.report_repo.create(
+            tenant_id=tenant_id,
             portfolio_id=portfolio_id,
             as_of=as_of,
             type=ReportType.SCENARIO,
@@ -234,7 +247,9 @@ class EODWorkflowService:
         )
 
         # Get positions
-        positions = await self.position_repo.get_active_positions(portfolio_id, position_date)
+        positions = await self.position_repo.get_active_positions(
+            portfolio_id, position_date, tenant_id=tenant_id
+        )
 
         if not positions:
             report.status = ReportStatus.COMPLETED
@@ -305,6 +320,8 @@ class EODWorkflowService:
         as_of: date,
         shifts_bp: list[int] | None = None,
         position_date: date | None = None,
+        *,
+        tenant_id: str | None = None,
     ) -> dict:
         """Run shift ladder analysis on a portfolio.
 
@@ -313,12 +330,14 @@ class EODWorkflowService:
             as_of: Valuation date
             shifts_bp: List of shifts in basis points
             position_date: Position snapshot date
+            tenant_id: Tenant that owns the portfolio; looked up when omitted
 
         Returns:
             Dictionary with shift ladder results
         """
         shifts_bp = shifts_bp or [-100, -50, -25, -10, 10, 25, 50, 100]
         position_date = position_date or as_of
+        tenant_id = await self._tenant_for(portfolio_id, tenant_id)
 
         results = {}
         for shift_bp in shifts_bp:
@@ -328,6 +347,7 @@ class EODWorkflowService:
                 shift_type="parallel",
                 magnitude_bp=shift_bp,
                 position_date=position_date,
+                tenant_id=tenant_id,
             )
             results[shift_bp] = {
                 "pnl": str(scenario.total_pnl),
@@ -339,6 +359,19 @@ class EODWorkflowService:
             "as_of": as_of.isoformat(),
             "ladder": results,
         }
+
+    async def _tenant_for(self, portfolio_id: str, tenant_id: str | None) -> str:
+        """Return ``tenant_id``, or the owning tenant of ``portfolio_id`` when not given."""
+        if tenant_id is not None:
+            return tenant_id
+        owner = (
+            await self.session.execute(
+                select(Portfolio.tenant_id).where(Portfolio.id == portfolio_id)
+            )
+        ).scalar_one_or_none()
+        if owner is None:
+            raise ValueError(f"Portfolio {portfolio_id} not found")
+        return owner
 
     async def _value_position(self, position: Position, as_of: date) -> dict:
         """Value a single position.
