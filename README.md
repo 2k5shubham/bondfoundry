@@ -154,9 +154,7 @@ are unit-tested but that no server calls yet: the argument-schema check and prom
 firewall (AIR-PREV-19), PII redaction, the credential scrubber, the MCP supply-chain
 allowlist, rate limits, model pinning, citations, multi-agent isolation, the agent-side
 least-privilege filter and the agent-state hash chain. Wiring them in is tracked in
-[#2](https://github.com/esploro-group/bondfoundry/issues/2). The eval case ids the mapping
-cites do not match the eval batteries yet
-([#7](https://github.com/esploro-group/bondfoundry/issues/7)), and over HTTP the governed
+[#2](https://github.com/esploro-group/bondfoundry/issues/2). Over HTTP the governed
 server does not authenticate the caller
 ([#1](https://github.com/esploro-group/bondfoundry/issues/1)).
 

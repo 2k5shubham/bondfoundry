@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+from typing import Any
+
+import yaml
 from bondfoundry_finos.cross_framework import (
     CROSS_FRAMEWORK_REFS,
     all_frameworks,
@@ -11,6 +16,37 @@ from bondfoundry_finos.mapping import MAPPING, STATUSES, render_json, render_mar
 from bondfoundry_finos.submission import render_mitigation
 from bondfoundry_finos.submission.render import MITIGATIONS
 from bondfoundry_policy import AIRMitigationId, AIRRiskId
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+BATTERIES = REPO_ROOT / "packages" / "bondfoundry_eval" / "src" / "bondfoundry_eval" / "batteries"
+_PY_REF = re.compile(r"[\w./*-]+\.py")
+
+
+def _battery_cases() -> dict[str, dict[str, Any]]:
+    cases: dict[str, dict[str, Any]] = {}
+    paths = sorted(BATTERIES.glob("*.yaml"))
+    assert paths, f"no eval batteries found under {BATTERIES}"
+    for path in paths:
+        for case in yaml.safe_load(path.read_text(encoding="utf-8"))["cases"]:
+            cases[case["id"]] = case
+    return cases
+
+
+def _resolve(ref: str, package: Path | None) -> list[Path]:
+    """Resolve a ``.py`` reference from a ``primitive`` string to files on disk.
+
+    ``packages/<pkg>/.../<rest>`` matches ``<rest>`` anywhere under ``packages/<pkg>``. A
+    reference without the ``packages/`` prefix (``prompt_firewall.py``) is looked up in the
+    package named by the previous full path in the same string.
+    """
+    if ref.startswith("packages/"):
+        if "/.../" in ref:
+            head, rest = ref.split("/.../", 1)
+            return sorted((REPO_ROOT / head).glob(f"**/{rest}"))
+        return sorted(REPO_ROOT.glob(ref))
+    if package is None:
+        return []
+    return sorted(package.glob(f"**/{ref}"))
 
 
 def test_every_air_risk_has_a_mapping_row() -> None:
@@ -103,3 +139,49 @@ def test_submission_renders_finos_template_shape() -> None:
 
 def test_submission_proposes_at_least_8_mitigations() -> None:
     assert len(MITIGATIONS) >= 8
+
+
+def test_every_mapped_eval_case_exists_in_the_batteries() -> None:
+    cases = _battery_cases()
+    for row in MAPPING:
+        for case_id in row.eval_cases:
+            assert case_id in cases, (
+                f"{row.air_id}: eval case {case_id!r} is not a case id in {BATTERIES}"
+            )
+
+
+def test_every_mapped_eval_case_tags_the_rows_aigf_id() -> None:
+    cases = _battery_cases()
+    for row in MAPPING:
+        for case_id in row.eval_cases:
+            ref = cases[case_id].get("framework_ref") or {}
+            tagged = set(ref.get("risks_addressed", [])) | set(ref.get("controls", []))
+            assert row.air_id in tagged, (
+                f"{row.air_id}: eval case {case_id!r} does not carry {row.air_id} in its "
+                f"framework_ref (it carries {sorted(tagged)})"
+            )
+
+
+def test_every_primitive_file_exists() -> None:
+    for row in MAPPING:
+        package: Path | None = None
+        for ref in _PY_REF.findall(row.primitive):
+            if ref.startswith("packages/"):
+                package = REPO_ROOT.joinpath(*ref.split("/")[:2])
+            assert _resolve(ref, package), f"{row.air_id}: {ref!r} in primitive does not exist"
+
+
+def test_primitive_check_rejects_a_missing_file() -> None:
+    assert not _resolve("packages/bondfoundry_engine/.../governance/fairness.py", None)
+    engine = REPO_ROOT / "packages" / "bondfoundry_engine"
+    assert _resolve("packages/bondfoundry_engine/.../mcp_server/schema.py", None)
+    assert _resolve("prompt_firewall.py", engine)
+    assert not _resolve("no_such_module.py", engine)
+
+
+def test_rows_without_code_or_eval_cases_say_so() -> None:
+    for row in MAPPING:
+        if not _PY_REF.search(row.primitive):
+            assert row.status == "missing", f"{row.air_id} cites no file but is {row.status!r}"
+        if not row.eval_cases:
+            assert "eval case" in row.status_note, f"{row.air_id} has no eval case and no note"
