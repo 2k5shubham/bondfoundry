@@ -13,7 +13,7 @@ BondFoundry is an unofficial, partial implementation of the [FINOS AI Governance
 | Every v2.0 risk and agentic mitigation has a mapping row | Yes (29 rows) |
 | Rows whose cited code runs in a shipped server or CLI | 6 wired, 7 partial |
 | Rows whose cited module exists but is not called yet | 15 ([#2](https://github.com/esploro-group/bondfoundry/issues/2)) |
-| Rows citing code that does not exist | 1 (`governance/fairness.py`, [#7](https://github.com/esploro-group/bondfoundry/issues/7)) |
+| Rows with no code behind them | 1 (fairness slicing, AIR-OP-16) |
 | v2.0 agentic mitigations running | AIR-DET-21 wired, AIR-PREV-18 partial; AIR-PREV-19, -20, -22, -23 not wired |
 | AIR-DET-21 Tier 3 (hash-chained, tamper-evident audit log) | Wired |
 | Cross-framework refs (NIST AI RMF / NIST 800-53r5 / EU AI Act / ISO 42001 / SR 11-7 / OWASP / FFIEC / MAS) | Rendered from code |

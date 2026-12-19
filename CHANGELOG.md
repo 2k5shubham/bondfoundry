@@ -22,6 +22,15 @@ Notable changes to BondFoundry. The format follows
 
 ### Fixed
 
+- FINOS AIGF mapping (`bondfoundry_finos/mapping.py`, rendered to
+  `documentation/for-finos/aigf-mapping.md`): every row now cites real eval case ids from
+  the batteries (for example `pol-032`, `rob-001`) in place of 32 ids that did not exist,
+  and each cited case carries the row's AIGF id in its `framework_ref`. AIR-OP-14 cites no
+  case and says why. The AIR-OP-16 fairness row no longer cites the non-existent
+  `governance/fairness.py` and says there is no code behind it; the append-only audit and
+  approvals rows now name their real files. New tests in `test_mapping.py` fail if a mapped
+  case id or primitive file does not exist
+  ([#7](https://github.com/esploro-group/bondfoundry/issues/7)).
 - Agent role prompts (`packages/bondfoundry_agent/src/bondfoundry_agent/skills/*.md`): remove
   references to unimplemented `flag_exception` tool and non-existent `bondfoundry://` URIs,
   explicitly mark unwired roles (`credit_risk_analyst.md`, `mnpi_compliance_reviewer.md`,
