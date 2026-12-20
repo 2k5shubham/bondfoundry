@@ -22,6 +22,16 @@ Notable changes to BondFoundry. The format follows
 
 ### Fixed
 
+- FIX acceptor (`bondfoundry_fix/order_router.py`): orders now reach the governed
+  `create_trade` tool. The router posted plain JSON to `/tools/call`, which the engine
+  does not serve, and treated an unrecognised 200 as accepted. It now speaks MCP
+  streamable HTTP at `/mcp` (`BONDFOUNDRY_MCP_URL`, default `http://localhost:8001/mcp`),
+  reads the booked trade, signed approval envelope or policy denial from the tool result,
+  and rejects the order on any transport, protocol or unrecognised response. Approval
+  resolution calls the agent service's `POST /approvals/{id}/resolve`
+  (`BONDFOUNDRY_FIX_APPROVALS_URL`, default `http://localhost:9000`). New tests run the
+  router against the governed server and the agent service in-process
+  ([#6](https://github.com/esploro-group/bondfoundry/issues/6)).
 - FINOS AIGF mapping (`bondfoundry_finos/mapping.py`, rendered to
   `documentation/for-finos/aigf-mapping.md`): every row now cites real eval case ids from
   the batteries (for example `pol-032`, `rob-001`) in place of 32 ids that did not exist,
@@ -93,6 +103,16 @@ Notable changes to BondFoundry. The format follows
 
 ### Fixed
 
+- FIX acceptor (`bondfoundry_fix/order_router.py`): orders now reach the governed
+  `create_trade` tool. The router posted plain JSON to `/tools/call`, which the engine
+  does not serve, and treated an unrecognised 200 as accepted. It now speaks MCP
+  streamable HTTP at `/mcp` (`BONDFOUNDRY_MCP_URL`, default `http://localhost:8001/mcp`),
+  reads the booked trade, signed approval envelope or policy denial from the tool result,
+  and rejects the order on any transport, protocol or unrecognised response. Approval
+  resolution calls the agent service's `POST /approvals/{id}/resolve`
+  (`BONDFOUNDRY_FIX_APPROVALS_URL`, default `http://localhost:9000`). New tests run the
+  router against the governed server and the agent service in-process
+  ([#6](https://github.com/esploro-group/bondfoundry/issues/6)).
 - `bondfoundry-engine` now depends on `sqlalchemy[asyncio]`, so an unlocked install
   (`uv tool install`, `pip`) that resolves SQLAlchemy 2.1 gets `greenlet` and
   `bondfoundry-mcp` starts.

@@ -66,6 +66,18 @@ boundary.
 
 ## Outbound flow
 
+The router calls `create_trade` over MCP streamable HTTP at
+`BONDFOUNDRY_MCP_URL` (default `http://localhost:8001/mcp`): an
+`initialize` handshake, then a JSON-RPC `tools/call`. It sends the
+session's identity in the `X-Actor-Id` and `X-Tenant-Id` headers, the
+only identity the server reads. Approvals are resolved on the agent
+service (`POST /approvals/{id}/resolve` under
+`BONDFOUNDRY_FIX_APPROVALS_URL`, default `http://localhost:9000`).
+
+The router fails closed: if the server can't be reached, returns an HTTP
+or protocol error, or answers in a shape the router doesn't recognise,
+the order is rejected.
+
 For an order under materiality, the gateway answers with one
 `ExecutionReport (ExecType=F, OrdStatus=Filled)` after the engine
 books the trade.
@@ -77,6 +89,11 @@ For an order above materiality:
 2. The approval shows up in the operator workspace alongside agent-proposed approvals.
 3. When the approval resolves, the gateway emits the second
    `ExecutionReport` — `OrdStatus=Filled` or `OrdStatus=Rejected`.
+
+Steps 2 and 3 are not wired up yet. The engine returns a signed
+approval envelope without an `approval_id`, and FIX orders are not
+added to the agent's approval queue, so the second `ExecutionReport`
+is never sent.
 
 The HITL flowback uses the same hash-chained audit trail as agent
 flows; an evidence-pack covering both surfaces them under a unified
@@ -111,7 +128,7 @@ Every FIX-sourced trade creates an audit row with:
 - `actor_id = engine:fix:<SenderCompID>`
 - `actor_kind = engine`
 - `tool = create_trade`
-- `correlation_id = fix-<ClOrdID>`
+- `rationale = FIX order <ClOrdID> from <SenderCompID>`
 - `framework_ref.evidence_class = approval` (T2/T3) or `decision` (T1)
 
 You can join FIX traffic to the audit chain with a single query:
@@ -119,7 +136,7 @@ You can join FIX traffic to the audit chain with a single query:
 ```sql
 SELECT audit.id, audit.actor_id, audit.tool, audit.notional_usd, audit.framework_ref
 FROM audit_events audit
-WHERE audit.correlation_id LIKE 'fix-%'
+WHERE audit.actor_id LIKE 'engine:fix:%'
 ORDER BY audit.ts DESC;
 ```
 
@@ -127,7 +144,8 @@ ORDER BY audit.ts DESC;
 
 ```bash
 # Direct
-BONDFOUNDRY_MCP_URL=http://localhost:9000 \
+BONDFOUNDRY_MCP_URL=http://localhost:8001/mcp \
+BONDFOUNDRY_FIX_APPROVALS_URL=http://localhost:9000 \
 BONDFOUNDRY_FIX_SESSIONS=config/fix-sessions.yaml \
 uv run bondfoundry-fix-acceptor
 
