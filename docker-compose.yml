@@ -167,6 +167,7 @@ services:
         required: false
     environment:
       BONDFOUNDRY_MCP_URL: http://engine-mcp:8001/mcp
+      BONDFOUNDRY_FIX_APPROVALS_URL: http://agent:9000
       BONDFOUNDRY_FIX_HOST: 0.0.0.0
       BONDFOUNDRY_FIX_PORT: "9876"
       BONDFOUNDRY_FIX_SESSIONS: /app/config/fix-sessions.yaml

@@ -1,25 +1,55 @@
 """Translate validated ``NewOrderSingle`` messages into MCP ``create_trade`` calls.
 
-The router is the FIX equivalent of the agent loop: it owns the HTTP
-client, attaches the actor headers, and translates ``RequireHumanApproval``
-responses into FIX ``ExecutionReport(PendingNew)`` flowback.
+The router is the FIX equivalent of the agent loop. It books orders by
+calling the governed engine's ``create_trade`` tool over MCP streamable
+HTTP (the server's ``/mcp`` endpoint, JSON-RPC ``initialize`` then
+``tools/call``), with the FIX session's identity in the two headers the
+server trusts: ``X-Actor-Id`` and ``X-Tenant-Id``.
 
-Above-materiality orders are returned as ``RouterDecision.pending`` with
-the approval envelope embedded. The acceptor surfaces those as
-``ExecutionReport(PendingNew)`` and later flips to ``ExecutionReport(Filled)``
-or ``ExecutionReport(Rejected)`` when the approval resolves.
+``create_trade`` answers in one of three shapes, which map to a
+:class:`RouterDecision`:
+
+- the booked trade row (``{"id": ..., "isin": ..., ...}``) -> Allow, booked;
+- a signed approval envelope (``{"requires_human_approval": true, ...}``)
+  -> RequireHumanApproval / RequireDualHumanApproval, pending;
+- a tool error carrying the policy reason -> Deny, rejected.
+
+Anything else (transport failure, HTTP error, protocol error, a result
+of unknown shape) rejects the order. The router never reports an order
+as accepted unless the server said so in a shape it recognises.
+
+Approval resolution goes to the agent service's
+``POST /approvals/{id}/resolve`` endpoint, which owns the approval queue
+and replays the original tool call as the approving human.
 """
 
 from __future__ import annotations
 
+import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from decimal import Decimal
+from datetime import date
 from typing import Any
 
+import anyio
 import httpx
+from mcp.client.streamable_http import streamable_http_client
+from mcp.types import CallToolResult, TextContent
+
+from mcp import ClientSession
 
 from .fields import ParsedNewOrder
 from .session_mapping import FixSession
+
+DEFAULT_MCP_URL = "http://localhost:8001/mcp"
+DEFAULT_APPROVALS_URL = "http://localhost:9000"
+
+HttpClientFactory = Callable[[dict[str, str]], httpx.AsyncClient]
+
+_APPROVAL_DECISIONS = {
+    False: "RequireHumanApproval",
+    True: "RequireDualHumanApproval",
+}
 
 
 @dataclass(frozen=True)
@@ -32,24 +62,126 @@ class RouterDecision:
     approval_envelope: dict[str, Any] | None = None
     reject_reason: str | None = None
     raw_response: dict[str, Any] = field(default_factory=dict)
+    # Allow / RequireHumanApproval / RequireDualHumanApproval / Deny, or
+    # None when the server was not reached or its answer was not understood.
+    decision: str | None = None
+
+
+def _reject(reason: str, *, decision: str | None = None, raw: Any = None) -> RouterDecision:
+    return RouterDecision(
+        accepted=False,
+        pending=False,
+        reject_reason=reason,
+        raw_response=raw if isinstance(raw, dict) else {},
+        decision=decision,
+    )
+
+
+def _fix_date_to_iso(value: str | None) -> str | None:
+    """``YYYYMMDD[-HH:MM:SS]`` (FIX UTCTimestamp / LocalMktDate) -> ``YYYY-MM-DD``."""
+    if not value or len(value) < 8:
+        return None
+    try:
+        return date(int(value[0:4]), int(value[4:6]), int(value[6:8])).isoformat()
+    except ValueError:
+        return None
+
+
+def _error_text(exc: BaseException) -> str:
+    if isinstance(exc, BaseExceptionGroup):
+        return "; ".join(_error_text(e) for e in exc.exceptions)
+    return str(exc) or type(exc).__name__
+
+
+def _result_payload(result: CallToolResult) -> dict[str, Any] | None:
+    """The dict a governed tool returned, from structured content or JSON text."""
+    if isinstance(result.structuredContent, dict):
+        return result.structuredContent
+    for item in result.content:
+        if isinstance(item, TextContent):
+            try:
+                decoded = json.loads(item.text)
+            except ValueError:
+                return None
+            return decoded if isinstance(decoded, dict) else None
+    return None
+
+
+def _result_text(result: CallToolResult) -> str:
+    return "\n".join(c.text for c in result.content if isinstance(c, TextContent))
+
+
+def decision_from_tool_payload(payload: dict[str, Any]) -> RouterDecision:
+    """Map a ``create_trade`` result dict to a :class:`RouterDecision`.
+
+    Recognises only the two success shapes the governed tool returns; any
+    other dict is rejected.
+    """
+    if payload.get("requires_human_approval") is True:
+        if not isinstance(payload.get("sig"), str):
+            return _reject("approval envelope is not signed", raw=payload)
+        dual = payload.get("requires_two_approvers") is True
+        return RouterDecision(
+            accepted=True,
+            pending=True,
+            approval_envelope=payload,
+            raw_response=payload,
+            decision=_APPROVAL_DECISIONS[dual],
+        )
+    trade_id = payload.get("id")
+    if trade_id is not None and not isinstance(trade_id, bool):
+        return RouterDecision(
+            accepted=True,
+            pending=False,
+            booked_trade_id=str(trade_id),
+            raw_response=payload,
+            decision="Allow",
+        )
+    return _reject("unrecognised create_trade result", raw=payload)
 
 
 class OrderRouter:
-    """Owns the MCP HTTP client + attaches per-session actor headers."""
+    """Books FIX orders through the governed ``create_trade`` MCP tool.
+
+    ``mcp_url`` is the governed engine's streamable HTTP endpoint (ends in
+    ``/mcp``). ``approvals_url`` is the agent service base URL that serves
+    ``/approvals/*``. ``http_client_factory`` builds the HTTP client for
+    each call from the identity headers; tests inject one backed by an
+    in-process ASGI app.
+    """
 
     def __init__(
         self,
         *,
-        mcp_url: str,
-        client: httpx.AsyncClient | None = None,
+        mcp_url: str = DEFAULT_MCP_URL,
+        approvals_url: str = DEFAULT_APPROVALS_URL,
+        timeout: float = 30.0,
+        http_client_factory: HttpClientFactory | None = None,
         envelope_secret: str | None = None,
     ) -> None:
         self._mcp_url = mcp_url.rstrip("/")
-        self._client = client or httpx.AsyncClient(timeout=30.0)
+        self._approvals_url = approvals_url.rstrip("/")
+        self._timeout = timeout
+        self._client_factory = http_client_factory or self._default_client
         self._envelope_secret = envelope_secret
 
+    def _default_client(self, headers: dict[str, str]) -> httpx.AsyncClient:
+        return httpx.AsyncClient(headers=headers, timeout=self._timeout)
+
     async def aclose(self) -> None:
-        await self._client.aclose()
+        """Kept for callers that close the router; clients are per call."""
+
+    async def _call_tool(
+        self, name: str, arguments: dict[str, Any], *, headers: dict[str, str]
+    ) -> CallToolResult:
+        with anyio.fail_after(self._timeout):
+            async with (
+                self._client_factory(headers) as http,
+                streamable_http_client(self._mcp_url, http_client=http) as (read, write, _),
+                ClientSession(read, write) as session,
+            ):
+                await session.initialize()
+                return await session.call_tool(name, arguments)
 
     async def route_new_order(
         self,
@@ -59,88 +191,50 @@ class OrderRouter:
         rationale: str | None = None,
         citations: list[str] | None = None,
     ) -> RouterDecision:
-        """Submit the order as a ``create_trade`` MCP call."""
+        """Submit the order as a ``create_trade`` MCP call.
+
+        ``citations`` is accepted for compatibility; ``create_trade`` has
+        no citations argument, so it is not sent.
+        """
         if "create_trade" not in session.allowed_tools:
-            return RouterDecision(
-                accepted=False,
-                pending=False,
-                reject_reason=(
-                    f"FIX session {session.sender_comp_id} is not allowed to call create_trade"
-                ),
+            return _reject(
+                f"FIX session {session.sender_comp_id} is not allowed to call create_trade"
             )
-        payload = {
-            "tool": "create_trade",
-            "args": {
-                "portfolio_id": session.portfolio_id,
-                "isin": order.isin,
-                "side": order.side,
-                "quantity": str(order.quantity),
-                "price": str(order.price) if order.price is not None else None,
-                "trade_date": order.transact_time[:10] if order.transact_time else "",
-                "client_order_id": order.cl_ord_id,
-                "rationale": rationale
-                or f"FIX order {order.cl_ord_id} from {session.sender_comp_id}",
-                "citations": citations or [f"fix://oms/{session.sender_comp_id}/{order.cl_ord_id}"],
-            },
+        if order.price is None:
+            return _reject("create_trade needs a price; market orders without Price (44)")
+        trade_date = _fix_date_to_iso(order.transact_time)
+        if trade_date is None:
+            return _reject(f"TransactTime (60) {order.transact_time!r} is not a FIX timestamp")
+        args: dict[str, Any] = {
+            "portfolio_id": session.portfolio_id,
+            "isin": order.isin,
+            "side": order.side,
+            "quantity": str(order.quantity),
+            "price": str(order.price),
+            "trade_date": trade_date,
+            "rationale": rationale or f"FIX order {order.cl_ord_id} from {session.sender_comp_id}",
         }
-        headers = {
-            "X-Actor-Id": session.fix_actor_id,
-            "X-Actor-Kind": "engine",
-            "X-Tenant-Id": session.tenant_id,
-            "X-Portfolio-Id": session.portfolio_id,
-            "X-Correlation-Id": f"fix-{order.cl_ord_id}",
-        }
+        settle_date = _fix_date_to_iso(order.settl_date)
+        if settle_date is not None:
+            args["settle_date"] = settle_date
+        headers = {"X-Actor-Id": session.fix_actor_id, "X-Tenant-Id": session.tenant_id}
+
         try:
-            response = await self._client.post(
-                f"{self._mcp_url}/tools/call",
-                json=payload,
-                headers=headers,
-            )
-        except httpx.HTTPError as exc:
-            return RouterDecision(
-                accepted=False,
-                pending=False,
-                reject_reason=f"MCP transport error: {exc!s}",
-            )
+            result = await self._call_tool("create_trade", args, headers=headers)
+        except Exception as exc:  # transport, HTTP status, JSON-RPC or timeout
+            return _reject(f"MCP transport error: {_error_text(exc)}"[:500])
 
-        if response.status_code in (200, 202):
-            body = response.json()
-            decision_type = body.get("decision") or body.get("type")
-            if decision_type in {"RequireHumanApproval", "RequireDualHumanApproval"}:
-                return RouterDecision(
-                    accepted=True,
-                    pending=True,
-                    approval_envelope=body.get("envelope") or body,
-                    raw_response=body,
-                )
-            if decision_type == "Allow":
-                trade_id = body.get("trade_id") or body.get("result", {}).get("trade_id")
-                return RouterDecision(
-                    accepted=True,
-                    pending=False,
-                    booked_trade_id=trade_id,
-                    raw_response=body,
-                )
-            if decision_type == "Deny":
-                return RouterDecision(
-                    accepted=False,
-                    pending=False,
-                    reject_reason=body.get("reason") or "Deny",
-                    raw_response=body,
-                )
-            # Some MCP servers return a thin result body — treat as Allow.
-            return RouterDecision(
-                accepted=True,
-                pending=False,
-                booked_trade_id=body.get("trade_id"),
-                raw_response=body,
+        if result.isError:
+            # The gate's Deny comes back as a tool error with the policy reason.
+            return _reject(
+                _result_text(result) or "create_trade failed",
+                decision="Deny",
+                raw=result.model_dump(mode="json"),
             )
-
-        return RouterDecision(
-            accepted=False,
-            pending=False,
-            reject_reason=f"MCP HTTP {response.status_code}: {response.text[:200]}",
-        )
+        payload = _result_payload(result)
+        if payload is None:
+            return _reject("unrecognised create_trade result", raw=result.model_dump(mode="json"))
+        return decision_from_tool_payload(payload)
 
     async def resolve_approval(
         self,
@@ -149,35 +243,58 @@ class OrderRouter:
         approver_actor_id: str,
         tenant_id: str,
         decision: str = "approve",
+        rationale: str = "Resolved through the FIX approval flow-back",
     ) -> RouterDecision:
-        """Poll / submit approval resolution. Used by the flowback path."""
-        headers = {
-            "X-Actor-Id": approver_actor_id,
-            "X-Actor-Kind": "human",
-            "X-Tenant-Id": tenant_id,
-        }
-        response = await self._client.post(
-            f"{self._mcp_url}/approvals/{approval_id}",
-            json={"decision": decision},
-            headers=headers,
-        )
-        if response.status_code != 200:
-            return RouterDecision(
-                accepted=False,
-                pending=False,
-                reject_reason=f"approval resolution failed: HTTP {response.status_code}",
+        """Approve or reject a pending approval on the agent service.
+
+        Calls ``POST {approvals_url}/approvals/{approval_id}/resolve``. On
+        approve the agent service replays the original tool call as the
+        approving human and returns its result. The agent service only
+        knows approvals in its own queue; an unknown id is a 404 and the
+        order is rejected.
+        """
+        if decision not in ("approve", "reject"):
+            return _reject(f"unknown approval decision {decision!r}")
+        headers = {"X-Actor-Id": approver_actor_id, "X-Tenant-Id": tenant_id}
+        try:
+            async with self._client_factory(headers) as http:
+                response = await http.post(
+                    f"{self._approvals_url}/approvals/{approval_id}/resolve",
+                    json={"action": decision, "rationale": rationale},
+                )
+            body = response.json() if response.status_code == 200 else None
+        except (httpx.HTTPError, ValueError) as exc:
+            return _reject(f"approval resolution failed: {_error_text(exc)}")
+        if not isinstance(body, dict):
+            return _reject(
+                f"approval resolution failed: HTTP {response.status_code}: {response.text[:200]}"
             )
-        body = response.json()
-        return RouterDecision(
-            accepted=body.get("state") == "approved",
-            pending=False,
-            booked_trade_id=body.get("trade_id"),
-            raw_response=body,
-        )
+
+        state = body.get("state")
+        if state == "AWAIT_SECOND":
+            return RouterDecision(
+                accepted=True,
+                pending=True,
+                raw_response=body,
+                decision="RequireDualHumanApproval",
+            )
+        if state == "RESOLVED" and body.get("action") == "rejected":
+            return _reject("approval rejected", decision="Deny", raw=body)
+        result = body.get("result")
+        if state == "RESOLVED" and isinstance(result, dict):
+            outcome = decision_from_tool_payload(result)
+            if outcome.accepted and not outcome.pending:
+                return RouterDecision(
+                    accepted=True,
+                    pending=False,
+                    booked_trade_id=outcome.booked_trade_id,
+                    raw_response=body,
+                    decision="Allow",
+                )
+            text = result.get("text")
+            reason = text if isinstance(text, str) else "approved replay did not book the trade"
+            return _reject(reason, raw=body)
+        return _reject("unrecognised approval resolution response", raw=body)
 
 
-__all__ = ["OrderRouter", "RouterDecision"]
-
-
-# Pre-compute a Decimal zero to satisfy mypy unused-import elimination passes.
-_ZERO = Decimal("0")
+__all__ = ["DEFAULT_APPROVALS_URL", "DEFAULT_MCP_URL", "OrderRouter", "RouterDecision"]

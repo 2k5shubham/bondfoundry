@@ -50,7 +50,7 @@ sessions:
 ```
 
 ```bash
-BONDFOUNDRY_MCP_URL=http://localhost:8001 \
+BONDFOUNDRY_MCP_URL=http://localhost:8001/mcp \
 BONDFOUNDRY_FIX_SESSIONS=config/fix-sessions.yaml \
 bondfoundry-fix-acceptor --host 0.0.0.0 --port 9876
 ```
@@ -116,7 +116,8 @@ from bondfoundry_fix import (
 
 | Variable | Purpose |
 |---|---|
-| `BONDFOUNDRY_MCP_URL` | URL of the engine MCP server. |
+| `BONDFOUNDRY_MCP_URL` | Governed engine MCP endpoint (streamable HTTP). Default `http://localhost:8001/mcp`. |
+| `BONDFOUNDRY_FIX_APPROVALS_URL` | Agent service base URL that serves `/approvals/*`, used to resolve approvals. Default `http://localhost:9000`. |
 | `BONDFOUNDRY_FIX_SESSIONS` | YAML file with session → tenant/portfolio mappings. |
 
 ## Where it fits

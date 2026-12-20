@@ -2,7 +2,8 @@
 
 Spawns a real acceptor on an OS-assigned port, opens a client socket,
 exercises Logon → NewOrderSingle → ExecutionReport (Filled) flow.
-The MCP transport is mocked via httpx so we don't need a live engine.
+The router talks MCP to the governed engine server running in-process
+(``conftest.governed_engine``), so no live engine or database is needed.
 """
 
 from __future__ import annotations
@@ -10,10 +11,10 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager
 
-import httpx
 import simplefix
 from bondfoundry_fix.acceptor import FixAcceptor
 from bondfoundry_fix.fields import (
+    FixExecType,
     FixField,
     FixMsgType,
     FixOrdType,
@@ -61,7 +62,7 @@ def _bad_order() -> simplefix.FixMessage:
 
 
 @asynccontextmanager
-async def _live_acceptor(responder):
+async def _live_acceptor(engine):
     mapping = SessionMapping(
         [
             FixSession(
@@ -73,9 +74,9 @@ async def _live_acceptor(responder):
             ),
         ]
     )
-    transport = httpx.MockTransport(responder)
-    client = httpx.AsyncClient(transport=transport)
-    router = OrderRouter(mcp_url="http://mcp.test", client=client)
+    router = OrderRouter(
+        mcp_url="http://engine.test/mcp", http_client_factory=engine.client_factory()
+    )
     acceptor = FixAcceptor(mapping=mapping, router=router, bind_host="127.0.0.1", bind_port=0)
     await acceptor.start()
     server = acceptor._server
@@ -107,11 +108,8 @@ async def _read_one_message(reader: asyncio.StreamReader) -> simplefix.FixMessag
             return msg
 
 
-async def test_logon_then_new_order_returns_filled():
-    def respond(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"decision": "Allow", "trade_id": "T-42"})
-
-    async with _live_acceptor(respond) as port:
+async def test_logon_then_new_order_returns_filled(governed_engine):
+    async with _live_acceptor(governed_engine) as port:
         reader, writer = await asyncio.open_connection("127.0.0.1", port)
         writer.write(_logon().encode())
         await writer.drain()
@@ -124,17 +122,16 @@ async def test_logon_then_new_order_returns_filled():
         assert exec_report.get(FixField.MsgType).decode("ascii") == FixMsgType.ExecutionReport
         assert exec_report.get(FixField.ClOrdID).decode("ascii") == "C-1"
         text = (exec_report.get(FixField.Text) or b"").decode("ascii")
-        assert "T-42" in text
+        (trade,) = governed_engine.rows
+        assert f"booked trade_id={trade.id}" in text
+        assert exec_report.get(FixField.ExecType).decode("ascii") == FixExecType.Filled
 
         writer.close()
         await writer.wait_closed()
 
 
-async def test_unknown_field_yields_business_reject():
-    def respond(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"decision": "Allow"})
-
-    async with _live_acceptor(respond) as port:
+async def test_unknown_field_yields_business_reject(governed_engine):
+    async with _live_acceptor(governed_engine) as port:
         reader, writer = await asyncio.open_connection("127.0.0.1", port)
         writer.write(_logon().encode())
         await writer.drain()
@@ -149,8 +146,8 @@ async def test_unknown_field_yields_business_reject():
         await writer.wait_closed()
 
 
-async def test_unknown_session_pair_refused():
-    async with _live_acceptor(lambda req: httpx.Response(200, json={"decision": "Allow"})) as port:
+async def test_unknown_session_pair_refused(governed_engine):
+    async with _live_acceptor(governed_engine) as port:
         reader, writer = await asyncio.open_connection("127.0.0.1", port)
         msg = _logon()
         msg.append_pair(FixField.SenderCompID, "UNKNOWN")
