@@ -14,15 +14,30 @@ this repo). Please include:
 - Proof of concept where possible
 - Disclosure window you'd like us to honour (we default to 90 days from acknowledgement)
 
-We respond within 3 business days. Critical findings (RCE, auth bypass,
-audit-log tampering) trigger an emergency release; everything else
-ships in the next regular minor.
+### Response targets
+
+These timelines are best-effort targets (not guarantees), grouped by [CVSS v4](https://www.first.org/cvss/v4.0/) severity:
+
+| Severity (CVSS v4) | Acknowledgement | Triage | Fix or mitigation | Coordinated disclosure |
+| --- | --- | --- | --- | --- |
+| **Critical** (9.0–10.0) | 2 business days | 3 business days | 14 days | Upon fix release (up to 90 days) |
+| **High** (7.0–8.9) | 3 business days | 5 business days | 30 days | Upon fix release (up to 90 days) |
+| **Medium** (4.0–6.9) | 3 business days | 10 business days | 60 days | Next regular minor (up to 90 days) |
+| **Low** (0.1–3.9) | 3 business days | 15 business days | Best effort | Next regular minor |
+
+Please use email or **GitHub private vulnerability reporting** (**Security → Advisories → Report a vulnerability**) rather than opening a public issue.
+
+Security fixes land on `main` as normal commits, and the changelog records each one. With your permission, we credit you there by your GitHub handle. We agree the timing of any public details with you, following the coordinated disclosure targets above.
 
 ## Supported versions
 
-Only the latest minor receives security fixes during alpha. Once we
-cut v1.0 we'll support the latest two minors per the [versioning
-policy](documentation/about/versioning-and-deprecation.md).
+Only the latest minor receives security fixes during alpha. Once we cut v1.0 we'll support the latest two minors per the [versioning policy](documentation/about/versioning-and-deprecation.md).
+
+| Version | Supported | Until |
+| --- | --- | --- |
+| Latest alpha minor (`0.x`) | Yes | Next minor release |
+| Earlier alpha releases | No | End of support on next minor |
+| `>= 1.0` latest two minors | Planned | Superseded by a newer minor |
 
 ## Trust boundary — read this before deploying
 
