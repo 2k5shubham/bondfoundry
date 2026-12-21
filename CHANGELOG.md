@@ -25,6 +25,9 @@ Notable changes to BondFoundry. The format follows
 
 ### Fixed
 
+- The credit-risk-analyst skill's frontmatter now parses as YAML, and the plugin check
+  loads every skill and command frontmatter with `yaml.safe_load`
+  ([#150](https://github.com/esploro-group/bondfoundry/issues/150)).
 - The policy gate's session-aggregate ledger (the running total that stops an order split
   into small trades from avoiding approval) is now kept in Postgres
   (`policy_ledger_entries`, migration `013_policy_ledger`) by the new
