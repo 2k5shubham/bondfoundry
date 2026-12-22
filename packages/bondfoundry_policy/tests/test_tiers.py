@@ -147,3 +147,15 @@ def test_register_tools_conflicting_tier_raises_and_is_isolated() -> None:
     assert same.tier_for("place_order") is Tier.T1
     with pytest.raises(ValueError, match="already registered"):
         updated.register_tools({"place_order": Tier.T2})
+
+
+def test_evaluate_uses_config_tier_even_when_op_context_has_lower_tier() -> None:
+    cfg = _empty_config().register_tools({"place_order": Tier.T2})
+    decision = evaluate(
+        op=OpContext(tool="place_order", tier=Tier.T0, notional_usd=Decimal("2000000")),
+        actor=ActorContext(id="llm:agent", kind="llm", tenant_id="t1", role_for_portfolio="trader"),
+        rationale="submit large order",
+        config=cfg,
+    )
+    assert isinstance(decision, RequireHumanApproval)
+    assert decision.tier_source == "config"

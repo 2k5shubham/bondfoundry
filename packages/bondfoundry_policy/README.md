@@ -40,36 +40,25 @@ uv add bondfoundry-policy
 
 ```python
 from bondfoundry_policy import (
-    evaluate,
-    OpContext,
-    ActorContext,
-    PolicyConfig,
-    Tier,
-    load_policy_config,
+    evaluate, OpContext, ActorContext, PolicyConfig, Tier, load_policy_config,
 )
 
 config = load_policy_config("config/policy.yaml")  # or use a default PolicyConfig
 
 decision = evaluate(
-    op=OpContext(
-        tool="create_trade", tier=Tier.T2, portfolio_id="demo:treasury", notional_usd=2_000_000
-    ),
-    actor=ActorContext(
-        id="human:alice", kind="human", tenant_id="demo", role_for_portfolio="trader"
-    ),
+    op=OpContext(tool="create_trade", tier=Tier.T2,
+                 portfolio_id="demo:treasury", notional_usd=2_000_000),
+    actor=ActorContext(id="human:alice", kind="human", tenant_id="demo",
+                       role_for_portfolio="trader"),
     rationale="Cover EUR maturity 2026-06-15",
     config=config,
 )
 
 match decision:
-    case Allow():
-        proceed()
-    case RequireHumanApproval(clause):
-        surface_approval(clause)
-    case RequireDualHumanApproval(c):
-        surface_dual_approval(c)
-    case Deny(clause):
-        log_violation(clause)
+    case Allow():                       proceed()
+    case RequireHumanApproval(clause):  surface_approval(clause)
+    case RequireDualHumanApproval(c):   surface_dual_approval(c)
+    case Deny(clause):                  log_violation(clause)
 ```
 
 Every `clause` carries the verbatim rule text and a JSON-pointer into the source YAML — exactly what an auditor needs to replay a decision months later.
