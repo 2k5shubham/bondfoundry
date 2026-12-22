@@ -632,6 +632,7 @@ def risk(
     include_key_rate_durations: bool = False,
 ) -> dict[str, Any]:
     """DV01, modified duration, convexity and optional key-rate durations (central differences)."""
+    notional = _finite_decimal("notional", notional)
     curve = build_curve(market, valuation_date, terms.currency)
     v = _Valuer(_pricing_engine, build_instrument(terms, valuation_date), valuation_date, curve)
     pv0 = v.pv(curve)
@@ -714,6 +715,7 @@ def scenario(
     notional: Decimal = Decimal("1000000"),
 ) -> dict[str, Any]:
     """Full-revaluation P&L of a curve shock (parallel / twist / butterfly) on a position."""
+    notional = _finite_decimal("notional", notional)
     curve = build_curve(market, valuation_date, terms.currency)
     v = _Valuer(_pricing_engine, build_instrument(terms, valuation_date), valuation_date, curve)
     shift = ScenarioShift(
@@ -742,6 +744,7 @@ def shift_ladder(
     notional: Decimal = Decimal("1000000"),
 ) -> dict[str, Any]:
     """Full-revaluation P&L across a fan of parallel shifts (default -100..+100bp)."""
+    notional = _finite_decimal("notional", notional)
     curve = build_curve(market, valuation_date, terms.currency)
     v = _Valuer(_pricing_engine, build_instrument(terms, valuation_date), valuation_date, curve)
     pv0 = v.pv(curve)

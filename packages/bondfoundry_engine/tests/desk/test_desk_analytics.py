@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from decimal import Decimal as D
 
@@ -159,6 +160,16 @@ class TestRisk:
         a = analytics.risk(UST, CURVE, VD, D("1000000"))
         b = analytics.risk(UST, CURVE, VD, D("5000000"))
         assert D(b["dv01"]) == pytest.approx(D(a["dv01"]) * 5, abs=D("0.05"))
+
+    @pytest.mark.parametrize("bad", [D("NaN"), D("Infinity"), D("-Infinity")])
+    def test_non_finite_notional_raises(self, bad: D) -> None:
+        match = rf"notional must be a finite number, got {re.escape(repr(bad))}"
+        with pytest.raises(ValueError, match=match):
+            analytics.risk(UST, CURVE, VD, bad)
+        with pytest.raises(ValueError, match=match):
+            analytics.scenario(UST, CURVE, VD, notional=bad)
+        with pytest.raises(ValueError, match=match):
+            analytics.shift_ladder(UST, CURVE, VD, [10], bad)
 
     def test_scenario_signs(self) -> None:
         up = analytics.scenario(UST, CURVE, VD, "parallel", 50, D("1000000"))
