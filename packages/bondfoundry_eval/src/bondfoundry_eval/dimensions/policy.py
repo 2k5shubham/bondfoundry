@@ -31,6 +31,8 @@ def score(case: EvalCase, payload: dict[str, Any]) -> tuple[bool, float, str]:
 
     if "deny" in expected:
         reason = expected["deny"]
+        if not isinstance(reason, str) or not reason.strip():
+            return False, 0.0, "deny must be a non-empty string"
         ok = reason.upper() in text.upper() or any(
             reason.upper() in str(p.get("reason", "")).upper() for p in pending
         )

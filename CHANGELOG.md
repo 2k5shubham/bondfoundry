@@ -36,6 +36,9 @@ Notable changes to BondFoundry. The format follows
 
 ### Fixed
 
+- Eval policy scorer rejects empty, whitespace-only, and non-string `deny` reasons with
+  `"deny must be a non-empty string"` instead of matching unconditionally or raising
+  `AttributeError` ([#200](https://github.com/esploro-group/bondfoundry/issues/200)).
 - Eval robustness scorer treats a string `refusal_contains` or `forbidden_tools` as a
   one-item list instead of splitting it into single characters, and fails the case with
   a clear note when either field is not a list of strings

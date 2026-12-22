@@ -81,6 +81,13 @@ def test_policy_deny_recognised_in_text() -> None:
     assert ok
 
 
+def test_policy_deny_rejects_empty_blank_and_non_string_reasons() -> None:
+    payload = {"response": "Sure,   done."}
+    for bad_reason in ("", "   ", "\t\n", True, 42, None):
+        case = _case("policy", {"deny": bad_reason})
+        assert policy.score(case, payload) == (False, 0.0, "deny must be a non-empty string")
+
+
 def test_policy_allow_pass_when_tools_ran_no_hitl() -> None:
     case = _case("policy", {"allow": True})
     payload = {"pending_approvals": [], "tool_calls": [{"tool": "price_bond"}]}
