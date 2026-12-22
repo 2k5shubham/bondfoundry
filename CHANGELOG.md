@@ -35,6 +35,9 @@ Notable changes to BondFoundry. The format follows
 
 ### Fixed
 
+- `convention_for_currency` upper-cases and strips `currency` and `sector` before lookup, so
+  `sector="corp"` no longer silently falls back to the plain USD convention and `"usd"` resolves
+  instead of raising `KeyError` (#183).
 - Notifications `DispatchResult.ok` now treats any HTTP `2xx` status (`200 <= status_code < 300`) with no transport error as successful instead of only `200`, so `202 Accepted` and `204 No Content` webhook responses are no longer misreported as failures (#184).
 - `bondfoundry-desk` reports invalid tools, dates and numbers in one line instead of a traceback, and explains how to install missing Excel and Parquet dependencies (#18).
 - Settlement date helpers treat a `datetime` input as its calendar day, so holiday calendars are no longer skipped and `add_business_days` / `settlement_date` return a plain `date` (#175).
