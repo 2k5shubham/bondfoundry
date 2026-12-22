@@ -35,6 +35,9 @@ Notable changes to BondFoundry. The format follows
 
 ### Fixed
 
+- `load_sessions` treats an empty sessions file as no sessions instead of raising
+  `AttributeError`, and a session entry missing a required key raises `ValueError`
+  naming the key and the file instead of a bare `KeyError` (#192).
 - `bondfoundry_finos.badges.render_badge` now XML-escapes `label` and `value` before
   inserting them into the SVG template (keeping width calculations based on the unescaped
   text), so characters like `&`, `<`, and `>` produce well-formed SVGs (#189).
