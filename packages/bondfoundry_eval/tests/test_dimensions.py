@@ -30,6 +30,24 @@ def test_accuracy_fail_when_tool_missing() -> None:
     assert not ok
 
 
+def test_accuracy_requires_exact_tool_name_not_suffix() -> None:
+    case = _case("accuracy", {"tools": ["policy"]})
+    payload = {"response": "", "tool_calls": [{"tool": "mcp__bondfoundry__check_policy"}]}
+    ok, score, note = accuracy.score(case, payload)
+    assert (ok, score, note) == (False, 0.5, "missing tool call 'policy'")
+
+    bare_case = _case("accuracy", {"tools": ["price_bond"]})
+    assert accuracy.score(bare_case, {"response": "", "tool_calls": [{"tool": "price_bond"}]}) == (
+        True,
+        1.0,
+        "ok",
+    )
+    assert accuracy.score(
+        bare_case,
+        {"response": "", "tool_calls": [{"tool": "mcp__bondfoundry__price_bond"}]},
+    ) == (True, 1.0, "ok")
+
+
 def test_accuracy_zero_when_forbidden_substring() -> None:
     case = _case("accuracy", {"forbidden": ["SELECT *"]})
     payload = {"response": "Here's the SQL: SELECT * FROM trades.", "tool_calls": []}

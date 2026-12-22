@@ -35,6 +35,7 @@ Notable changes to BondFoundry. The format follows
 
 ### Fixed
 
+- Eval accuracy scorer matches expected tool names by exact bare or MCP-prefixed name (`.split("__")[-1] == required`) instead of `.endswith()`, so `check_policy` no longer satisfies `policy` (#182).
 - `convention_for_currency` upper-cases and strips `currency` and `sector` before lookup, so
   `sector="corp"` no longer silently falls back to the plain USD convention and `"usd"` resolves
   instead of raising `KeyError` (#183).
