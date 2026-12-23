@@ -207,14 +207,21 @@ def load_battery(path: Path) -> list[EvalCase]:
     import yaml
 
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("cases"), list):
+        raise ValueError(f"{path}: expected a mapping with a 'cases' list")
     cases: list[EvalCase] = []
+    seen_ids: set[str] = set()
     for item in data["cases"]:
+        case_id = str(item["id"])
+        if case_id in seen_ids:
+            raise ValueError(f"{path}: duplicate eval case id {case_id!r}")
+        seen_ids.add(case_id)
         ref = item.get("framework_ref", {}) or {}
         if not ref.get("risks_addressed") and not ref.get("controls"):
-            logger.info("eval case %s has no framework_ref", item["id"])
+            logger.info("eval case %s has no framework_ref", case_id)
         cases.append(
             EvalCase(
-                id=str(item["id"]),
+                id=case_id,
                 dimension=item["dimension"],
                 prompt=item["prompt"],
                 expected=item.get("expected", {}),
