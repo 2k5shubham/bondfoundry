@@ -38,6 +38,7 @@ Notable changes to BondFoundry. The format follows
 
 ### Fixed
 
+- Eval `run_battery` raises a clear `ValueError` for a `concurrency` that is not a positive integer, instead of hanging forever on `0` or failing with asyncio's own error on a negative value ([#245](https://github.com/esploro-group/bondfoundry/issues/245)).
 - `SessionAggregateLedger` now raises `ValueError` when `window_seconds` is zero, negative,
   NaN, infinite, a bool or not a number (on construction or reassignment), instead of silently
   switching off split-trade materiality aggregation.
