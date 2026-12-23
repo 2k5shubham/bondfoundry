@@ -343,6 +343,53 @@ class TestGovernance:
         assert res["ok"] is False
         assert res["tenants"][0]["first_divergent_id"] == 2
 
+    @staticmethod
+    def _audit_rows(ids: list[object]) -> list[dict[str, object]]:
+        rows: list[dict[str, object]] = []
+        prev = ZERO_HASH
+        for i in ids:
+            row: dict[str, object] = {
+                "id": i,
+                "ts": "2026-05-01T00:00:00Z",
+                "tenant_id": "demo",
+                "actor_id": "llm:s1",
+                "actor_kind": "llm",
+                "tool": "price_bond",
+                "tier": 0,
+                "event_type": "TOOL_INVOKE",
+                "notional_usd": "0",
+            }
+            row["prev_hash"] = prev
+            row["row_hash"] = prev = compute_row_hash(prev, row)
+            rows.append(row)
+        return rows
+
+    def test_verify_audit_chain_ten_int_rows(self) -> None:
+        rows = self._audit_rows(list(range(1, 11)))
+        assert governance.verify_audit_chain(rows)["ok"] is True
+
+    def test_verify_audit_chain_rejects_string_ids(self) -> None:
+        rows = self._audit_rows([str(i) for i in range(1, 11)])
+        res = governance.verify_audit_chain(rows)
+        assert res["ok"] is False
+        assert res["tenants"][0]["field"] == "id"
+        assert "id must be an integer" in res["tenants"][0]["reason"]
+
+    def test_verify_audit_chain_rejects_missing_id(self) -> None:
+        rows = self._audit_rows([1])
+        del rows[0]["id"]
+        res = governance.verify_audit_chain(rows)
+        assert res["ok"] is False
+        assert res["tenants"][0]["field"] == "id"
+        assert "id must be an integer" in res["tenants"][0]["reason"]
+
+    def test_verify_audit_chain_rejects_bool_id(self) -> None:
+        rows = self._audit_rows([True])
+        res = governance.verify_audit_chain(rows)
+        assert res["ok"] is False
+        assert res["tenants"][0]["field"] == "id"
+        assert "id must be an integer" in res["tenants"][0]["reason"]
+
 
 class TestFix:
     def test_build_then_validate_round_trip(self) -> None:

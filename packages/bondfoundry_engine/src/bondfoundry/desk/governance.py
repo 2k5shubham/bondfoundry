@@ -223,9 +223,28 @@ def verify_audit_chain(rows: list[dict[str, Any]]) -> dict[str, Any]:
         by_tenant.setdefault(str(row.get("tenant_id")), []).append(row)
     results = []
     for tenant, tenant_rows in sorted(by_tenant.items()):
-        tenant_rows.sort(key=lambda r: r["id"])
         prev = ZERO_HASH
         result: dict[str, Any] = {"tenant_id": tenant, "rows": len(tenant_rows), "ok": True}
+        bad_id = next(
+            (
+                (position, row.get("id"))
+                for position, row in enumerate(tenant_rows)
+                if isinstance(row.get("id"), bool) or not isinstance(row.get("id"), int)
+            ),
+            None,
+        )
+        if bad_id is not None:
+            position, row_id = bad_id
+            result.update(
+                ok=False,
+                first_divergent_id=row_id,
+                field="id",
+                reason=f"row {position}: id must be an integer, got {row_id!r}",
+            )
+            result["head_hash"] = prev
+            results.append(result)
+            continue
+        tenant_rows.sort(key=lambda r: r["id"])
         for row in tenant_rows:
             if row.get("prev_hash") != prev:
                 result.update(ok=False, first_divergent_id=row["id"], field="prev_hash")
